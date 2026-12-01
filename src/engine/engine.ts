@@ -513,6 +513,8 @@ class WebGpuEngine implements Engine {
   private resolveLook(doc: PDDocument, scene: EvaluatedScene, es: EvaluatedStroke): Look | undefined {
     const s = es.stroke;
     let look = s.look ? scene.looks.get(s.look) : undefined;
+    // smear strokes (engine/smear) deposit ink only with a Look of their own
+    if (!look && s.kind === 'smear') return undefined;
     if (!look) {
       let g = s.group as Id | undefined;
       for (let guard = 0; g && guard < 64 && !look; guard++) {
