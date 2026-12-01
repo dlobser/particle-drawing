@@ -31,6 +31,7 @@ import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
 import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
 import { orderStrokesForView } from './scene/depth';
+import { curvedSurface, reframeOnSurface } from './scene/surfaceFrames';
 import { renderStyles, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
 import { getOnionSource, ghostItems, OnionGhosts, planGhosts, type GhostEntry, type OnionStyle } from './onion';
 
@@ -371,6 +372,9 @@ class WebGpuEngine implements Engine {
       live.offset = this.cache.arena.alloc(live.capacity);
       live.uploadedFrom = 0;
     }
+    // curved surfaces: frames from the shape for the changed samples (final cross-section while drawing)
+    const curved = curvedSurface(scene.nodes.get(live.params.surfaceId));
+    if (curved) reframeOnSurface(b.data, live.uploadedFrom, needed, curved);
     this.cache.arena.write(live.offset, b.data, live.uploadedFrom, needed);
     live.uploadedFrom = Math.max(0, needed - 2);
 

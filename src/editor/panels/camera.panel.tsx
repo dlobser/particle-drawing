@@ -54,6 +54,12 @@ function CamerasPanel() {
           {v3.renderCamUnlocked ? '🔓 Unlocked (click to lock)' : '🔒 Locked'}
         </button>
       </Row>
+      <Row label="Auto relock">
+        <label className="pd-muted" title="Lock the render camera again after this many seconds without camera edits">
+          <input type="checkbox" checked={v3.autoRelock} onChange={(e) => set({ autoRelock: e.target.checked })} /> after{' '}
+          <input className="pd-num-small" type="number" min={5} value={v3.autoRelockSeconds} onChange={(e) => set({ autoRelockSeconds: Math.max(5, Number(e.target.value) || 30) })} /> s idle
+        </label>
+      </Row>
       <Row label="Gate">
         <label className="pd-muted"><input type="checkbox" checked={v3.gate} onChange={(e) => set({ gate: e.target.checked })} /> dim outside the frame</label>
       </Row>

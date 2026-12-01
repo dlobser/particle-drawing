@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 import './view3d.css';
+import './autoRelock';
 import { Viewport } from '../shell/Viewport';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';

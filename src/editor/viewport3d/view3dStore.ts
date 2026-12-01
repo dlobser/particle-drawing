@@ -50,6 +50,9 @@ export interface View3dState {
   gate: boolean;
   /** Extra area shown beyond the frame, as a fraction (0.1 = 10 %). */
   overscan: number;
+  /** Preference: relock the render camera after `autoRelockSeconds` without camera edits. */
+  autoRelock: boolean;
+  autoRelockSeconds: number;
 }
 
 const KEY = 'pd.view3d.v1';
@@ -84,6 +87,8 @@ export const useView3d = create<View3dState>()(() => ({
   guideOpacity: saved.guideOpacity ?? 0.35,
   gate: true,
   overscan: saved.overscan ?? 0,
+  autoRelock: saved.autoRelock ?? true,
+  autoRelockSeconds: saved.autoRelockSeconds ?? 30,
 }));
 
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -91,8 +96,8 @@ useView3d.subscribe((s) => {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     try {
-      const { splitDir, splitRatio, work, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan } = s;
-      localStorage.setItem(KEY, JSON.stringify({ splitDir, splitRatio, work, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan }));
+      const { splitDir, splitRatio, work, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan, autoRelock, autoRelockSeconds } = s;
+      localStorage.setItem(KEY, JSON.stringify({ splitDir, splitRatio, work, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan, autoRelock, autoRelockSeconds }));
     } catch {
       /* storage blocked */
     }
