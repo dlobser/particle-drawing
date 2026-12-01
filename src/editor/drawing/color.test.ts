@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hsvToRgb, parseHex, pushRecent, rgbToHsv, svToTriangle, toHex, triangleToSv } from './color';
+import { hsvToRgb, parseHex, pixelToRgba, pushRecent, rgbToHsv, svToTriangle, toHex, triangleToSv } from './color';
 
 describe('colour maths', () => {
   it('round-trips HSV and RGB', () => {
@@ -38,5 +38,12 @@ describe('colour maths', () => {
     const [s3, v3] = triangleToSv(0, 500, 0, 100);
     expect(s3).toBeCloseTo(1, 6);
     expect(v3).toBeCloseTo(1, 6);
+  });
+
+  it('reads bgra / rgba texels and un-premultiplies', () => {
+    expect(pixelToRgba([0, 0, 255, 255], 'bgra8unorm')).toEqual([1, 0, 0, 1]);
+    expect(pixelToRgba([255, 0, 0, 255], 'rgba8unorm')).toEqual([1, 0, 0, 1]);
+    const c = pixelToRgba([0, 0, 102, 204], 'bgra8unorm');
+    expect(c[0]).toBeCloseTo(0.5, 2);
   });
 });

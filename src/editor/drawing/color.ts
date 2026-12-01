@@ -88,3 +88,16 @@ export function triangleToSv(hueDeg: number, x: number, y: number, r: number): [
   const s = v > 1e-6 ? clamp01(wh / v) : 0;
   return [s, v];
 }
+
+/** Texel bytes -> straight-alpha RGBA 0..1 (canvas formats are rgba8unorm or bgra8unorm, premultiplied). */
+export function pixelToRgba(b: ArrayLike<number>, format: string): RGBA {
+  const bgra = format.startsWith('bgra');
+  let r = (bgra ? b[2] : b[0]) / 255, g = b[1] / 255, bl = (bgra ? b[0] : b[2]) / 255;
+  const a = b[3] / 255;
+  if (a > 0 && a < 1) {
+    r = Math.min(1, r / a);
+    g = Math.min(1, g / a);
+    bl = Math.min(1, bl / a);
+  }
+  return [r, g, bl, 1];
+}

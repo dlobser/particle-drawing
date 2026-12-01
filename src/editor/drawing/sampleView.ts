@@ -4,6 +4,7 @@
  * canvases do not keep their last frame readable, so reading the canvas itself is not reliable.
  */
 import type { RGBA } from '../../core';
+import { pixelToRgba } from './color';
 import type { Engine } from '../../engine';
 import { useEditor } from '../state/editorStore';
 import { requestRender } from '../state/session';
@@ -30,6 +31,7 @@ export async function sampleRenderedPixel(engine: Engine, px: number, py: number
     await buf.mapAsync(GPUMapMode.READ);
     const b = new Uint8Array(buf.getMappedRange().slice(0, 4));
     buf.unmap();
+    if (b[3] === 0) return null; // nothing drawn there (or the frame failed): keep the current colour
     return pixelToRgba(b, format);
   } catch (err) {
     console.warn('[eyedropper] could not read the view', err);
@@ -40,17 +42,4 @@ export async function sampleRenderedPixel(engine: Engine, px: number, py: number
     busy = false;
     requestRender(); // the offscreen render replaced the engine's last-frame picking data
   }
-}
-
-/** Texel bytes -> straight-alpha RGBA 0..1 (canvas formats are rgba8unorm or bgra8unorm, premultiplied). */
-export function pixelToRgba(b: ArrayLike<number>, format: string): RGBA {
-  const bgra = format.startsWith('bgra');
-  let r = (bgra ? b[2] : b[0]) / 255, g = b[1] / 255, bl = (bgra ? b[0] : b[2]) / 255;
-  const a = b[3] / 255;
-  if (a > 0 && a < 1) {
-    r = Math.min(1, r / a);
-    g = Math.min(1, g / a);
-    bl = Math.min(1, bl / a);
-  }
-  return [r, g, bl, 1];
 }
