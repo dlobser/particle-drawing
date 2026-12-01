@@ -7,7 +7,8 @@ import { useState } from 'react';
 import type { Id } from '../../core';
 import { sceneCamera } from '../../engine/frameCamera';
 import { useEditor } from '../state/editorStore';
-import { activeSurfaceId, docStore } from '../state/session';
+import { activeLayerId, activeSurfaceId, docStore } from '../state/session';
+import { editProperty } from '../state/edit';
 import { workCamera } from '../viewport3d/paneControl';
 import { currentScene } from '../viewport3d/sceneCache';
 import {
@@ -138,6 +139,17 @@ function SpacePanel() {
         <select className="pd-select" value={v3.widthMode} onChange={(e) => useView3d.setState({ widthMode: e.target.value as 'screen' | 'world' })}>
           <option value="screen">Screen (same look at any depth)</option>
           <option value="world">World (fixed units)</option>
+        </select>
+      </Row>
+      <Row label="Layer order">
+        <select
+          className="pd-select"
+          value={String(doc.layers.find((l) => l.id === activeLayerId())?.depthSort ?? 'order')}
+          onChange={(e) => { const id = activeLayerId(); if (id) editProperty(id, 'depthSort', e.target.value, 'commit', 'Layer draw order'); }}
+          title="Active layer: draw in stroke order, or sort strokes back to front by depth (no depth buffer)"
+        >
+          <option value="order">Stroke order</option>
+          <option value="depth">Sort by depth</option>
         </select>
       </Row>
       <Row label="Guides">

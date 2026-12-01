@@ -399,3 +399,37 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   pure (steps, falloff, per-step override/toggle, tint, scope, step by drawings/frames). The engine
   renders each ghost into a cached texture at reduced dot count and composites it behind or in front.
   `renderFrame` never draws ghosts into a `target`; pass `ghosts: false` for any other file render.
+
+## 3D scene — `src/engine/scene/`, `src/editor/viewport3d/`
+
+* **Hierarchy** (`engine/scene/hierarchy.ts`, used by `evaluateScene`): `world = parent.world x local`,
+  any depth, any node type as parent (strokes hang off `stroke.surface`, which may be any node).
+  Constraints on `node.constraints = { parent?, path?, lookAt?, noise? }` are solved after the
+  hierarchy per node (order parent, path, lookAt, noise); children inherit the constrained world.
+  Fields are plain properties (`constraints.lookAt.weight` ... registered in
+  `core/properties/scene3d.props.ts`, keyable). Matrices are float64 (`scene/xform.ts`).
+* **Surfaces as maths** (`engine/scene/surfaces.ts`): `SurfaceShape { intersect(localRay), project(p),
+  frame(p), closestToRay(localRay) }` for plane / sphere / cylinder; `intersectSurface(node, world,
+  worldRay)` transforms the ray into local space (non-uniform scale is free) and falls back to the
+  silhouette point. Surface node fields: `shape`, `side` (outside/inside), `extent`
+  (infinite/open/capped), `halfHeight`. New shape = new class + a case in `shapeFor`.
+* **Strokes on surfaces**: points are surface-local; the brush casts through `ToolContext.hitSurface`
+  (-> `viewport3d/paneControl.hitActiveSurface`), stores `stroke.normals` (surface-local normal per
+  anchor), and converts brush sizes with `brushScalesAt` (width mode screen/world). The
+  `surfaceNormal` modifier re-derives baked normals from the shape on curved surfaces.
+* **Cameras**: active render camera = last `settings.cameraCuts` entry `{ t, camera }` at or before
+  the frame, else the first camera (`scene/cameras.ts`). Camera nodes may set `sensorHeight` (mm)
+  and `orthoHeight`. The work camera is editor state (`useView3d().work`, an orbit rig), never saved
+  in the document. The render camera padlock is session state (`renderCamUnlocked`, relocks on load).
+* **Panes**: `ViewportLayout` hosts the render pane (`shell/Viewport.tsx`, owns the engine and the
+  loop) and the work pane (`viewport3d/WorkPane.tsx`, second canvas rendered by the same engine via
+  `renderFrame({ camera, view, target })`). The engine keeps picking data for its last frame, so the
+  active pane renders last (`viewport3d/panes.ts`). Overlays (guides, gate, frustum, locators) are 2D
+  and never reach exports.
+* **Depth ordering**: no depth buffer. Each layer draws painter-style; `layer.depthSort = 'depth'`
+  sorts that layer's strokes back to front for the current camera (`orderStrokesForView`), with a
+  per-stroke offset (`NORMAL_OFFSET_STEP`) so strokes sharing a surface keep their draw order.
+* Scene operations (one undo step each) are in `viewport3d/sceneCommands.ts`: parent/unparent keep
+  world, move strokes to a surface (`p' = inverse(new.world) x old.world x p`), project onto
+  surface, change surface type (keep/wrap), depth move with size compensation, freeze/reset,
+  rigs, bake rig to keys, camera cuts.

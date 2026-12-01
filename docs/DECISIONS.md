@@ -49,3 +49,18 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
     document data. Layer opacity/blend are stored and editable but not yet applied by the renderer.
 22. **Onion ghosts re-render** when their strokes re-bake, the view/size changes, or a look/curve/node/
     asset/settings id is invalidated; persistent layers always step by frames (motion arcs).
+- **(3D) Euler order "XYZ" = X applied first** (Maya), matrix Rz·Ry·Rx; local = T·P·R·S·P⁻¹ with optional
+  `transform.pivot`. Scene matrices are float64 (`engine/scene/xform.ts`).
+- **(3D) Constraints are one object per kind on the node** (`constraints.{parent,path,lookAt,noise}`) rather
+  than a list, so every parameter has a fixed, keyable property path.
+- **(3D) Work camera, bookmarks and the render-camera padlock are editor state**, not document data
+  (padlock relocks on load by construction). Cut markers are document data: `settings.cameraCuts`.
+- **(3D) One engine renders both panes**; the work pane renders into its own canvas context via
+  `renderFrame({ target })`. The active pane renders last so engine picking matches it.
+- **(3D) Follow View creates its page on pointer-down** as its own undo step before the stroke.
+- **(3D) No depth buffer**: per-layer "sort by depth" (painter's, back to front for the viewing camera)
+  with a per-stroke offset as tie-breaker; default stays stroke order.
+- **(3D) Frame all is Shift+A** (plain A is the edit tool's shortcut); gizmo size is Ctrl+Shift+= / -
+  (+/- zoom the view, Alt+= / Alt+- are onion skin).
+- **(3D) Stroke widths are stored in surface-local units**: the brush converts its width (frame px in screen
+  mode, world units in world mode) at pen-down, since the shader scales width with the model matrix.
