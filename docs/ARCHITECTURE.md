@@ -342,3 +342,41 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   `CurveRefEditor`, `AssetRefField`.
 * Save/load: File > Save downloads `.pdraw.json` (single-file format, arrays inline); File > Open.
   Autosave (OPFS, else localStorage) 2 s after changes, at most 30 s apart; restored on launch.
+
+## Manipulator (gizmo) — `src/editor/gizmo/`
+
+One Maya-style manipulator for everything that has a transform. It knows nothing about documents:
+give it a target and callbacks.
+
+```ts
+import { Gizmo } from '../gizmo/Gizmo';
+
+const gizmo = new Gizmo({
+  // local transform + parent world matrix (+ optional surface matrix for the "surface" axis space)
+  getTarget: () => ({ transform, parentWorld, surfaceWorld, allow: { rotate: false } }),   // null = hidden
+  begin: (label) => docStore.beginGesture(label),                // one drag = one undo step
+  update: (t, worldDelta) => docStore.execute(setProperty(id, 'transform', t)),
+  end: () => docStore.endGesture(),
+  cancel: () => docStore.cancelGesture(),
+});
+gizmo.mode = 'move';            // 'move' | 'rotate' | 'scale' | 'universal'
+gizmo.space = 'object';         // 'object' | 'parent' | 'world' | 'view' | 'surface'
+// in a tool: view = { vp, size } from ctx.frameView()
+gizmo.draw(g, view);                                            // drawOverlay
+gizmo.pointerDown(px, py, view, { shift, snap: ctrl, middle }); // true when a handle was grabbed
+gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
+```
+
+* `update` receives the new **local** transform and the **world delta** (`newWorld x inverse(startWorld)`),
+  so multi-object or point edits can apply the same delta to anything (curve points: transform
+  each world point by `worldDelta`). Rotation keeps Euler continuity and the target's rotation order.
+* Handles: axis arrows, plane squares, free centre (camera-facing plane); X/Y/Z rings, view ring,
+  free trackball inside; scale boxes + uniform centre. Universal mode shows all three.
+* `pivotEdit` (hold D in the transform tools) moves `transform.pivot` without moving the object.
+  `snap` steps (Ctrl): move 10 units, rotate 15°, scale 0.1. Shift constrains plane/free moves to the
+  dominant axis. Middle-drag drags the last used axis anywhere. `sizePx` is the handle length.
+* Transforms: local matrix `T * P * R * S * P^-1` (`transform.pivot`, optional). Euler degrees,
+  order "XYZ" = rotate X first (Maya), quaternions internally: `src/engine/scene/xform.ts`, `euler.ts`.
+* The editor's shared instance bound to the selection is `selectionGizmo`
+  (`src/editor/gizmo/selectionGizmo.ts`, settings in `useGizmoSettings`). Tools: Q select only,
+  W move, E rotate, R scale, Y universal (`src/editor/tools/transform.tool.ts`).
