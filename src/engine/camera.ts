@@ -10,7 +10,7 @@
  * the top-left, y down (same as PointerEvent offsetX/Y times devicePixelRatio).
  */
 import { mat4, vec4 } from 'gl-matrix';
-import { fovYFromFocalLength } from '../core/camera';
+import { fovYFromFocalLength, SENSOR_HEIGHT_MM } from '../core/camera';
 import type { CameraNode, Vec3 } from '../core/types';
 
 export interface CameraState {
@@ -54,8 +54,8 @@ export function cameraFromNode(node: CameraNode, world: mat4, frameH: number): C
   return {
     projection: node.projection === 'orthographic' ? 'orthographic' : 'perspective',
     world: mat4.clone(world),
-    fovY: fovYFromFocalLength(node.focalLength ?? 35),
-    orthoHeight: frameH,
+    fovY: fovYFromFocalLength((node.focalLength ?? 35) * (SENSOR_HEIGHT_MM / ((node.sensorHeight as number | undefined) ?? SENSOR_HEIGHT_MM))),
+    orthoHeight: (node.orthoHeight as number | undefined) ?? frameH,
     near: node.near ?? 1,
     far: node.far ?? 100000,
   };

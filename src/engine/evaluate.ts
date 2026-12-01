@@ -9,7 +9,8 @@ import { drawingAt } from '../core/defaults';
 import { findById } from '../core/lookup';
 import { setByPath, clone } from '../core/path';
 import { SETTINGS_ID, type CameraNode, type Id, type Layer, type Look, type PDDocument, type SceneNode, type Settings, type Stroke } from '../core/types';
-import { transformToMatrix } from './transform';
+import { activeRenderCameraId } from './scene/cameras';
+import { evaluateHierarchy } from './scene/hierarchy';
 
 export interface EvaluatedStroke {
   /** The stroke (a keyed copy if any track targets it, else the document object itself). */
@@ -69,48 +70,34 @@ export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
   const nodes = new Map<Id, SceneNode>();
   for (const n of doc.nodes) nodes.set(n.id, pick(n));
 
-  const worldMatrices = new Map<Id, mat4>();
-  const visiting = new Set<Id>();
-  const worldOf = (id: Id): mat4 => {
-    const cached = worldMatrices.get(id);
-    if (cached) return cached;
-    const n = nodes.get(id);
-    if (!n || visiting.has(id)) return mat4.create();
-    visiting.add(id);
-    const local = transformToMatrix(n.transform);
-    const world = n.parent ? mat4.multiply(mat4.create(), worldOf(n.parent), local) : local;
-    visiting.delete(id);
-    worldMatrices.set(id, world);
-    return world;
-  };
-  for (const n of doc.nodes) worldOf(n.id);
+  const strokeById = new Map<Id, Stroke>();
+  for (const s of doc.strokes) strokeById.set(s.id, pick(s));
+  // Hierarchy + constraints (engine/scene/hierarchy.ts): world = parent.world x local, then constraints.
+  const hierarchy = evaluateHierarchy({ nodes, strokes: strokeById, time, fps: settings.fps });
+  const worldMatrices = hierarchy.worlds;
 
   const looks = new Map<Id, Look>();
   for (const l of doc.looks) looks.set(l.id, pick(l));
 
   const frame = Math.floor(time + 1e-6);
   const strokes: EvaluatedStroke[] = [];
-  const strokeById = new Map<Id, Stroke>();
-  for (const s of doc.strokes) strokeById.set(s.id, s);
   doc.layers.forEach((layer, layerIndex) => {
     const l = pick(layer);
     if (l.visible === false) return;
     const drawing = drawingAt(layer, frame);
     if (!drawing) return;
     for (const sid of drawing.strokes) {
-      const base = strokeById.get(sid);
-      if (!base) continue;
-      const stroke = pick(base);
+      const stroke = strokeById.get(sid);
+      if (!stroke) continue;
       if (stroke.visible === false) continue;
-      const surfaceWorld = nodes.has(stroke.surface) ? worldOf(stroke.surface) : mat4.create();
-      const own = stroke.transform as Stroke['transform'];
-      const model = own ? mat4.multiply(mat4.create(), surfaceWorld, transformToMatrix(own as never)) : surfaceWorld;
+      const model = hierarchy.strokeModel(stroke);
       strokes.push({ stroke, layer: l, layerIndex, model, animated: copies.has(sid) });
     }
   });
 
-  const camNode = doc.nodes.find((n) => n.type === 'camera');
-  const camera = camNode ? { node: nodes.get(camNode.id) as CameraNode, world: worldOf(camNode.id) } : undefined;
+  // Active render camera: camera cut markers (settings.cameraCuts) or the first camera.
+  const camId = activeRenderCameraId(doc.nodes, settings, frame);
+  const camera = camId ? { node: nodes.get(camId) as CameraNode, world: hierarchy.worldOf(camId) } : undefined;
 
   return { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()) };
 }
