@@ -3,7 +3,7 @@
  * Positions/tangents from the Bezier curve resampled at even arc length, rotation-minimising
  * frames seeded from the surface normal (+Z in surface-local space), and every channel evaluated.
  */
-import { buildArcLengthTable, resampleByArcLength } from '../../curves/arcLength';
+import { strokeArcTable } from '../../curves/nurbsStroke';
 import { evaluateCurve1D, resolveSlopes, type Curve1D } from '../../curves/curve1d';
 import { channelNeutral } from '../../core/channels';
 import type { Stroke } from '../../core/types';
@@ -34,10 +34,10 @@ export class ChannelReader {
 }
 
 export function bakeStroke(stroke: Stroke): BakedStroke {
-  const path = { closed: stroke.curve.closed, points: stroke.curve.points };
-  const table = buildArcLengthTable(path);
+  // Bezier or NURBS through one interface (curves/nurbsStroke.ts).
+  const table = strokeArcTable(stroke.curve);
   const count = sampleCountForLength(table.total);
-  const r = resampleByArcLength(path, count, table);
+  const r = table.resample(count);
   const normals = new Float32Array(count * 3);
   const sides = new Float32Array(count * 3);
   computeFrames(r.positions, r.tangents, count, SURFACE_NORMAL, normals, sides);

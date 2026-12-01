@@ -5,6 +5,7 @@
  */
 import type { Curve1D } from '../curves/curve1d';
 import type { Extrapolation, Keyframe } from '../curves/keyframes';
+import type { NurbsCurve } from '../curves/nurbs';
 
 export type Id = string;
 export type Vec3 = [number, number, number];
@@ -88,12 +89,17 @@ export interface Layer {
 }
 
 export interface StrokeCurve {
-  type: 'bezier';
+  type: 'bezier' | 'nurbs';
   closed: boolean;
   /** Number of anchors. */
   count: number;
-  /** Inline flat array, 9 per anchor: anchor xyz, handleIn xyz, handleOut xyz (surface-local space). */
+  /** Inline flat array, 9 per anchor: anchor xyz, handleIn xyz, handleOut xyz (surface-local space).
+   *  For type 'nurbs' this is the Bezier equivalent of `nurbs`, kept in sync (see curves/nurbsStroke.ts). */
   points: number[];
+  /** Per-anchor handle type for Bezier curves: 'smooth' | 'symmetric' | 'corner' (missing = smooth). */
+  pointTypes?: string[];
+  /** The NURBS (cvs, weights, knots, degree, closed) when type is 'nurbs'. */
+  nurbs?: NurbsCurve;
 }
 
 /** Raw pen recording, never modified after capture. */
