@@ -14,8 +14,15 @@ Run: `npm install`, `npm run dev` (port 5179). Checks: `npm run typecheck`, `npm
 - Output: PNG/JPG sequences with alpha, WebCodecs MP4, helper + ffmpeg (H.264, H.265, ProRes 422/4444), `.pdraw` package, SVG, USD, polylines, Blender import script.
 - Keymaps per workspace with editor.
 
-## In progress when paused
-- Smear brush, depth effects (fog, depth colour, particle depth of field), eraser modes, eyedropper, stabiliser, shape tools. See the last commits touching `src/engine/smear`, `src/engine/depthfx`, `src/editor/smear`, `src/editor/drawing`.
+Bookmark: git tag `pause-2026-12-01`. At that tag typecheck, 370 tests and the build pass, and the app loads and renders demo strokes (Help > Add demo strokes) as particles.
+
+## Committed but never run in the app (verify first when resuming)
+- Smear brush (tool J, Smear panel, wet brush) and depth effects (fog, depth colour, width/density, vignette, focus sphere, particle depth of field, Depth panel). Unit-tested maths only. The agent's simulated pen input did not create a smear and it stopped before finding out why. "Both" mode treats particles like "stroke" mode; fog/colour are per baked sample, not per dot; no ribbon edge softening; depth of field is not applied to the live stroke or symmetry copies.
+- Eraser modes, eyedropper, colour panel, shape tools, stabiliser, worker curve fit, reference layer, guides (commits 483d3d2..bdeea37).
+
+## Seen at pause
+- Console shows "getCurrentTexture ... context is not configured" from `engine.ts` renderFrame for a few frames at load or when the canvas has no size (hidden or tiny tab). Rendering recovers. Guard the render loop until the context is configured.
+- Agents' test data had piled up in the browser autosave (560 strokes, over 32 forces). It was cleared at pause; the app now starts with an empty document.
 
 ## Not started (next wave)
 1. Performance: 2M dots measured at ~90 ms/frame on an Intel Xe integrated GPU (target 16 ms). Check the browser is using the discrete GPU if there is one; build a compute pre-pass that evaluates each dot once instead of per vertex.
