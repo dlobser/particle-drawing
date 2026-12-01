@@ -8,10 +8,13 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "helper": "node server/helper.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "gl-matrix": "^3.4.4",
+    "mp4-muxer": "^5.2.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
