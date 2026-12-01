@@ -90,6 +90,22 @@ function LookPanel() {
         <div key={i} className="pd-style">
           <div className="pd-style-head">
             <span>{renderStyles.get(style.type)?.label ?? style.type}</span>
+            {i > 0 ? (
+              <button
+                className="pd-btn pd-small"
+                title="Move up: drawn earlier, under the styles listed after it"
+                onClick={() => {
+                  const swap = () => {
+                    const [a, b] = [look.styles[i - 1], look.styles[i]];
+                    look.styles[i - 1] = b;
+                    look.styles[i] = a;
+                  };
+                  docStore.execute(mutate('Reorder styles', { ids: [look.id] }, swap, swap));
+                }}
+              >
+                ▲
+              </button>
+            ) : null}
             <button
               className="pd-btn pd-small"
               title="Remove style"
