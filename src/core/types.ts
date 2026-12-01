@@ -4,7 +4,7 @@
  * Objects may carry fields this build does not know; they are preserved on load/save.
  */
 import type { Curve1D } from '../curves/curve1d';
-import type { Keyframe } from '../curves/keyframes';
+import type { Extrapolation, Keyframe } from '../curves/keyframes';
 
 export type Id = string;
 export type Vec3 = [number, number, number];
@@ -151,6 +151,16 @@ export interface Track {
   /** Property path relative to the target, e.g. "reveal.head" or "styles.0.density". */
   path: string;
   keys: Keyframe[];
+  /** Before / after the key range: hold (default), loop, loopOffset, pingPong, linear. */
+  pre?: Extrapolation;
+  post?: Extrapolation;
+  /** 'oklab' for colour tracks (perceptual in-betweens). */
+  space?: 'linear' | 'oklab';
+  /** Muted tracks do not evaluate; if any track is soloed only soloed tracks evaluate. */
+  mute?: boolean;
+  solo?: boolean;
+  /** Locked tracks are not edited by the dope sheet / curve view. */
+  lock?: boolean;
   [extra: string]: unknown;
 }
 

@@ -4,7 +4,7 @@
  * computes node world matrices, and lists visible strokes in draw order.
  */
 import { mat4 } from 'gl-matrix';
-import { evaluateTrack } from '../curves/keyframes';
+import { evaluateTrackObject, type TrackLike } from '../curves/keyframes';
 import { drawingAt } from '../core/defaults';
 import { findById } from '../core/lookup';
 import { setByPath, clone } from '../core/path';
@@ -41,9 +41,11 @@ export interface EvaluatedScene {
 function applyTracks(doc: PDDocument, time: number) {
   const copies = new Map<Id, Record<string, unknown>>();
   let settings = doc.settings;
+  // Muted tracks are skipped; when any track is soloed only soloed tracks apply.
+  const solo = doc.tracks.some((t) => t.solo === true);
   for (const track of doc.tracks) {
-    if (!track.keys.length) continue;
-    const value = evaluateTrack(track.keys, time);
+    if (!track.keys.length || track.mute === true || (solo && track.solo !== true)) continue;
+    const value = evaluateTrackObject(track as TrackLike, time);
     if (value === undefined) continue;
     if (track.target === SETTINGS_ID) {
       if (settings === doc.settings) settings = clone(doc.settings);
