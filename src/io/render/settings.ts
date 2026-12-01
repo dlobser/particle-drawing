@@ -1,0 +1,175 @@
+/**
+ * Render job settings (spec "export" > Render settings) and the pure helpers that turn them into
+ * frame lists, output sizes, sample times and file names.
+ */
+import type { PDDocument } from '../../core/types';
+import type { VideoCodec, VideoQuality } from '../ffmpeg';
+import { DEFAULT_NAME_TEMPLATE, formatName, safeFilePart } from '../naming';
+
+export type RangeMode = 'all' | 'inout' | 'custom' | 'current';
+export type ResolutionMode = 'project' | 'preset' | 'percent' | 'custom';
+export type ImageFormat = 'png8' | 'png16' | 'jpg' | 'webp';
+export type PassId = 'beauty' | 'alpha' | 'depth' | 'strokeId' | 'layers';
+export type OutputMode = 'frames' | 'video' | 'frames+video';
+export type VideoRoute = 'auto' | 'webcodecs' | 'ffmpeg';
+
+export interface RenderSettings {
+  name: string;
+  range: RangeMode;
+  customStart: number;
+  customEnd: number;
+  step: number;
+  resolution: ResolutionMode;
+  preset: string;
+  percent: number;
+  customWidth: number;
+  customHeight: number;
+  format: ImageFormat;
+  /** JPG / WebP quality 0..1. */
+  quality: number;
+  alpha: 'straight' | 'premultiplied';
+  background: boolean;
+  /** Dot density multiplier (passed to the engine as `densityScale`; honoured only if the engine supports it). */
+  density: number;
+  /** Supersampling factor per axis, 1..4. */
+  supersample: number;
+  /** Ribbon tessellation multiplier (passed as `tessellation`; honoured only if the engine supports it). */
+  tessellation: number;
+  /** Accumulation passes per frame, each with its own seed. */
+  passes: number;
+  motionBlur: boolean;
+  /** Degrees, 0..360. */
+  shutterAngle: number;
+  subframes: number;
+  renderPasses: PassId[];
+  template: string;
+  /** Camera node id, or '' for the active render camera (cuts). */
+  camera: string;
+  output: OutputMode;
+  videoRoute: VideoRoute;
+  codec: VideoCodec;
+  videoQuality: VideoQuality;
+  audio: boolean;
+  /** Viewport-quality quick video. */
+  playblast?: boolean;
+}
+
+export const RESOLUTION_PRESETS: { id: string; label: string; w: number; h: number }[] = [
+  { id: 'hd720', label: 'HD 1280×720', w: 1280, h: 720 },
+  { id: 'hd1080', label: 'HD 1920×1080', w: 1920, h: 1080 },
+  { id: 'uhd', label: 'UHD 3840×2160', w: 3840, h: 2160 },
+  { id: 'square1080', label: 'Square 1080×1080', w: 1080, h: 1080 },
+  { id: 'vertical1080', label: 'Vertical 1080×1920', w: 1080, h: 1920 },
+  { id: 'dci4k', label: 'DCI 4K 4096×2160', w: 4096, h: 2160 },
+];
+
+export function defaultRenderSettings(doc?: PDDocument): RenderSettings {
+  return {
+    name: safeFilePart(String(doc?.settings.name ?? 'shot')),
+    range: 'all',
+    customStart: 0,
+    customEnd: Math.max(0, (doc?.settings.frames ?? 24) - 1),
+    step: 1,
+    resolution: 'project',
+    preset: 'hd1080',
+    percent: 100,
+    customWidth: doc?.settings.width ?? 1920,
+    customHeight: doc?.settings.height ?? 1080,
+    format: 'png8',
+    quality: 0.92,
+    alpha: 'straight',
+    background: false,
+    density: 1,
+    supersample: 1,
+    tessellation: 1,
+    passes: 1,
+    motionBlur: false,
+    shutterAngle: 180,
+    subframes: 4,
+    renderPasses: ['beauty'],
+    template: DEFAULT_NAME_TEMPLATE,
+    camera: '',
+    output: 'frames',
+    videoRoute: 'auto',
+    codec: 'h264',
+    videoQuality: 'high',
+    audio: true,
+  };
+}
+
+export function playblastSettings(doc: PDDocument, frame: number): RenderSettings {
+  return {
+    ...defaultRenderSettings(doc),
+    name: `${safeFilePart(String(doc.settings.name ?? 'shot'))}_playblast`,
+    resolution: 'percent',
+    percent: 50,
+    background: true,
+    output: 'video',
+    videoRoute: 'webcodecs',
+    videoQuality: 'draft',
+    playblast: true,
+    customStart: frame,
+  };
+}
+
+/** Frame numbers to render (integers, ascending). `current` is the editor's frame. */
+export function frameList(s: Pick<RenderSettings, 'range' | 'customStart' | 'customEnd' | 'step'>, doc: PDDocument, current = 0): number[] {
+  const total = Math.max(1, Math.floor(doc.settings.frames));
+  let a = 0, b = total - 1;
+  if (s.range === 'current') return [Math.floor(current)];
+  if (s.range === 'inout') {
+    const i = doc.settings.rangeIn, o = doc.settings.rangeOut;
+    if (typeof i === 'number') a = i;
+    if (typeof o === 'number') b = o;
+  } else if (s.range === 'custom') {
+    a = Math.floor(s.customStart);
+    b = Math.floor(s.customEnd);
+  }
+  if (b < a) [a, b] = [b, a];
+  const step = Math.max(1, Math.floor(s.step || 1));
+  const out: number[] = [];
+  for (let f = a; f <= b; f += step) out.push(f);
+  return out;
+}
+
+/** Output size in pixels. */
+export function outputSize(s: RenderSettings, doc: PDDocument): { width: number; height: number } {
+  const W = doc.settings.width, H = doc.settings.height;
+  let w = W, h = H;
+  if (s.resolution === 'preset') {
+    const p = RESOLUTION_PRESETS.find((x) => x.id === s.preset);
+    if (p) [w, h] = [p.w, p.h];
+  } else if (s.resolution === 'percent') {
+    w = (W * s.percent) / 100;
+    h = (H * s.percent) / 100;
+  } else if (s.resolution === 'custom') {
+    w = s.customWidth;
+    h = s.customHeight;
+  }
+  return { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) };
+}
+
+/**
+ * Sample times for one output frame: sub-frames across the shutter (centred on the frame),
+ * each rendered with every accumulation pass seed. Deterministic: time = frame (+ sub-frame offset),
+ * never the wall clock.
+ */
+export function sampleTimes(frame: number, s: Pick<RenderSettings, 'motionBlur' | 'shutterAngle' | 'subframes' | 'passes'>): { time: number; passSeed: number }[] {
+  const subs = s.motionBlur ? Math.max(1, Math.floor(s.subframes)) : 1;
+  const open = s.motionBlur ? Math.min(360, Math.max(0, s.shutterAngle)) / 360 : 0;
+  const passes = Math.max(1, Math.min(4096, Math.floor(s.passes)));
+  const out: { time: number; passSeed: number }[] = [];
+  for (let i = 0; i < subs; i++) {
+    const offset = subs > 1 ? open * ((i + 0.5) / subs - 0.5) : 0;
+    for (let p = 0; p < passes; p++) out.push({ time: frame + offset, passSeed: p });
+  }
+  return out;
+}
+
+export function extensionFor(f: ImageFormat): string {
+  return f === 'jpg' ? 'jpg' : f === 'webp' ? 'webp' : 'png';
+}
+
+export function frameFileName(s: RenderSettings, vars: { project: string; camera: string; pass: string; frame: number }): string {
+  return formatName(s.template || DEFAULT_NAME_TEMPLATE, { ...vars, ext: extensionFor(s.format) });
+}
