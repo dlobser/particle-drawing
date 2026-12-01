@@ -1,36 +1,32 @@
 /**
  * Particle line style: instanced dots whose positions are computed in the vertex stage from
- * (stroke record, dot index, seed). One instanced draw per run of same-blend strokes per layer.
+ * (stroke record, dot index, seed). One instanced draw per draw group (passes/drawList.ts).
  */
+import { vec4 } from 'gl-matrix';
 import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
-import { BLEND_MODES, GrowableBuffer, STROKE_REC_WORDS, blendState, uploadRecords, writeStrokeRec } from '../gpu/records';
-import { PLOOK_WORDS, packParticleLook, planDots } from './particlePlan';
+import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
+import { runsByGroup } from '../passes/drawList';
+import { PLOOK_WORDS, estimateFill, packParticleLook, planDots } from './particlePlan';
 import { particleShader } from './particleShader';
-import { registerRenderStyle, type GpuShared, type StyleItem, type StyleRenderer } from './registry';
+import { registerRenderStyle, type FrameInfo, type GpuShared, type StyleItem, type StyleRenderer } from './registry';
 
 const OWNER = 'style:particles';
 
-interface Run {
-  layerIndex: number;
-  blend: string;
-  first: number;
-  count: number;
-}
-
 class ParticleRenderer implements StyleRenderer {
-  private pipelines = new Map<string, GPURenderPipeline>();
+  private pipelines: PipelineSet;
   private records: GrowableBuffer;
   private params: GrowableBuffer;
   private bindGroup: GPUBindGroup | null = null;
   private layout: GPUBindGroupLayout;
-  private runs: Run[] = [];
+  private runs = new Map<number, { first: number; count: number; blend: string }>();
   private total = 0;
+  private fill = 0;
 
   constructor(private gpu: GpuShared) {
     const { device } = gpu;
-    this.records = new GrowableBuffer(device, 'particle records', 96 * 256);
-    this.params = new GrowableBuffer(device, 'particle looks', 96 * 32);
+    this.records = new GrowableBuffer(device, 'particle records', 112 * 256);
+    this.params = new GrowableBuffer(device, 'particle looks', PLOOK_WORDS * 4 * 32);
     this.layout = device.createBindGroupLayout({
       label: 'particle group 1',
       entries: [
@@ -43,28 +39,20 @@ class ParticleRenderer implements StyleRenderer {
       code: particleShader(gpu.commonWgsl, gpu.modifierWgsl.code, gpu.modifierWgsl.apply),
     });
     const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.layout] });
-    for (const mode of BLEND_MODES) {
-      this.pipelines.set(
-        mode,
-        device.createRenderPipeline({
-          label: `particles ${mode}`,
-          layout: pipelineLayout,
-          vertex: { module, entryPoint: 'vs' },
-          fragment: { module, entryPoint: 'fs', targets: [{ format: gpu.format, blend: blendState(mode) }] },
-          primitive: { topology: 'triangle-list' },
-        }),
-      );
-    }
+    this.pipelines = new PipelineSet(device, 'particles', pipelineLayout, module);
   }
 
-  prepare(items: StyleItem[]): void {
+  prepare(items: StyleItem[], frame?: FrameInfo): void {
     const n = Math.max(1, items.length);
     const recF = new Float32Array(n * STROKE_REC_WORDS);
     const recU = new Uint32Array(recF.buffer);
     const styleIndex = new Map<LookStyle, number>();
     const styles: LookStyle[] = [];
-    this.runs = [];
+    const counts: number[] = [];
     let first = 0;
+    let fill = 0;
+    const vp = frame?.vp;
+    const tmp = vec4.create();
     items.forEach((item, idx) => {
       let pi = styleIndex.get(item.style);
       if (pi === undefined) {
@@ -74,13 +62,21 @@ class ParticleRenderer implements StyleRenderer {
       }
       const plan = planDots(item, item.style);
       writeStrokeRec(recF, recU, idx, item, pi, plan.spacing, first, plan.count);
-      const blend = readParam<string>(item.style, OWNER, 'blend') ?? 'normal';
-      const last = this.runs[this.runs.length - 1];
-      if (last && last.layerIndex === item.layerIndex && last.blend === blend) last.count += plan.count;
-      else this.runs.push({ layerIndex: item.layerIndex, blend, first, count: plan.count });
+      counts.push(plan.count);
       first += plan.count;
+      if (vp && plan.count) {
+        // fill cost: dots x on-screen dot area at the stroke origin's depth
+        const m = item.model as Float32Array;
+        vec4.transformMat4(tmp, vec4.fromValues(m[12], m[13], m[14], 1), vp.view);
+        const depth = Math.max(1e-3, -tmp[2]);
+        const isOrtho = vp.camera.projection === 'orthographic';
+        fill += estimateFill(plan.count, item.style, isOrtho ? vp.pxScale : vp.pxScale / depth);
+      }
     });
     this.total = first;
+    this.fill = fill;
+    this.runs = new Map();
+    for (const [g, r] of runsByGroup(items, counts)) this.runs.set(g, { ...r, blend: readParam<string>(items[r.item].style, OWNER, 'blend') ?? 'normal' });
 
     const parF = new Float32Array(Math.max(1, styles.length) * PLOOK_WORDS);
     const parU = new Uint32Array(parF.buffer);
@@ -90,6 +86,7 @@ class ParticleRenderer implements StyleRenderer {
         this.gpu.lutIndex(readParam<string>(s, OWNER, 'profileA')),
         this.gpu.lutIndex(readParam<string>(s, OWNER, 'profileB')),
         this.gpu.spriteLayer(readParam<string>(s, OWNER, 'sprite')),
+        this.gpu.lutValueIndex(readParam<string>(s, OWNER, 'sizeAcross')),
       ),
     );
     const grewA = this.records.ensure(recF.byteLength);
@@ -107,19 +104,21 @@ class ParticleRenderer implements StyleRenderer {
     this.gpu.device.queue.writeBuffer(this.params.buffer, 0, parF);
   }
 
-  encode(pass: GPURenderPassEncoder, frameBindGroup: GPUBindGroup, layerIndex: number): void {
-    if (!this.bindGroup) return;
-    for (const run of this.runs) {
-      if (run.layerIndex !== layerIndex || run.count === 0) continue;
-      pass.setPipeline(this.pipelines.get(run.blend) ?? this.pipelines.get('normal')!);
-      pass.setBindGroup(0, frameBindGroup);
-      pass.setBindGroup(1, this.bindGroup);
-      pass.draw(6, run.count, 0, run.first);
-    }
+  encodeGroup(pass: GPURenderPassEncoder, frameBindGroup: GPUBindGroup, group: number, format: GPUTextureFormat): void {
+    const run = this.runs.get(group);
+    if (!this.bindGroup || !run || run.count === 0) return;
+    pass.setPipeline(this.pipelines.get(format, run.blend));
+    pass.setBindGroup(0, frameBindGroup);
+    pass.setBindGroup(1, this.bindGroup);
+    pass.draw(6, run.count, 0, run.first);
   }
 
   instanceCount() {
     return this.total;
+  }
+
+  fillEstimate() {
+    return this.fill;
   }
 
   destroy() {
@@ -132,5 +131,6 @@ registerRenderStyle({
   id: 'particles',
   label: 'Particle line',
   order: 20,
+  kind: 'dots',
   createRenderer: (gpu) => new ParticleRenderer(gpu),
 });

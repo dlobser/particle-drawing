@@ -1,11 +1,14 @@
 /**
- * Dot sprites: a 2D texture array. Layers 0-2 are built in (soft disc, hard disc, square).
- * PNG assets (by asset id, from inline data URLs) load asynchronously into further layers.
- * Sprites are white RGB with straight alpha; the shader multiplies by the dot colour.
+ * Image texture arrays with mipmaps, loaded from image assets (inline data URLs).
+ *  - SpriteAtlas: dot sprites. Layers 0-2 are built in (soft disc, hard disc, square). A PNG may be a
+ *    grid atlas (cols x rows cells chosen per dot); the whole image is fitted into one layer.
+ *  - RibbonTextures: ribbon textures (1024 x 256 per layer, aspect kept separately). Layer 0 is white.
+ * Images are white-or-coloured RGB with straight alpha; shaders multiply by the stroke colour.
+ * Mip levels are made by resizing the image per level (createImageBitmap), so no GPU mip pass.
  */
 import type { Asset } from '../../core/types';
 
-export const SPRITE_SIZE = 128;
+export const SPRITE_SIZE = 256;
 export const MAX_SPRITES = 16;
 const BUILT_IN: Record<string, number> = { soft: 0, hard: 1, square: 2 };
 
@@ -15,7 +18,7 @@ export function makeBuiltInSprite(kind: 'soft' | 'hard' | 'square', size = SPRIT
     for (let x = 0; x < size; x++) {
       const u = ((x + 0.5) / size) * 2 - 1, v = ((y + 0.5) / size) * 2 - 1;
       const r = Math.hypot(u, v);
-      const aa = 2 / size;
+      const aa = Math.max(2 / size, 0.02);
       let a: number;
       if (kind === 'soft') a = Math.pow(Math.max(0, 1 - r * r), 2);
       else if (kind === 'hard') a = Math.min(1, Math.max(0, (0.96 - r) / aa));
@@ -28,48 +31,49 @@ export function makeBuiltInSprite(kind: 'soft' | 'hard' | 'square', size = SPRIT
   return px;
 }
 
-export class SpriteAtlas {
+export const mipCount = (w: number, h: number) => Math.floor(Math.log2(Math.max(w, h))) + 1;
+
+/** True for assets that hold an image (not audio, fonts...). */
+export function isImageAsset(a: Asset): boolean {
+  if (!a.dataUrl) return false;
+  if (a.mime) return a.mime.startsWith('image/');
+  return a.dataUrl.startsWith('data:image/');
+}
+
+class ImageArray {
   readonly texture: GPUTexture;
   readonly view: GPUTextureView;
-  readonly sampler: GPUSampler;
-  private layers = new Map<string, number>();
+  protected layers = new Map<string, number>();
+  protected aspects = new Map<string, number>();
   private loading = new Set<string>();
-  private next = 3;
-  /** Called when an async sprite finished loading (request a redraw). */
+  protected next: number;
   onLoaded?: () => void;
 
-  constructor(private device: GPUDevice) {
+  constructor(protected device: GPUDevice, label: string, readonly width: number, readonly height: number, readonly maxLayers: number, firstFree: number) {
     this.texture = device.createTexture({
-      label: 'sprites',
-      size: [SPRITE_SIZE, SPRITE_SIZE, MAX_SPRITES],
+      label,
+      size: [width, height, maxLayers],
+      mipLevelCount: mipCount(width, height),
       format: 'rgba8unorm',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     });
     this.view = this.texture.createView({ dimension: '2d-array' });
-    this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
-    (['soft', 'hard', 'square'] as const).forEach((k, i) => {
-      device.queue.writeTexture(
-        { texture: this.texture, origin: [0, 0, i] },
-        makeBuiltInSprite(k),
-        { bytesPerRow: SPRITE_SIZE * 4, rowsPerImage: SPRITE_SIZE },
-        [SPRITE_SIZE, SPRITE_SIZE, 1],
-      );
-    });
+    this.next = firstFree;
   }
 
-  /** Layer for a sprite ref. Unknown or still-loading assets use the soft disc. */
-  layer(ref: string | undefined): number {
-    if (!ref) return 0;
-    if (ref in BUILT_IN) return BUILT_IN[ref];
-    return this.layers.get(ref) ?? 0;
+  protected writeLevels(layer: number, make: (w: number, h: number) => Uint8Array<ArrayBuffer>) {
+    const levels = mipCount(this.width, this.height);
+    for (let l = 0; l < levels; l++) {
+      const w = Math.max(1, this.width >> l), h = Math.max(1, this.height >> l);
+      this.device.queue.writeTexture({ texture: this.texture, origin: [0, 0, layer], mipLevel: l }, make(w, h), { bytesPerRow: w * 4, rowsPerImage: h }, [w, h, 1]);
+    }
   }
 
   /** Start loading any image assets not loaded yet. */
   sync(assets: Asset[]) {
     for (const a of assets) {
-      if (!a.dataUrl || this.layers.has(a.id) || this.loading.has(a.id)) continue;
-      if ((a.mime && !a.mime.startsWith('image/')) || a.dataUrl.startsWith('data:audio/')) continue; // audio and other non-image assets
-      if (this.next >= MAX_SPRITES) return;
+      if (!isImageAsset(a) || this.layers.has(a.id) || this.loading.has(a.id)) continue;
+      if (this.next >= this.maxLayers) return;
       this.loading.add(a.id);
       void this.load(a);
     }
@@ -78,13 +82,22 @@ export class SpriteAtlas {
   private async load(a: Asset) {
     try {
       const blob = await (await fetch(a.dataUrl!)).blob();
-      const bmp = await createImageBitmap(blob, { resizeWidth: SPRITE_SIZE, resizeHeight: SPRITE_SIZE, premultiplyAlpha: 'none' });
+      const full = await createImageBitmap(blob);
+      const aspect = full.width / Math.max(1, full.height);
+      full.close();
       const layer = this.next++;
-      this.device.queue.copyExternalImageToTexture({ source: bmp }, { texture: this.texture, origin: [0, 0, layer] }, [SPRITE_SIZE, SPRITE_SIZE, 1]);
+      const levels = mipCount(this.width, this.height);
+      for (let l = 0; l < levels; l++) {
+        const w = Math.max(1, this.width >> l), h = Math.max(1, this.height >> l);
+        const bmp = await createImageBitmap(blob, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high', premultiplyAlpha: 'none' });
+        this.device.queue.copyExternalImageToTexture({ source: bmp }, { texture: this.texture, origin: [0, 0, layer], mipLevel: l }, [w, h, 1]);
+        bmp.close();
+      }
       this.layers.set(a.id, layer);
+      this.aspects.set(a.id, aspect);
       this.onLoaded?.();
     } catch (e) {
-      console.warn(`Sprite ${a.id} failed to load`, e);
+      console.warn(`Image ${a.id} failed to load`, e);
     } finally {
       this.loading.delete(a.id);
     }
@@ -92,5 +105,44 @@ export class SpriteAtlas {
 
   destroy() {
     this.texture.destroy();
+  }
+}
+
+export class SpriteAtlas extends ImageArray {
+  readonly sampler: GPUSampler;
+
+  constructor(device: GPUDevice) {
+    super(device, 'sprites', SPRITE_SIZE, SPRITE_SIZE, MAX_SPRITES, 3);
+    this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
+    (['soft', 'hard', 'square'] as const).forEach((k, i) => this.writeLevels(i, (w) => makeBuiltInSprite(k, w)));
+  }
+
+  /** Layer for a sprite ref. Unknown or still-loading assets use the soft disc. */
+  layer(ref: string | undefined): number {
+    if (!ref) return 0;
+    if (ref in BUILT_IN) return BUILT_IN[ref];
+    return this.layers.get(ref) ?? 0;
+  }
+}
+
+export const RIBBON_TEX_W = 1024;
+export const RIBBON_TEX_H = 256;
+
+export class RibbonTextures extends ImageArray {
+  readonly linear: GPUSampler;
+  readonly nearest: GPUSampler;
+
+  constructor(device: GPUDevice) {
+    super(device, 'ribbon textures', RIBBON_TEX_W, RIBBON_TEX_H, 16, 1);
+    this.linear = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'clamp-to-edge', maxAnisotropy: 8 });
+    this.nearest = device.createSampler({ magFilter: 'nearest', minFilter: 'nearest', mipmapFilter: 'nearest', addressModeU: 'repeat', addressModeV: 'clamp-to-edge' });
+    this.writeLevels(0, (w, h) => new Uint8Array(w * h * 4).fill(255));
+  }
+
+  /** Layer (0 = plain white) and width / height of the source image. */
+  lookup(ref: string | undefined): { layer: number; aspect: number } {
+    if (!ref) return { layer: 0, aspect: 1 };
+    const layer = this.layers.get(ref);
+    return layer === undefined ? { layer: 0, aspect: 1 } : { layer, aspect: this.aspects.get(ref) ?? 1 };
   }
 }

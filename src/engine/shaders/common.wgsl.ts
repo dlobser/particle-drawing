@@ -12,7 +12,14 @@ struct Frame {
   frame: f32,
   fps: f32,
   passSeed: u32,
-  pad0: f32,
+  /** Opacity multiplier for every style (accumulation density mode: 1 / passes). */
+  alphaScale: f32,
+  /** Particle dot size multiplier (accumulation dot size scale). */
+  dotScale: f32,
+  /** Particle opacity multiplier (interactive level of detail compensation). */
+  dotAlpha: f32,
+  pad1: f32,
+  pad2: f32,
 };
 
 struct StrokeRec {
@@ -27,8 +34,13 @@ struct StrokeRec {
   count: u32,
   /** Index into strokeParams (per-stroke reveal/dash/ext block, see engine/reveal/params.ts). */
   pslot: u32,
-  pad1: u32, pad2: u32, pad3: u32,
+  /** Bit 1: ignore F.passSeed (Looks or layers outside the accumulation scope). */
+  flags: u32,
+  pad2: u32, pad3: u32,
 };
+
+/** Accumulation pass seed for a record (0 when the record is outside the accumulation scope). */
+fn recPassSeed(rec: StrokeRec) -> u32 { return select(F.passSeed, 0u, (rec.flags & 1u) != 0u); }
 
 struct Sample {
   pos: vec3f, width: f32,

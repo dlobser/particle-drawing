@@ -282,6 +282,6 @@ describe('picking', () => {
 
 describe('registries', () => {
   it('discovers the built-in render styles', () => {
-    expect(renderStyles.all().map((s) => s.id)).toEqual(['line', 'particles']);
+    expect(renderStyles.all().map((s) => s.id)).toEqual(['line', 'particles', 'ribbon']);
   });
 });

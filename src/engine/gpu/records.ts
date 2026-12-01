@@ -17,7 +17,11 @@ export function writeStrokeRec(
   u32[o + 22] = first;
   u32[o + 23] = count;
   u32[o + 24] = item.paramSlot ?? 0;
+  u32[o + 25] = item.flags ?? 0;
 }
+
+/** StrokeRec.flags bits. */
+export const REC_FLAG_NO_PASS_SEED = 1;
 
 /** A storage buffer that grows (power of two) and re-creates itself when too small. */
 export class GrowableBuffer {
@@ -42,7 +46,7 @@ export class GrowableBuffer {
   }
 }
 
-export type BlendModeName = 'normal' | 'add' | 'screen' | 'multiply';
+export type BlendModeName = 'normal' | 'add' | 'screen' | 'multiply' | 'erase';
 
 export function blendState(mode: string): GPUBlendState {
   const alpha: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' };
@@ -53,12 +57,52 @@ export function blendState(mode: string): GPUBlendState {
       return { color: { srcFactor: 'one', dstFactor: 'one-minus-src', operation: 'add' }, alpha };
     case 'multiply':
       return { color: { srcFactor: 'dst', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha };
+    case 'erase': {
+      // removes what is underneath in proportion to the source alpha (colour is ignored)
+      const erase: GPUBlendComponent = { srcFactor: 'zero', dstFactor: 'one-minus-src-alpha', operation: 'add' };
+      return { color: erase, alpha: erase };
+    }
     default:
       return { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' }, alpha };
   }
 }
 
-export const BLEND_MODES: BlendModeName[] = ['normal', 'add', 'screen', 'multiply'];
+export const BLEND_MODES: BlendModeName[] = ['normal', 'add', 'screen', 'multiply', 'erase'];
+
+/** Blend mode name, falling back to normal for unknown values. */
+export function blendName(v: unknown): BlendModeName {
+  return (BLEND_MODES as string[]).includes(v as string) ? (v as BlendModeName) : 'normal';
+}
+
+/**
+ * Render pipelines of one shader for any (target format, blend mode), created on first use.
+ * Styles draw into the canvas format, the rgba16float layer/pass targets and bake textures.
+ */
+export class PipelineSet {
+  private cache = new Map<string, GPURenderPipeline>();
+  constructor(
+    private device: GPUDevice,
+    private label: string,
+    private layout: GPUPipelineLayout,
+    private module: GPUShaderModule,
+    private extra: { vs?: string; fs?: string; topology?: GPUPrimitiveTopology } = {},
+  ) {}
+  get(format: GPUTextureFormat, blend: string): GPURenderPipeline {
+    const key = `${format}|${blend}`;
+    let p = this.cache.get(key);
+    if (!p) {
+      p = this.device.createRenderPipeline({
+        label: `${this.label} ${blend} ${format}`,
+        layout: this.layout,
+        vertex: { module: this.module, entryPoint: this.extra.vs ?? 'vs' },
+        fragment: { module: this.module, entryPoint: this.extra.fs ?? 'fs', targets: [{ format, blend: blendState(blend) }] },
+        primitive: { topology: this.extra.topology ?? 'triangle-list' },
+      });
+      this.cache.set(key, p);
+    }
+    return p;
+  }
+}
 
 /**
  * Upload stroke records. The WGSL binary search runs over arrayLength(&strokes) (the whole

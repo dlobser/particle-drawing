@@ -7,6 +7,7 @@ const BLEND = [
   { value: 'add', label: 'Add' },
   { value: 'screen', label: 'Screen' },
   { value: 'multiply', label: 'Multiply' },
+  { value: 'erase', label: 'Erase' },
 ];
 
 registerProperties([
@@ -49,4 +50,36 @@ registerProperties([
   { owner: O, path: 'grain.hold', label: 'Hold frames', type: 'int', default: 2, min: 1, max: 48, keyable: false, group: 'Grain' },
   { owner: O, path: 'grain.loopFrames', label: 'Loop frames', type: 'int', default: 48, min: 2, max: 10000, keyable: false, group: 'Grain' },
   { owner: O, path: 'grain.reroll', label: 'Re-roll placement on boil', type: 'boolean', default: true, keyable: false, group: 'Grain' },
+  {
+    owner: O, path: 'grain.space', label: 'Noise space', type: 'enum', default: 'line', keyable: false, group: 'Grain',
+    options: [{ value: 'line', label: 'Line (travels with it)' }, { value: 'world', label: 'World (line moves through it)' }],
+  },
+
+  // spec "Dot shape, size, alignment and colour"
+  { owner: O, path: 'atlas.cols', label: 'Atlas columns', type: 'int', default: 1, min: 1, max: 16, keyable: false, group: 'Shape' },
+  { owner: O, path: 'atlas.rows', label: 'Atlas rows', type: 'int', default: 1, min: 1, max: 16, keyable: false, group: 'Shape' },
+  {
+    owner: O, path: 'atlas.mode', label: 'Atlas cells', type: 'enum', default: 'random', keyable: false, group: 'Shape',
+    options: [{ value: 'random', label: 'Random per dot' }, { value: 'flipbook', label: 'Flipbook' }],
+  },
+  { owner: O, path: 'atlas.fps', label: 'Flipbook rate', type: 'number', default: 12, min: 0, softMax: 60, unit: 'cells/s', keyable: true, group: 'Shape' },
+  { owner: O, path: 'sizeAcross', label: 'Size across width', type: 'curveRef', default: '', keyable: false, group: 'Shape', description: 'Dot size multiplier from the left edge (0) to the right edge (1).' },
+  {
+    owner: O, path: 'facing', label: 'Facing', type: 'enum', default: 'camera', keyable: false, group: 'Shape',
+    options: [{ value: 'camera', label: 'Face camera' }, { value: 'surface', label: 'Flat on surface' }],
+  },
+  {
+    owner: O, path: 'rotation.mode', label: 'Rotation', type: 'enum', default: 'fixed', keyable: false, group: 'Shape',
+    options: [{ value: 'fixed', label: 'Fixed angle' }, { value: 'random', label: 'Random per dot' }, { value: 'aligned', label: 'Aligned to line' }],
+  },
+  { owner: O, path: 'rotation.angle', label: 'Angle / offset', type: 'number', default: 0, min: -360, max: 360, unit: 'deg', keyable: true, group: 'Shape' },
+  { owner: O, path: 'rotation.random', label: 'Random range', type: 'number', default: 360, min: 0, max: 360, unit: 'deg', keyable: true, group: 'Shape' },
+  { owner: O, path: 'stretch.along', label: 'Stretch along', type: 'number', default: 1, min: 0.05, softMax: 20, keyable: true, group: 'Shape' },
+  { owner: O, path: 'stretch.across', label: 'Stretch across', type: 'number', default: 1, min: 0.05, softMax: 20, keyable: true, group: 'Shape' },
+
+  { owner: O, path: 'satJitter', label: 'Saturation jitter', type: 'number', default: 0, min: 0, max: 1, keyable: true, group: 'Colour' },
+  { owner: O, path: 'gradient.amount', label: 'Gradient across width', type: 'number', default: 0, min: 0, max: 1, keyable: true, group: 'Colour' },
+  { owner: O, path: 'gradient.left', label: 'Left edge colour', type: 'color', default: [1, 0.3, 0.1, 1], keyable: true, group: 'Colour' },
+  { owner: O, path: 'gradient.right', label: 'Right edge colour', type: 'color', default: [0.1, 0.3, 1, 1], keyable: true, group: 'Colour' },
+  { owner: O, path: 'conserveInk', label: 'Conserve ink', type: 'boolean', default: false, keyable: false, group: 'Colour', description: 'Lower opacity as dots scatter so total ink stays constant.' },
 ]);

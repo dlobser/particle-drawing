@@ -15,7 +15,7 @@ registerProperties([
   { owner: 'layer', path: 'locked', label: 'Locked', type: 'boolean', default: false, keyable: false, group: 'Layer' },
   {
     owner: 'layer', path: 'blend', label: 'Blend', type: 'enum', default: 'normal', keyable: false, group: 'Layer',
-    options: [{ value: 'normal', label: 'Normal' }, { value: 'add', label: 'Add' }, { value: 'screen', label: 'Screen' }, { value: 'multiply', label: 'Multiply' }],
+    options: [{ value: 'normal', label: 'Normal' }, { value: 'add', label: 'Add' }, { value: 'screen', label: 'Screen' }, { value: 'multiply', label: 'Multiply' }, { value: 'erase', label: 'Erase' }],
   },
   { owner: 'layer', path: 'colorTag', label: 'Colour tag', type: 'enum', default: 'none', keyable: false, group: 'Layer', options: LAYER_COLOR_TAGS.map(({ value, label }) => ({ value, label })) },
   { owner: 'layer', path: 'onion', label: 'Onion skin', type: 'boolean', default: true, keyable: false, group: 'Layer' },

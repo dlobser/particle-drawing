@@ -4,7 +4,8 @@
  */
 import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
-import { BLEND_MODES, GrowableBuffer, STROKE_REC_WORDS, blendState, uploadRecords, writeStrokeRec } from '../gpu/records';
+import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
+import { runsByGroup } from '../passes/drawList';
 import { registerRenderStyle, type GpuShared, type StyleItem, type StyleRenderer } from './registry';
 
 const OWNER = 'style:line';
@@ -36,7 +37,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   let M = strokeMods(rec.pslot, clamp(u, 0.0, 1.0));
   let side = normalize(mix(a.side, b.side, t) + vec3f(0.0, 1e-7, 0.0));
   var halfW = 0.5 * mix(a.width, b.width, t) * P.widthScale * select(1.0, M.width, M.alpha > 0.0);
-  var alpha = mix(a.opacity, b.opacity, t) * mix(a.color.a, b.color.a, t) * P.opacity * select(1.0, M.opacity, M.alpha > 0.0);
+  var alpha = mix(a.opacity, b.opacity, t) * mix(a.color.a, b.color.a, t) * P.opacity * select(1.0, M.opacity, M.alpha > 0.0) * F.alphaScale;
   let centre = F.view * (rec.model * vec4f(pos, 1.0));
   let w = max((F.proj * centre).w, 1e-4);
   let px = 2.0 * halfW * F.pxScale / w;
@@ -60,20 +61,13 @@ fn fs(in: VOut) -> @location(0) vec4f {
 `;
 }
 
-interface Run {
-  layerIndex: number;
-  blend: string;
-  first: number;
-  count: number;
-}
-
 class LineRenderer implements StyleRenderer {
-  private pipelines = new Map<string, GPURenderPipeline>();
+  private pipelines: PipelineSet;
   private records: GrowableBuffer;
   private params: GrowableBuffer;
   private layout: GPUBindGroupLayout;
   private bindGroup: GPUBindGroup | null = null;
-  private runs: Run[] = [];
+  private runs = new Map<number, { first: number; count: number; blend: string }>();
   private total = 0;
 
   constructor(private gpu: GpuShared) {
@@ -89,18 +83,7 @@ class LineRenderer implements StyleRenderer {
     });
     const module = device.createShaderModule({ label: 'line', code: lineShader(gpu.commonWgsl) });
     const layout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.layout] });
-    for (const mode of BLEND_MODES) {
-      this.pipelines.set(
-        mode,
-        device.createRenderPipeline({
-          label: `line ${mode}`,
-          layout,
-          vertex: { module, entryPoint: 'vs' },
-          fragment: { module, entryPoint: 'fs', targets: [{ format: gpu.format, blend: blendState(mode) }] },
-          primitive: { topology: 'triangle-list' },
-        }),
-      );
-    }
+    this.pipelines = new PipelineSet(device, 'line', layout, module);
   }
 
   prepare(items: StyleItem[]): void {
@@ -109,7 +92,7 @@ class LineRenderer implements StyleRenderer {
     const recU = new Uint32Array(recF.buffer);
     const styleIndex = new Map<LookStyle, number>();
     const styles: LookStyle[] = [];
-    this.runs = [];
+    const counts: number[] = [];
     let first = 0;
     items.forEach((item, idx) => {
       let pi = styleIndex.get(item.style);
@@ -120,13 +103,12 @@ class LineRenderer implements StyleRenderer {
       }
       const count = Math.max(0, item.sampleCount - 1);
       writeStrokeRec(recF, recU, idx, item, pi, 0, first, count);
-      const blend = readParam<string>(item.style, OWNER, 'blend') ?? 'normal';
-      const last = this.runs[this.runs.length - 1];
-      if (last && last.layerIndex === item.layerIndex && last.blend === blend) last.count += count;
-      else this.runs.push({ layerIndex: item.layerIndex, blend, first, count });
+      counts.push(count);
       first += count;
     });
     this.total = first;
+    this.runs = new Map();
+    for (const [g, r] of runsByGroup(items, counts)) this.runs.set(g, { ...r, blend: readParam<string>(items[r.item].style, OWNER, 'blend') ?? 'normal' });
     const par = new Float32Array(Math.max(1, styles.length) * PARAM_WORDS);
     styles.forEach((s, i) => {
       par[i * PARAM_WORDS] = readParam<number>(s, OWNER, 'widthScale');
@@ -148,15 +130,13 @@ class LineRenderer implements StyleRenderer {
     this.gpu.device.queue.writeBuffer(this.params.buffer, 0, par);
   }
 
-  encode(pass: GPURenderPassEncoder, frameBindGroup: GPUBindGroup, layerIndex: number): void {
-    if (!this.bindGroup) return;
-    for (const run of this.runs) {
-      if (run.layerIndex !== layerIndex || run.count === 0) continue;
-      pass.setPipeline(this.pipelines.get(run.blend) ?? this.pipelines.get('normal')!);
-      pass.setBindGroup(0, frameBindGroup);
-      pass.setBindGroup(1, this.bindGroup);
-      pass.draw(6, run.count, 0, run.first);
-    }
+  encodeGroup(pass: GPURenderPassEncoder, frameBindGroup: GPUBindGroup, group: number, format: GPUTextureFormat): void {
+    const run = this.runs.get(group);
+    if (!this.bindGroup || !run || run.count === 0) return;
+    pass.setPipeline(this.pipelines.get(format, run.blend));
+    pass.setBindGroup(0, frameBindGroup);
+    pass.setBindGroup(1, this.bindGroup);
+    pass.draw(6, run.count, 0, run.first);
   }
 
   instanceCount() {
@@ -169,4 +149,4 @@ class LineRenderer implements StyleRenderer {
   }
 }
 
-registerRenderStyle({ id: 'line', label: 'Plain line', order: 10, createRenderer: (gpu) => new LineRenderer(gpu) });
+registerRenderStyle({ id: 'line', label: 'Plain line', order: 10, kind: 'segments', createRenderer: (gpu) => new LineRenderer(gpu) });

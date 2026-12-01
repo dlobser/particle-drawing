@@ -7,33 +7,49 @@
  *   engine.renderFrame(frame, { view });         // time is in frames
  *
  * Pipeline per frame: evaluate (tracks, hierarchy) -> bake dirty strokes into the shared sample
- * buffer (+ modifiers) -> build style items -> each registered render style draws, per layer.
+ * buffer (+ modifiers) -> style items in global draw order (passes/drawList.ts) -> draw groups,
+ * layer by layer. A layer with opacity < 1, a blend mode or erase styles renders into its own target
+ * and composites with its opacity and blend mode. Accumulation passes (accumulate/settings.ts)
+ * render every layer N times into float targets and resolve; bakes (bakeimage/) replace covered
+ * strokes with cached images at their layer's place.
  */
 import { mat4 } from 'gl-matrix';
+import { hashInts } from '../core/random';
 import { readParam } from '../core/properties/resolve';
 import type { DocStore } from '../core/store';
+import { drawingAt } from '../core/defaults';
 import type { Id, Look, LookStyle, PDDocument, RGBA, Vec3 } from '../core/types';
 import { SAMPLE_FLOATS } from './bake/layout';
-import { BakeCache } from './bake/cache';
+import { BakeCache, type BakeEntry } from './bake/cache';
 import { LiveStrokeBuilder, type LiveChannels } from './bake/live';
-import { identityView, viewMatrix2D, type CameraState, type FrameSize, type ViewProjection, type ViewTransform } from './camera';
-import { evaluateScene, type EvaluatedScene } from './evaluate';
+import { FIT_MARGIN, identityView, viewMatrix2D, type CameraState, type FrameSize, type ViewProjection, type ViewTransform } from './camera';
+import { evaluateScene, type EvaluatedScene, type EvaluatedStroke } from './evaluate';
 import { frameView } from './frameCamera';
 import { requestGpu } from './gpu/device';
 import { LutAtlas } from './gpu/luts';
-import { GrowableBuffer } from './gpu/records';
-import { SpriteAtlas } from './gpu/sprites';
+import { GrowableBuffer, REC_FLAG_NO_PASS_SEED, blendName } from './gpu/records';
+import { hashBytes, readTextureRGBA8 } from './gpu/readback';
+import { RibbonTextures, SpriteAtlas } from './gpu/sprites';
 import { modifiers } from './modifiers';
 import { copyNeedsParams, copyParamStroke, type CopyMatrix } from './modifiers/symmetry.mod';
 import { BackgroundPass } from './passes/background';
+import { Compositor, TargetPool } from './passes/composite';
+import { assignDrawGroups, groupsByLayer, itemsByType, type DrawGroup, type OrderedItem } from './passes/drawList';
 import { pickStrokeAt, projectBaked, type PickCandidate } from './pick';
 import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
 import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
 import { orderStrokesForView } from './scene/depth';
 import { curvedSurface, reframeOnSurface } from './scene/surfaceFrames';
-import { renderStyles, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
+import { renderStyles, type FrameInfo, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
 import { getOnionSource, ghostItems, OnionGhosts, planGhosts, type GhostEntry, type OnionStyle } from './onion';
+import {
+  jitterProjection, passAlphaScale, passJitter, passSeed, passTime, readAccumulation, resolveScale, type AccumulationSettings,
+} from './accumulate/settings';
+import {
+  VIEW_BAKE_MARGIN, bakesAtFrame, cameraKey, hashKey, lookIsTimeVarying, readBakes, strokeIsTimeVarying, type BakeRecord,
+} from './bakeimage/records';
+import { BAKE_FORMAT, BakeImages, type BakeImage } from './bakeimage/images';
 
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
@@ -42,7 +58,10 @@ export interface RenderOptions {
   view?: ViewTransform;
   /** Render into a texture instead of the canvas (format must equal engine.format). */
   target?: { view: GPUTextureView; width: number; height: number };
-  /** Accumulation pass seed (0 for a normal frame). */
+  /**
+   * Seed of one externally driven accumulation pass (callers that average passes themselves). With
+   * a passSeed and no `accumulation` option the engine renders exactly one pass with this seed.
+   */
   passSeed?: number;
   /** Colour outside the project frame. */
   clearColor?: RGBA;
@@ -51,14 +70,47 @@ export interface RenderOptions {
    * (exports, thumbnails): pass false as well from any other render meant for files.
    */
   ghosts?: boolean;
+  /**
+   * A final render for a file: full dot count (no level of detail), Quality multiplier, the project's
+   * accumulation passes, bakes only when settings.render.useBakes is on, no ghosts.
+   */
+  final?: boolean;
+  /** Accumulation overrides (passes, combine, shutter...). Defaults: project settings for final renders. */
+  accumulation?: Partial<AccumulationSettings>;
+  /** Fraction of dots to draw. Default: automatic for canvas renders (reduced while the view moves), else 1. */
+  lod?: number | false;
+  /** Composite valid bakes in place of their strokes. Default: canvas renders yes, target renders no. */
+  useBakes?: boolean;
 }
 
 export interface FrameStats {
   strokes: number;
+  /** Dots drawn per pass. */
   dots: number;
   segments: number;
+  /** Strokes re-baked this frame (curve bake). */
   bakes: number;
   cpuMs: number;
+  /** Accumulation passes drawn this frame (progressive viewport: passes so far). */
+  passes?: number;
+  /** Estimated covered pixels per pass by dots (fill cost) and that divided by the canvas area. */
+  fillPx?: number;
+  overdraw?: number;
+  /** GPU time of the previous frame (submit to done), ms. */
+  gpuMs?: number;
+  /** Level of detail used (1 = all dots). */
+  lod?: number;
+  /** Strokes drawn from bake images. */
+  bakedStrokes?: number;
+}
+
+export interface BakeStatus {
+  id: Id;
+  name: string;
+  layer: Id;
+  strokes: number;
+  state: 'valid' | 'stale' | 'hidden';
+  auto: boolean;
 }
 
 export interface LiveStrokeParams {
@@ -94,10 +146,17 @@ export interface Engine {
   readonly canvas: HTMLCanvasElement;
   readonly format: GPUTextureFormat;
   readonly device: GPUDevice;
+  /** GPU capabilities that change how passes accumulate. */
+  readonly features: { float32Blendable: boolean };
   setDocument(doc: PDDocument): void;
   /** Mark objects changed. Strokes re-bake; curve/look/asset changes refresh LUTs and sprites. */
   invalidate(ids: Iterable<Id> | 'all', structural?: boolean): void;
   renderFrame(time: number, opts?: RenderOptions): FrameStats;
+  /**
+   * Render offscreen and read the picture back as tight RGBA8 rows (row padding handled). For tests,
+   * pixel hashes and simple exports. `final` defaults to true.
+   */
+  renderToPixels(time: number, width: number, height: number, opts?: RenderOptions): Promise<Uint8Array>;
   readonly live: LiveStrokeApi;
   /** Stroke id under a canvas pixel in the last rendered frame. */
   pickStroke(px: number, py: number, tolerancePx?: number): Id | null;
@@ -106,7 +165,11 @@ export interface Engine {
   /** Camera and matrices of the last rendered frame. */
   readonly lastFrame: { scene: EvaluatedScene; vp: ViewProjection; size: FrameSize } | null;
   readonly stats: FrameStats;
-  /** Called when something async (sprite load) needs a redraw. */
+  /** Bakes seen in the last canvas frame and whether their images are valid. */
+  bakeStatus(): BakeStatus[];
+  /** Re-render these bakes (or all) on the next frame even if the view is not idle. */
+  requestBake(ids?: Id[]): void;
+  /** Called when something async (sprite load, idle bake, level-of-detail release) needs a redraw. */
   onNeedsRedraw?: () => void;
   destroy(): void;
 }
@@ -115,7 +178,7 @@ export { EngineUnavailableError } from './gpu/device';
 
 export async function createEngine(canvas: HTMLCanvasElement): Promise<Engine> {
   const gpu = await requestGpu();
-  return new WebGpuEngine(canvas, gpu.device, gpu.format);
+  return new WebGpuEngine(canvas, gpu.device, gpu.format, gpu.float32Blendable);
 }
 
 /** Keep an engine in sync with a DocStore. Returns unsubscribe. */
@@ -127,7 +190,56 @@ export function connectEngineToStore(engine: Engine, store: DocStore): () => voi
   });
 }
 
-const FRAME_UNIFORM_BYTES = 160;
+const FRAME_UNIFORM_BYTES = 176;
+const LAYER_FORMAT: GPUTextureFormat = 'rgba16float';
+/** The view counts as moving this long after the last camera / manipulator change (level of detail). */
+const MOTION_MS = 220;
+
+interface FrameUniformExtra {
+  passSeed: number;
+  alphaScale: number;
+  dotScale: number;
+  dotAlpha: number;
+  proj?: Float32Array;
+}
+
+interface BakeDraw {
+  img: BakeImage;
+  m: Float32Array;
+}
+
+type Background = { view2d: mat4; color: readonly number[] };
+
+/** Everything one prepared picture needs: items in draw order, groups per layer, picking data. */
+interface Content {
+  scene: EvaluatedScene;
+  vp: ViewProjection;
+  size: FrameSize;
+  byType: Map<string, StyleItem[]>;
+  byLayer: Map<number, DrawGroup[]>;
+  pick: PickCandidate[];
+  eraseLayers: Set<number>;
+  bakeDraws: Map<number, BakeDraw[]>;
+  bakedStrokes: number;
+}
+
+interface ContentOptions {
+  /** Dot count multiplier (level of detail x final quality). */
+  lod: number;
+  live: boolean;
+  /** Strokes drawn from bakes (skipped, still pickable). */
+  exclude?: Set<Id>;
+  /** Only these strokes (bake renders). */
+  only?: Set<Id>;
+}
+
+interface BakeCamera {
+  vp: ViewProjection;
+  size: FrameSize;
+  camera: CameraState;
+  extent?: number;
+  card?: Float32Array;
+}
 
 class WebGpuEngine implements Engine {
   private doc: PDDocument | null = null;
@@ -135,7 +247,10 @@ class WebGpuEngine implements Engine {
   private cache = new BakeCache();
   private luts = new LutAtlas();
   private sprites: SpriteAtlas;
+  private ribbonTex: RibbonTextures;
   private background: BackgroundPass;
+  private compositor: Compositor;
+  private pool: TargetPool;
   private frameUniform: GPUBuffer;
   private sampleBuffer: GrowableBuffer;
   private lutBuffer: GrowableBuffer;
@@ -152,12 +267,27 @@ class WebGpuEngine implements Engine {
   /** Onion skin ghost cache; epoch bumps when looks/curves/nodes/settings change (ghosts re-render). */
   private onion: OnionGhosts;
   private onionEpoch = 0;
+  /** Bumps on every invalidate (progressive accumulation restarts). */
+  private contentEpoch = 0;
+  private bakeImages: BakeImages;
+  private bakeStates: BakeStatus[] = [];
+  private forcedBakes = new Set<Id>();
+  private forceAllBakes = false;
+  private autoBakes = new Map<string, Id[]>();
+  private lastMotion = -1e9;
+  private lastActivity = 0;
+  private lastCam = { key: '', frame: NaN };
+  private redrawTimer: ReturnType<typeof setTimeout> | null = null;
+  private progressive: { key: string; done: number; accs: Map<number, GPUTexture>; w: number; h: number } | null = null;
+  private gpuMs = 0;
+  readonly features: { float32Blendable: boolean };
   lastFrame: Engine['lastFrame'] = null;
   stats: FrameStats = { strokes: 0, dots: 0, segments: 0, bakes: 0, cpuMs: 0 };
   onNeedsRedraw?: () => void;
   readonly live: LiveStrokeApi;
 
-  constructor(readonly canvas: HTMLCanvasElement, readonly device: GPUDevice, readonly format: GPUTextureFormat) {
+  constructor(readonly canvas: HTMLCanvasElement, readonly device: GPUDevice, readonly format: GPUTextureFormat, float32Blendable = false) {
+    this.features = { float32Blendable };
     const ctx = canvas.getContext('webgpu');
     if (!ctx) throw new Error('Could not get a WebGPU canvas context');
     this.context = ctx;
@@ -167,22 +297,27 @@ class WebGpuEngine implements Engine {
 
     this.sprites = new SpriteAtlas(device);
     this.sprites.onLoaded = () => this.onNeedsRedraw?.();
+    this.ribbonTex = new RibbonTextures(device);
+    this.ribbonTex.onLoaded = () => this.onNeedsRedraw?.();
     this.background = new BackgroundPass(device, format);
+    this.compositor = new Compositor(device);
+    this.pool = new TargetPool(device);
+    this.bakeImages = new BakeImages(device);
     this.onion = new OnionGhosts(device, format);
     this.frameUniform = device.createBuffer({ label: 'frame', size: FRAME_UNIFORM_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sampleBuffer = new GrowableBuffer(device, 'samples', this.cache.arena.cpu.byteLength);
     this.lutBuffer = new GrowableBuffer(device, 'luts', 256 * 4 * 16);
     this.strokeParamBuffer = new GrowableBuffer(device, 'stroke params', this.strokeParams.data.byteLength);
-    const vf = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+    const vfc = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
     this.frameLayout = device.createBindGroupLayout({
       label: 'frame group 0',
       entries: [
-        { binding: 0, visibility: vf, buffer: { type: 'uniform' } },
-        { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
-        { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        { binding: 0, visibility: vfc, buffer: { type: 'uniform' } },
+        { binding: 1, visibility: GPUShaderStage.VERTEX | GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+        { binding: 2, visibility: vfc, buffer: { type: 'read-only-storage' } },
         { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
         { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
-        { binding: 5, visibility: vf, buffer: { type: 'read-only-storage' } },
+        { binding: 5, visibility: vfc, buffer: { type: 'read-only-storage' } },
       ],
     });
 
@@ -197,7 +332,10 @@ class WebGpuEngine implements Engine {
         apply: mods.map((m) => `p = ${m.wgsl!.fn}(p, ctx);`).join('\n  '),
       },
       lutIndex: (id) => this.luts.lookup(id),
+      lutValueIndex: (id) => this.luts.valueLookup(id),
       spriteLayer: (ref) => this.sprites.layer(ref),
+      ribbonTexture: (ref) => this.ribbonTex.lookup(ref),
+      ribbonTextures: () => ({ view: this.ribbonTex.view, linear: this.ribbonTex.linear, nearest: this.ribbonTex.nearest }),
     };
     for (const def of renderStyles.all()) {
       try {
@@ -215,9 +353,13 @@ class WebGpuEngine implements Engine {
     this.cache.retain(new Set(doc.strokes.map((s) => s.id)));
     this.needsLutRebuild = true;
     this.onionEpoch++;
+    this.contentEpoch++;
+    this.autoBakes.clear();
   }
 
   invalidate(ids: Iterable<Id> | 'all', structural = false) {
+    this.contentEpoch++;
+    this.lastActivity = performance.now();
     if (ids === 'all') {
       this.cache.invalidateAll();
       this.needsLutRebuild = true;
@@ -229,6 +371,10 @@ class WebGpuEngine implements Engine {
     const doc = this.doc;
     if (!doc) return;
     if (list.some((id) => id === 'settings' || [doc.looks, doc.curves, doc.nodes, doc.assets].some((c) => c.some((o) => o.id === id)))) this.onionEpoch++;
+    // a manipulator moving strokes or nodes: interactive level of detail (not for structural edits)
+    if (!structural && list.length && list.length < 2000 && list.some((id) => doc.nodes.some((n) => n.id === id) || doc.strokes.some((s) => s.id === id))) {
+      this.lastMotion = performance.now();
+    }
     if (structural) {
       this.cache.retain(new Set(doc.strokes.map((s) => s.id)));
       this.needsLutRebuild = true;
@@ -243,6 +389,9 @@ class WebGpuEngine implements Engine {
     const width = opts.target?.width ?? this.canvas.width;
     const height = opts.target?.height ?? this.canvas.height;
     if (!doc || width < 1 || height < 1) return this.stats;
+    const isCanvas = !opts.target;
+    const final = opts.final === true;
+    const settingsRec = (s: EvaluatedScene) => s.settings as unknown as Record<string, unknown>;
 
     // 1 evaluate
     const scene = evaluateScene(doc, time);
@@ -254,116 +403,240 @@ class WebGpuEngine implements Engine {
       this.needsLutRebuild = false;
     }
     this.sprites.sync(doc.assets);
+    this.ribbonTex.sync(doc.assets);
+    this.bakeImages.frame();
+
+    // interactive level of detail: the canvas camera changed on the same frame = navigation
+    const now = performance.now();
+    if (isCanvas) {
+      const camKey = Array.from(fv.vp.viewProj as Float32Array, (x) => x.toPrecision(6)).join(',');
+      if (camKey !== this.lastCam.key) {
+        if (this.lastCam.frame === scene.frame) {
+          this.lastMotion = now;
+          this.lastActivity = now;
+        }
+        this.lastCam = { key: camKey, frame: scene.frame };
+      } else this.lastCam.frame = scene.frame;
+    }
+    const moving = isCanvas && !final && now - this.lastMotion < MOTION_MS;
+    const lodSetting = Number(readParam(settingsRec(scene), 'settings', 'render.lod') ?? 0.3);
+    const lod = final || opts.lod === false ? 1 : typeof opts.lod === 'number' ? Math.min(1, Math.max(0.01, opts.lod)) : moving ? Math.min(1, Math.max(0.01, lodSetting)) : 1;
+    if (moving) this.scheduleRedraw(this.lastMotion + MOTION_MS + 10 - now);
+    const quality = final ? Math.max(0.01, Number(readParam(settingsRec(scene), 'settings', 'render.quality') ?? 1)) : 1;
 
     // onion skin ghosts: rendered (or reused) into their own textures before the main frame
-    this.renderOnion(doc, scene, fv, opts, width, height);
+    if (!final) this.renderOnion(doc, scene, fv, opts, width, height);
+    else this.onion.clear();
 
-    // 2 bake (dirty strokes only) and 3 modifiers
+    // accumulation: final renders use the project passes; the canvas only in progressive mode
+    const acc = readAccumulation(scene.settings, opts.accumulation);
+    const explicitPasses = opts.accumulation?.passes !== undefined;
+    const passes = explicitPasses ? acc.passes : final && opts.passSeed === undefined ? acc.passes : 1;
+    const progressive = isCanvas && !final && !moving && acc.viewport && opts.passSeed === undefined;
+
+    // bakes: valid images replace their strokes (picking still uses the strokes)
     this.cache.bakesThisFrame = 0;
-    const ctx = { doc, scene, time, frame: scene.frame };
-    const items = new Map<string, StyleItem[]>();
-    const pickCands: PickCandidate[] = [];
-    const defaultLook = scene.looks.get(doc.settings.defaultLook);
-    this.strokeParams.begin();
-    // draw order: per-layer stroke order, or back-to-front for layers set to sort by depth (scene/depth.ts)
-    const ordered = orderStrokesForView(scene.strokes, fv.camera, (es) => {
-      const b = this.cache.get(es, ctx).baked;
-      const o = Math.floor(b.count / 2) * SAMPLE_FLOATS;
-      return [b.data[o], b.data[o + 1], b.data[o + 2]];
-    });
-    for (const es of ordered) {
-      const entry = this.cache.get(es, ctx);
-      const paramSlot = this.strokeParams.add(es.stroke, entry.baked.length, time / Math.max(1, scene.settings.fps));
-      const look = scene.looks.get(es.stroke.look) ?? defaultLook;
-      const models = entry.baked.copies.length
-        ? [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))]
-        : [es.model];
-      for (let ci = 0; ci < models.length; ci++) {
-        const model = models[ci];
-        // per-copy variation (symmetry): own grain seed per copy when asked
-        const copy = ci > 0 ? (entry.baked.copies[ci - 1] as CopyMatrix) : undefined;
-        const seedOffset = copy?.seedOffset ?? 0;
-        // per-copy draw-on delay / fade (symmetry): the copy gets its own parameter slot
-        const slot = copyNeedsParams(copy)
-          ? this.strokeParams.add(copyParamStroke(es.stroke, copy!, doc, time), entry.baked.length, time / Math.max(1, scene.settings.fps))
-          : paramSlot;
-        this.addStyleItems(items, look, {
-          strokeId: es.stroke.id,
-          seed: (es.stroke.seed + seedOffset) >>> 0,
-          layerIndex: es.layerIndex,
-          sampleOffset: entry.offset,
-          sampleCount: entry.baked.count,
-          length: entry.baked.length,
-          meanWidth: entry.baked.meanWidth,
-          meanDensity: entry.baked.meanDensity,
-          model: model as Float32Array,
-          paramSlot: slot,
-        });
-      }
-      // copies pick as their source stroke (clicking a symmetry copy selects the original)
-      // echo copies (modifiers/echo.mod.ts) pick as their source stroke too
-      const pickId = (es.stroke.__echo as { source?: Id } | undefined)?.source ?? es.stroke.id;
-      for (const model of models) pickCands.push({ id: pickId, data: entry.baked.data, count: entry.baked.count, model });
-    }
-    this.addLiveItems(items, scene);
-    this.pickCands = pickCands;
+    const useBakes = opts.useBakes ?? (final ? readParam<boolean>(settingsRec(scene), 'settings', 'render.useBakes') === true : isCanvas);
+    const bakeRes = useBakes ? this.resolveBakes(doc, scene, fv, view, isCanvas) : { exclude: new Set<Id>(), draws: new Map<number, BakeDraw[]>() };
 
-    // uploads
-    this.uploadShared();
-    this.writeFrameUniform(fv.vp, fv.size, scene, opts.passSeed ?? 0);
+    // 2 bake curves, 3 modifiers, items in draw order
+    const content = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: lod * quality, live: !final, exclude: bakeRes.exclude });
+    content.bakeDraws = bakeRes.draws;
+    this.pickCands = content.pick;
 
-    // 4 draw
-    let dots = 0, segments = 0;
-    for (const [type, list] of items) {
-      const r = this.renderers.get(type);
-      if (!r) continue;
-      r.prepare(list, { doc, scene, time, frame: scene.frame });
-    }
-    for (const [type, r] of this.renderers) {
-      if (!items.has(type)) r.prepare([], { doc, scene, time, frame: scene.frame });
-      if (type === 'particles') dots += r.instanceCount();
-      else segments += r.instanceCount();
-    }
-
-    const encoder = this.device.createCommandEncoder({ label: 'frame' });
-    const targetView = opts.target?.view ?? this.context.getCurrentTexture().createView();
+    const outView = opts.target?.view ?? this.context.getCurrentTexture().createView();
     const clear = opts.clearColor ?? [0.16, 0.16, 0.18, 1];
-    const pass = encoder.beginRenderPass({
-      colorAttachments: [{ view: targetView, loadOp: 'clear', storeOp: 'store', clearValue: { r: clear[0], g: clear[1], b: clear[2], a: clear[3] } }],
-    });
-    this.background.encode(pass, viewMatrix2D(view, fv.size), scene.settings.background);
-    if (!opts.target) this.onion.encode(pass, false);
-    const layerCount = Math.max(doc.layers.length, 1);
-    for (let li = 0; li < layerCount; li++) {
-      for (const [, r] of this.renderers) r.encode(pass, this.frameBindGroup!, li);
-    }
-    if (!opts.target) this.onion.encode(pass, true);
-    pass.end();
-    this.device.queue.submit([encoder.finish()]);
+    const showOnion = isCanvas && !final;
+    const bg: Background = { view2d: viewMatrix2D(view, fv.size), color: scene.settings.background };
 
+    let passesDrawn = 1;
+    if (progressive) {
+      passesDrawn = this.renderProgressive(doc, content, acc, time, outView, clear, bg, showOnion, view);
+    } else {
+      this.progressive = this.disposeProgressive();
+      if (passes > 1) {
+        const rebuild = (t: number) => {
+          const s = evaluateScene(doc, t);
+          const f = frameView(s, width, height, view, opts.camera);
+          const c = this.buildContent(doc, s, f.vp, f.size, f.camera, { lod: lod * quality, live: false, exclude: bakeRes.exclude });
+          c.bakeDraws = content.bakeDraws;
+          return c;
+        };
+        this.renderAccumulated(doc, content, acc, passes, time, outView, clear, bg, showOnion, rebuild, lod);
+        passesDrawn = passes;
+      } else {
+        this.prepareContent(doc, content, time);
+        this.writeFrameUniform(fv.vp, fv.size, scene, { passSeed: opts.passSeed ?? 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 / lod });
+        const encoder = this.device.createCommandEncoder({ label: 'frame' });
+        this.encodeCompute(encoder);
+        this.drawLayers(encoder, content, outView, this.format, clear, bg, showOnion, null);
+        this.submit(encoder);
+      }
+    }
+    this.pool.releaseAll();
+
+    let dots = 0, segments = 0, fill = 0;
+    for (const def of renderStyles.all()) {
+      const r = this.renderers.get(def.id);
+      if (!r) continue;
+      if ((def.kind ?? (def.id === 'particles' ? 'dots' : 'segments')) === 'dots') dots += r.instanceCount();
+      else segments += r.instanceCount();
+      fill += r.fillEstimate?.() ?? 0;
+    }
     this.lastFrame = { scene, vp: fv.vp, size: fv.size };
-    this.stats = { strokes: scene.strokes.length, dots, segments, bakes: this.cache.bakesThisFrame, cpuMs: performance.now() - t0 };
+    this.stats = {
+      strokes: scene.strokes.length, dots, segments, bakes: this.cache.bakesThisFrame, cpuMs: performance.now() - t0,
+      passes: passesDrawn, fillPx: fill, overdraw: fill / Math.max(1, width * height), gpuMs: this.gpuMs, lod, bakedStrokes: content.bakedStrokes,
+    };
     return this.stats;
   }
 
-  private addStyleItems(items: Map<string, StyleItem[]>, look: Look | undefined, base: Omit<StyleItem, 'style' | 'lookId'>) {
-    if (!look) return;
-    look.styles.forEach((style: LookStyle) => {
-      if (readParam<boolean>(style, `style:${style.type}`, 'enabled') === false) return;
-      if (!this.renderers.has(style.type)) {
-        if (!this.warnedStyles.has(style.type)) {
-          this.warnedStyles.add(style.type);
-          console.warn(`[engine] no renderer registered for style "${style.type}"`);
-        }
-        return;
-      }
-      let list = items.get(style.type);
-      if (!list) items.set(style.type, (list = []));
-      list.push({ ...base, style, lookId: look.id });
+  async renderToPixels(time: number, width: number, height: number, opts: RenderOptions = {}): Promise<Uint8Array> {
+    const tex = this.device.createTexture({
+      label: 'offscreen',
+      size: { width, height },
+      format: this.format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING,
     });
+    try {
+      this.renderFrame(time, { final: true, ghosts: false, ...opts, target: { view: tex.createView(), width, height } });
+      return await readTextureRGBA8(this.device, tex, width, height);
+    } finally {
+      tex.destroy();
+    }
   }
 
-  private addLiveItems(items: Map<string, StyleItem[]>, scene: EvaluatedScene) {
+  // ---------------------------------------------------------------------------------------------
+  // content: items in global draw order (stroke order, Look stack order, copies), groups per layer
+
+  /** Look resolution: stroke, then its group (and parents), then layer, then the project default; plus per-stroke overrides. */
+  private resolveLook(doc: PDDocument, scene: EvaluatedScene, es: EvaluatedStroke): Look | undefined {
+    const s = es.stroke;
+    let look = s.look ? scene.looks.get(s.look) : undefined;
+    if (!look) {
+      let g = s.group as Id | undefined;
+      for (let guard = 0; g && guard < 64 && !look; guard++) {
+        const node = scene.nodes.get(g);
+        const lid = node?.look as Id | undefined;
+        if (lid) look = scene.looks.get(lid);
+        g = (node?.parent ?? undefined) as Id | undefined;
+      }
+    }
+    if (!look) {
+      const lid = es.layer.look as Id | undefined;
+      if (lid) look = scene.looks.get(lid);
+    }
+    look ??= scene.looks.get(doc.settings.defaultLook);
+    const ov = s.lookOverrides as Record<string, unknown> | undefined;
+    if (look && ov && Object.keys(ov).length) {
+      const copy: Look = { ...look, styles: look.styles.map((st) => ({ ...st })) };
+      for (const [path, v] of Object.entries(ov)) {
+        const m = /^styles\.(\d+)\.(.+)$/.exec(path);
+        if (!m || !copy.styles[+m[1]]) continue;
+        setPath(copy.styles[+m[1]] as Record<string, unknown>, m[2], v);
+      }
+      return copy;
+    }
+    return look;
+  }
+
+  private buildContent(doc: PDDocument, scene: EvaluatedScene, vp: ViewProjection, size: FrameSize, camera: CameraState, o: ContentOptions): Content {
+    const time = scene.time;
+    const ctx = { doc, scene, time, frame: scene.frame };
+    const ordered: OrderedItem[] = [];
+    const pick: PickCandidate[] = [];
+    let bakedStrokes = 0;
+    this.strokeParams.begin();
+    const seconds = time / Math.max(1, scene.settings.fps);
+    const strokes = o.only ? scene.strokes.filter((es) => o.only!.has(es.stroke.id)) : scene.strokes;
+    // draw order: per-layer stroke order, or back-to-front for layers set to sort by depth (scene/depth.ts)
+    const list = orderStrokesForView(strokes, camera, (es) => {
+      const b = this.cache.get(es, ctx).baked;
+      const off = Math.floor(b.count / 2) * SAMPLE_FLOATS;
+      return [b.data[off], b.data[off + 1], b.data[off + 2]];
+    });
+    for (const es of list) {
+      const entry = this.cache.get(es, ctx);
+      const models = entry.baked.copies.length
+        ? [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))]
+        : [es.model];
+      // copies pick as their source stroke (clicking a symmetry copy selects the original);
+      // echo copies (modifiers/echo.mod.ts) pick as their source stroke too
+      const pickId = (es.stroke.__echo as { source?: Id } | undefined)?.source ?? es.stroke.id;
+      for (const model of models) pick.push({ id: pickId, data: entry.baked.data, count: entry.baked.count, model });
+      if (o.exclude?.has(es.stroke.id)) {
+        bakedStrokes++;
+        continue;
+      }
+      const paramSlot = this.strokeParams.add(es.stroke, entry.baked.length, seconds);
+      const look = this.resolveLook(doc, scene, es);
+      if (!look) continue;
+      const slots: number[] = [];
+      const seeds: number[] = [];
+      for (let ci = 0; ci < models.length; ci++) {
+        // per-copy variation (symmetry): own grain seed and draw-on delay / fade per copy when asked
+        const copy = ci > 0 ? (entry.baked.copies[ci - 1] as CopyMatrix) : undefined;
+        seeds.push((es.stroke.seed + (copy?.seedOffset ?? 0)) >>> 0);
+        slots.push(copyNeedsParams(copy) ? this.strokeParams.add(copyParamStroke(es.stroke, copy!, doc, time), entry.baked.length, seconds) : paramSlot);
+      }
+      this.pushLookItems(ordered, look, models, slots, seeds, es, entry, o);
+    }
+    if (o.live) this.addLiveItems(ordered, scene, o);
+    const groups = assignDrawGroups(ordered);
+    const eraseLayers = new Set<number>();
+    for (const g of groups) if (g.blend === 'erase') eraseLayers.add(g.layerIndex);
+    return { scene, vp, size, byType: itemsByType(ordered), byLayer: groupsByLayer(groups), pick, eraseLayers, bakeDraws: new Map(), bakedStrokes };
+  }
+
+  /** Per stroke: each style of the Look (stack order), each over all copies. */
+  private pushLookItems(
+    out: OrderedItem[], look: Look, models: mat4[], slots: number[], seeds: number[], es: EvaluatedStroke, entry: BakeEntry, o: ContentOptions,
+  ) {
+    const L = look as unknown as Record<string, unknown>;
+    const accOff = readParam<boolean>(L, 'look', 'accumulation.enabled') === false || es.layer.accumulate === false;
+    const lookSeed = Number(readParam(L, 'look', 'accumulation.seed') ?? 0) >>> 0;
+    for (const style of look.styles) {
+      if (!this.styleUsable(style)) continue;
+      const blend = blendName(readParam<string>(style, `style:${style.type}`, 'blend'));
+      for (let ci = 0; ci < models.length; ci++) {
+        out.push({
+          type: style.type,
+          blend,
+          item: {
+            strokeId: es.stroke.id,
+            seed: lookSeed ? (seeds[ci] ^ hashInts(lookSeed)) >>> 0 : seeds[ci],
+            layerIndex: es.layerIndex,
+            sampleOffset: entry.offset,
+            sampleCount: entry.baked.count,
+            length: entry.baked.length,
+            meanWidth: entry.baked.meanWidth,
+            meanDensity: entry.baked.meanDensity,
+            style,
+            lookId: look.id,
+            model: models[ci] as Float32Array,
+            paramSlot: slots[ci],
+            flags: accOff ? REC_FLAG_NO_PASS_SEED : 0,
+            lodScale: o.lod,
+            bakedData: entry.baked.data,
+            bakeVersion: entry.version,
+            stroke: es.stroke,
+          },
+        });
+      }
+    }
+  }
+
+  private styleUsable(style: LookStyle): boolean {
+    if (readParam<boolean>(style, `style:${style.type}`, 'enabled') === false) return false;
+    if (this.renderers.has(style.type)) return true;
+    if (!this.warnedStyles.has(style.type)) {
+      this.warnedStyles.add(style.type);
+      console.warn(`[engine] no renderer registered for style "${style.type}"`);
+    }
+    return false;
+  }
+
+  private addLiveItems(out: OrderedItem[], scene: EvaluatedScene, o: ContentOptions) {
     const live = this.liveState;
     if (!live || live.builder.count < 1 || !this.doc) return;
     const b = live.builder;
@@ -387,23 +660,474 @@ class WebGpuEngine implements Engine {
     const liveCopies = liveCopiesProvider ? liveCopiesProvider(scene, model, live.params) : [];
     const liveModels = [model, ...liveCopies.map((c) => mat4.multiply(mat4.create(), model, c as mat4))];
     const look = scene.looks.get(live.params.lookId) ?? scene.looks.get(this.doc.settings.defaultLook);
-    const density = look?.styles.find((s) => s.type === 'particles');
+    if (!look) return;
+    const density = look.styles.find((s) => s.type === 'particles');
     const d = density ? readParam<number>(density, 'style:particles', 'density') : 1;
-    for (const m of liveModels) {
-      this.addStyleItems(items, look, {
-        strokeId: '__live__',
-        seed: live.params.seed,
-        layerIndex,
-        sampleOffset: live.offset,
-        sampleCount: needed,
-        length: b.length,
-        meanWidth: width / needed,
-        meanDensity: 1,
-        model: m as Float32Array,
-        liveDotSpacing: 1 / Math.max(1e-6, d * Math.max(0.1, live.params.baseWidth)),
-      });
+    for (const style of look.styles) {
+      if (!this.styleUsable(style)) continue;
+      const blend = blendName(readParam<string>(style, `style:${style.type}`, 'blend'));
+      for (const m of liveModels) {
+        out.push({
+          type: style.type,
+          blend,
+          item: {
+            strokeId: '__live__',
+            seed: live.params.seed,
+            layerIndex,
+            sampleOffset: live.offset,
+            sampleCount: needed,
+            length: b.length,
+            meanWidth: width / needed,
+            meanDensity: 1,
+            style,
+            lookId: look.id,
+            model: m as Float32Array,
+            liveDotSpacing: 1 / Math.max(1e-6, d * Math.max(0.1, live.params.baseWidth)),
+            lodScale: o.lod,
+            bakedData: b.data,
+            bakeVersion: -1,
+          },
+        });
+      }
     }
   }
+
+  private prepareContent(doc: PDDocument, c: Content, time: number) {
+    const info: FrameInfo = { doc, scene: c.scene, time, frame: c.scene.frame, vp: c.vp, size: c.size };
+    for (const [type, r] of this.renderers) r.prepare(c.byType.get(type) ?? [], info);
+    this.uploadShared();
+  }
+
+  private encodeCompute(encoder: GPUCommandEncoder) {
+    for (const r of this.renderers.values()) r.compute?.(encoder, this.frameBindGroup!);
+  }
+
+  /** Draw one layer's bakes and draw groups into an open pass. */
+  private encodeLayer(pass: GPURenderPassEncoder, c: Content, li: number, format: GPUTextureFormat) {
+    for (const d of c.bakeDraws.get(li) ?? []) this.compositor.quad(pass, format, 'normal', d.img.view, d.m, [1, 1, 1, 1]);
+    for (const g of c.byLayer.get(li) ?? []) this.renderers.get(g.type)?.encodeGroup(pass, this.frameBindGroup!, g.index, format);
+  }
+
+  /** Layers with something to draw, in stack order. */
+  private layerList(c: Content): number[] {
+    const s = new Set<number>([...c.byLayer.keys(), ...c.bakeDraws.keys()]);
+    return [...s].sort((a, b) => a - b);
+  }
+
+  /** Evaluated layer fields (keyed opacity) for a layer index. */
+  private layerInfo(c: Content, li: number): { opacity: number; blend: string; isolate: boolean; accumulate: boolean } {
+    const es = c.scene.strokes.find((s) => s.layerIndex === li);
+    const layer = (es?.layer ?? this.doc?.layers[li]) as Record<string, unknown> | undefined;
+    const opacity = Math.min(1, Math.max(0, Number(layer?.opacity ?? 1)));
+    const blend = blendName(layer?.blend);
+    return { opacity, blend, isolate: opacity < 0.9999 || blend !== 'normal' || c.eraseLayers.has(li), accumulate: layer?.accumulate !== false };
+  }
+
+  /**
+   * Background, ghosts and every layer into `outView`. `layerImages` (accumulated) replaces direct
+   * drawing: each layer's image composites with its resolve scale, opacity and blend mode.
+   */
+  private drawLayers(
+    encoder: GPUCommandEncoder, c: Content, outView: GPUTextureView, format: GPUTextureFormat, clear: RGBA | null,
+    bg: Background | null, onion: boolean, layerImages: Map<number, { view: GPUTextureView; scale: number }> | null,
+  ) {
+    const begin = (load: boolean) =>
+      encoder.beginRenderPass({
+        label: 'frame',
+        colorAttachments: [{
+          view: outView, storeOp: 'store', loadOp: load || !clear ? 'load' : 'clear',
+          clearValue: clear ? { r: clear[0], g: clear[1], b: clear[2], a: clear[3] } : undefined,
+        }],
+      });
+    let pass = begin(false);
+    if (bg) this.background.encode(pass, bg.view2d, bg.color);
+    if (onion) this.onion.encode(pass, false);
+    const layers = new Set(this.layerList(c));
+    if (layerImages) for (const li of layerImages.keys()) layers.add(li);
+    for (const li of [...layers].sort((a, b) => a - b)) {
+      const L = this.layerInfo(c, li);
+      const img = layerImages?.get(li);
+      if (img) {
+        const k = img.scale * L.opacity;
+        this.compositor.fullscreen(pass, format, L.blend, img.view, [k, k, k, k]);
+        continue;
+      }
+      if (!L.isolate) {
+        this.encodeLayer(pass, c, li, format);
+        continue;
+      }
+      pass.end();
+      const tex = this.pool.get(c.size.canvasW, c.size.canvasH, LAYER_FORMAT, 'layer');
+      const lp = encoder.beginRenderPass({ label: 'layer', colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+      this.encodeLayer(lp, c, li, LAYER_FORMAT);
+      lp.end();
+      pass = begin(true);
+      this.compositor.fullscreen(pass, format, L.blend, tex.createView(), [L.opacity, L.opacity, L.opacity, L.opacity]);
+    }
+    if (onion) this.onion.encode(pass, true);
+    pass.end();
+  }
+
+  private submit(encoder: GPUCommandEncoder) {
+    const t = performance.now();
+    this.device.queue.submit([encoder.finish()]);
+    this.compositor.submitted();
+    void this.device.queue.onSubmittedWorkDone().then(() => (this.gpuMs = performance.now() - t));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // accumulation passes (spec "Accumulation passes")
+
+  private accFormat(): GPUTextureFormat {
+    return this.features.float32Blendable ? 'rgba32float' : 'rgba16float';
+  }
+
+  /**
+   * Run passes [k0, k1) of an N-pass accumulation into per-layer accumulators. Each pass renders every
+   * accumulating layer into a scratch target (normal blending inside the pass), then adds it to the
+   * layer's accumulator: RGBA32F additive, or RGBA16F running average acc = mix(acc, pass, 1/(k+1)).
+   * Pass k uses passSeed(k), its own sub-pixel jitter and (spread shutter) its own sub-frame time.
+   */
+  private accumulatePasses(
+    doc: PDDocument, c0: Content, acc: AccumulationSettings, N: number, k0: number, k1: number, time: number,
+    accs: Map<number, GPUTexture>, rebuild: (t: number) => Content, lod: number,
+  ): Content {
+    const fmt = this.accFormat();
+    const additive = fmt === 'rgba32float';
+    const W = c0.size.canvasW, H = c0.size.canvasH;
+    const projectSeed = Number(c0.scene.settings.seed ?? 0) >>> 0;
+    const alphaScale = passAlphaScale(acc, N);
+    let prepared: Content | null = null;
+    for (let k = k0; k < k1; k++) {
+      const t = passTime(time, k, N, acc);
+      const c = t !== time ? rebuild(t) : c0;
+      if (c !== prepared) {
+        this.prepareContent(doc, c, t);
+        prepared = c;
+      }
+      const [jx, jy] = passJitter(k, N, acc.jitter);
+      this.writeFrameUniform(c.vp, c.size, c.scene, {
+        passSeed: passSeed(k, N, projectSeed, acc.seed >>> 0),
+        alphaScale,
+        dotScale: N > 1 ? acc.dotScale : 1,
+        dotAlpha: 1 / lod,
+        proj: jitterProjection(c.vp.proj as Float32Array, jx, jy, W, H),
+      });
+      const encoder = this.device.createCommandEncoder({ label: `accumulation pass ${k}` });
+      this.encodeCompute(encoder);
+      for (const li of this.layerList(c)) {
+        if (!this.layerInfo(c, li).accumulate) continue;
+        const scratch = this.pool.get(W, H, LAYER_FORMAT, 'pass');
+        const sp = encoder.beginRenderPass({ label: 'pass', colorAttachments: [{ view: scratch.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+        this.encodeLayer(sp, c, li, LAYER_FORMAT);
+        sp.end();
+        let target = accs.get(li);
+        if (!target || target.width !== W || target.height !== H || target.format !== fmt) {
+          target?.destroy();
+          target = this.device.createTexture({ label: 'accumulator', size: { width: W, height: H }, format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+          accs.set(li, target);
+        }
+        const ap = encoder.beginRenderPass({ label: 'accumulate', colorAttachments: [{ view: target.createView(), loadOp: k === 0 ? 'clear' : 'load', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+        if (additive) this.compositor.fullscreen(ap, fmt, 'accum-add', scratch.createView(), [1, 1, 1, 1]);
+        else {
+          const w = 1 / (k + 1);
+          ap.setBlendConstant({ r: w, g: w, b: w, a: w });
+          this.compositor.fullscreen(ap, fmt, 'accum-avg', scratch.createView(), [1, 1, 1, 1]);
+        }
+        ap.end();
+      }
+      this.submit(encoder);
+      this.pool.releaseAll();
+    }
+    return prepared ?? c0;
+  }
+
+  /** Layers outside the accumulation scope: drawn once at full opacity with the plain seed. */
+  private renderOnceLayers(doc: PDDocument, c: Content, time: number, lod: number, accs: Map<number, GPUTexture>): number[] {
+    const once = this.layerList(c).filter((li) => !this.layerInfo(c, li).accumulate);
+    if (!once.length) return once;
+    this.prepareContent(doc, c, time);
+    this.writeFrameUniform(c.vp, c.size, c.scene, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 / lod });
+    const encoder = this.device.createCommandEncoder({ label: 'layers outside accumulation' });
+    this.encodeCompute(encoder);
+    for (const li of once) {
+      let t = accs.get(li);
+      if (!t || t.width !== c.size.canvasW || t.height !== c.size.canvasH || t.format !== LAYER_FORMAT) {
+        t?.destroy();
+        t = this.device.createTexture({ label: 'layer once', size: { width: c.size.canvasW, height: c.size.canvasH }, format: LAYER_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+        accs.set(li, t);
+      }
+      const p = encoder.beginRenderPass({ colorAttachments: [{ view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+      this.encodeLayer(p, c, li, LAYER_FORMAT);
+      p.end();
+    }
+    this.submit(encoder);
+    return once;
+  }
+
+  /** Accumulator -> picture factor per layer: resolve scale on the mean of the passes done. */
+  private resolveImages(acc: AccumulationSettings, N: number, done: number, accs: Map<number, GPUTexture>, once: number[]) {
+    const additive = this.accFormat() === 'rgba32float';
+    const images = new Map<number, { view: GPUTextureView; scale: number }>();
+    for (const [li, t] of accs) {
+      if (once.includes(li)) images.set(li, { view: t.createView(), scale: 1 });
+      else images.set(li, { view: t.createView(), scale: resolveScale(acc, N) / (additive ? Math.max(1, done) : 1) });
+    }
+    return images;
+  }
+
+  private renderAccumulated(
+    doc: PDDocument, c0: Content, acc: AccumulationSettings, N: number, time: number, outView: GPUTextureView, clear: RGBA,
+    bg: Background, onion: boolean, rebuild: (t: number) => Content, lod: number,
+  ) {
+    const accs = new Map<number, GPUTexture>();
+    const once = this.renderOnceLayers(doc, c0, time, lod, accs);
+    this.accumulatePasses(doc, c0, acc, N, 0, N, time, accs, rebuild, lod);
+    const images = this.resolveImages(acc, N, N, accs, once);
+    const encoder = this.device.createCommandEncoder({ label: 'resolve' });
+    this.drawLayers(encoder, c0, outView, this.format, clear, bg, onion, images);
+    this.submit(encoder);
+    for (const t of accs.values()) t.destroy();
+  }
+
+  private disposeProgressive(): null {
+    if (this.progressive) for (const t of this.progressive.accs.values()) t.destroy();
+    return null;
+  }
+
+  /** Progressive viewport: more passes on every idle redraw (same frame, camera, content), up to the limit. */
+  private renderProgressive(
+    doc: PDDocument, c: Content, acc: AccumulationSettings, time: number, outView: GPUTextureView, clear: RGBA,
+    bg: Background, onion: boolean, view: ViewTransform,
+  ): number {
+    const N = Math.max(acc.passes, acc.viewportLimit);
+    const W = c.size.canvasW, H = c.size.canvasH;
+    const key = [
+      this.contentEpoch, time, W, H, Array.from(c.vp.viewProj as Float32Array, (x) => x.toPrecision(6)).join(','),
+      view.panX, view.panY, view.zoom, view.rotation, view.flip, JSON.stringify(acc), this.liveState ? 'live' : '', c.bakedStrokes,
+    ].join('|');
+    let p = this.progressive;
+    if (!p || p.key !== key || p.w !== W || p.h !== H) {
+      this.disposeProgressive();
+      p = this.progressive = { key, done: 0, accs: new Map(), w: W, h: H };
+    }
+    const once = p.done === 0 ? this.renderOnceLayers(doc, c, time, 1, p.accs) : this.layerList(c).filter((li) => !this.layerInfo(c, li).accumulate);
+    if (p.done < N) {
+      // grow the batch while the GPU keeps up (about 8 ms of passes per display frame)
+      const step = p.done === 0 ? 1 : Math.min(N - p.done, Math.max(1, Math.round(8 / Math.max(0.5, this.gpuMs || 8))));
+      this.accumulatePasses(doc, c, acc, N, p.done, p.done + step, time, p.accs, () => c, 1);
+      p.done += step;
+      if (p.done < N) this.scheduleRedraw(0);
+    }
+    const images = this.resolveImages(acc, N, p.done, p.accs, once);
+    const encoder = this.device.createCommandEncoder({ label: 'progressive resolve' });
+    this.drawLayers(encoder, c, outView, this.format, clear, bg, onion, images);
+    this.submit(encoder);
+    return p.done;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // bakes (spec "Baking particles to an image")
+
+  bakeStatus(): BakeStatus[] {
+    return this.bakeStates;
+  }
+
+  requestBake(ids?: Id[]): void {
+    if (!ids) this.forceAllBakes = true;
+    else for (const id of ids) this.forcedBakes.add(id);
+    this.onNeedsRedraw?.();
+  }
+
+  /** Records shown at this frame: the document's bakes plus automatic per-layer bakes. */
+  private bakeRecords(doc: PDDocument, scene: EvaluatedScene, isCanvas: boolean, idle: boolean): BakeRecord[] {
+    const out = bakesAtFrame(readBakes(doc), scene.frame);
+    if (!isCanvas) return out;
+    const budget = Number(readParam(scene.settings as unknown as Record<string, unknown>, 'settings', 'render.autoBakeBudget') ?? 2e6);
+    const over = this.stats.dots > budget;
+    doc.layers.forEach((layer) => {
+      if (layer.autoBake !== true || layer.visible === false) return;
+      const drawing = drawingAt(layer, scene.frame);
+      if (!drawing) return;
+      const key = `${layer.id}|${drawing.id}`;
+      let strokes = this.autoBakes.get(key);
+      const all = drawing.strokes;
+      // fold new strokes in after pen-up idle, or at once when the live dot count is over budget
+      if (!strokes || ((idle || over) && (strokes.length !== all.length || strokes.some((s, i) => s !== all[i])))) {
+        strokes = [...all];
+        this.autoBakes.set(key, strokes);
+      }
+      if (strokes.length) {
+        out.push({ id: `auto:${key}`, name: `Auto: ${layer.name}`, layer: layer.id, kind: 'view', scope: 'drawing', strokes, frames: [drawing.start, drawing.start + drawing.length - 1], resolution: 1 });
+      }
+    });
+    return out;
+  }
+
+  /** Key of everything a bake image depends on. */
+  private bakeContentKey(rec: BakeRecord, covered: EvaluatedStroke[], scene: EvaluatedScene, doc: PDDocument, cam: string): string {
+    const ctx = { doc, scene, time: scene.time, frame: scene.frame };
+    const acc = readAccumulation(scene.settings);
+    let varying = false;
+    let s = `${rec.kind}|${rec.resolution}|${rec.surface ?? ''}|${this.onionEpoch}|${acc.passes}|${acc.combine}|${acc.compensate}|${acc.dotScale}|${acc.seed}|${scene.settings.seed}|`;
+    for (const es of covered) {
+      const e = this.cache.get(es, ctx);
+      const look = this.resolveLook(doc, scene, es);
+      if (lookIsTimeVarying(look) || strokeIsTimeVarying(es.stroke)) varying = true;
+      s += `${es.stroke.id}:${e.version}:${e.fingerprint}:${look?.id}:${Array.from(es.model as Float32Array, (x) => x.toPrecision(6)).join(',')}:${JSON.stringify(es.stroke.reveal ?? null)}:${JSON.stringify(es.stroke.dash ?? null)};`;
+    }
+    if (varying) s += `|f${scene.time}`;
+    return hashKey(s) + '|' + cam;
+  }
+
+  private resolveBakes(doc: PDDocument, scene: EvaluatedScene, fv: { vp: ViewProjection; size: FrameSize }, view: ViewTransform, isCanvas: boolean) {
+    const exclude = new Set<Id>();
+    const draws = new Map<number, BakeDraw[]>();
+    const now = performance.now();
+    const idleMs = 1000 * Number(readParam(scene.settings as unknown as Record<string, unknown>, 'settings', 'render.autoBakeIdle') ?? 2);
+    const idle = !this.liveState && now - this.lastActivity >= idleMs;
+    const records = this.bakeRecords(doc, scene, isCanvas, idle);
+    const states: BakeStatus[] = [];
+    let waiting = false;
+    const view2d = viewMatrix2D(view, fv.size);
+    for (const rec of records) {
+      const li = doc.layers.findIndex((l) => l.id === rec.layer);
+      const ids = new Set(rec.strokes);
+      const covered = scene.strokes.filter((es) => es.layerIndex === li && ids.has(es.stroke.id));
+      const status: BakeStatus = { id: rec.id, name: rec.name ?? rec.id, layer: rec.layer, strokes: rec.strokes.length, state: 'hidden', auto: rec.id.startsWith('auto:') };
+      states.push(status);
+      if (li < 0 || !covered.length) continue;
+      const bakeCam = rec.kind === 'surface' ? this.surfaceBakeView(rec, covered, scene, doc) : this.viewBakeView(rec, scene);
+      if (!bakeCam) continue;
+      const camKey = rec.kind === 'surface' ? 'surface' : cameraKey(bakeCam.vp.view as Float32Array, bakeCam.vp.proj as Float32Array);
+      const key = this.bakeContentKey(rec, covered, scene, doc, camKey);
+      let img = this.bakeImages.get(rec.id, key);
+      if (!img) {
+        const forced = this.forcedBakes.has(rec.id) || this.forceAllBakes;
+        if (forced || idle || !this.bakeImages.hasAny(rec.id)) {
+          img = this.renderBakeImage(doc, rec, covered, scene, key, bakeCam);
+          this.forcedBakes.delete(rec.id);
+          if (rec.frames[0] === rec.frames[1]) this.bakeImages.dropOthers(rec.id, new Set([key]));
+        } else {
+          status.state = 'stale';
+          waiting = true;
+          continue;
+        }
+      }
+      status.state = 'valid';
+      for (const es of covered) exclude.add(es.stroke.id);
+      const m = rec.kind === 'surface'
+        ? (mat4.multiply(mat4.create(), fv.vp.viewProj, img.card as unknown as mat4) as Float32Array)
+        : (mat4.scale(mat4.create(), view2d, [img.extent ?? 1, img.extent ?? 1, 1]) as Float32Array);
+      let list = draws.get(li);
+      if (!list) draws.set(li, (list = []));
+      list.push({ img, m });
+    }
+    this.forceAllBakes = false;
+    if (isCanvas) {
+      this.bakeStates = states;
+      this.bakeImages.retain(new Set(records.map((r) => r.id).concat(readBakes(doc).map((r) => r.id))));
+      if (waiting || this.autoBakes.size) this.scheduleRedraw(Math.max(50, this.lastActivity + idleMs - now + 20));
+    }
+    return { exclude, draws };
+  }
+
+  /** Bake camera for a view bake: the scene camera over the project frame plus a margin, at resolution x project size. */
+  private viewBakeView(rec: BakeRecord, scene: EvaluatedScene): BakeCamera {
+    const E = 1 + 2 * VIEW_BAKE_MARGIN;
+    const res = Math.min(4, Math.max(0.25, Number(rec.resolution) || 1));
+    const max = this.device.limits.maxTextureDimension2D;
+    let w = Math.round(scene.settings.width * E * res), h = Math.round(scene.settings.height * E * res);
+    const k = Math.min(1, max / Math.max(w, h));
+    w = Math.max(1, Math.floor(w * k));
+    h = Math.max(1, Math.floor(h * k));
+    const fv = frameView(scene, w, h, { panX: 0, panY: 0, zoom: 1 / (E * FIT_MARGIN), rotation: 0, flip: false });
+    return { vp: fv.vp, size: fv.size, camera: fv.camera, extent: E };
+  }
+
+  /** Bake camera for a surface bake: orthographic, straight onto the plane, covering the strokes. */
+  private surfaceBakeView(rec: BakeRecord, covered: EvaluatedStroke[], scene: EvaluatedScene, doc: PDDocument): BakeCamera | null {
+    const sid = rec.surface ?? covered[0].stroke.surface;
+    const world = (scene.worldMatrices.get(sid) as mat4 | undefined) ?? mat4.create();
+    const inv = mat4.invert(mat4.create(), world);
+    if (!inv) return null;
+    const ctx = { doc, scene, time: scene.time, frame: scene.frame };
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, pad = 0;
+    for (const es of covered) {
+      const b = this.cache.get(es, ctx).baked;
+      const m = mat4.multiply(mat4.create(), inv, es.model);
+      for (let i = 0; i < b.count; i++) {
+        const o = i * SAMPLE_FLOATS;
+        const x = b.data[o], y = b.data[o + 1], z = b.data[o + 2];
+        const px = m[0] * x + m[4] * y + m[8] * z + m[12];
+        const py = m[1] * x + m[5] * y + m[9] * z + m[13];
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px);
+        y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+        pad = Math.max(pad, b.data[o + 3] + b.data[o + 11] * 3);
+      }
+    }
+    if (!Number.isFinite(x0)) return null;
+    pad += 8;
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    const bw = x1 - x0, bh = y1 - y0;
+    const tpu = Math.max(0.05, Number(rec.resolution) || 1);
+    const max = Math.min(4096, this.device.limits.maxTextureDimension2D);
+    const k = Math.min(1, max / Math.max(bw * tpu, bh * tpu));
+    const w = Math.max(1, Math.round(bw * tpu * k)), h = Math.max(1, Math.round(bh * tpu * k));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const camWorld = mat4.multiply(mat4.create(), world, mat4.fromTranslation(mat4.create(), [cx, cy, 0]));
+    const view = mat4.invert(mat4.create(), camWorld)!;
+    const proj = mat4.orthoZO(mat4.create(), -bw / 2, bw / 2, -bh / 2, bh / 2, -1e5, 1e5);
+    const viewProj = mat4.multiply(mat4.create(), proj, view);
+    const camera: CameraState = { projection: 'orthographic', world: camWorld, fovY: 0, orthoHeight: bh, near: -1e5, far: 1e5 };
+    const vp: ViewProjection = { view, proj, viewProj, invViewProj: mat4.invert(mat4.create(), viewProj) ?? mat4.create(), pxScale: h / bh, camera, viewTransform: identityView() };
+    const size: FrameSize = { frameW: w, frameH: h, canvasW: w, canvasH: h };
+    const card = mat4.multiply(mat4.create(), camWorld, mat4.fromScaling(mat4.create(), [bw / 2, bh / 2, 1])) as Float32Array;
+    return { vp, size, camera, card };
+  }
+
+  /** Render a bake image: the covered strokes only, with the project's accumulation passes. */
+  private renderBakeImage(doc: PDDocument, rec: BakeRecord, covered: EvaluatedStroke[], scene: EvaluatedScene, key: string, cam: BakeCamera): BakeImage {
+    const img = this.bakeImages.create(rec.id, key, cam.size.canvasW, cam.size.canvasH);
+    img.extent = cam.extent;
+    img.card = cam.card;
+    const only = new Set(covered.map((es) => es.stroke.id));
+    const acc = readAccumulation(scene.settings);
+    const c = this.buildContent(doc, scene, cam.vp, cam.size, cam.camera, { lod: 1, live: false, only });
+    const N = acc.passes;
+    if (N <= 1) {
+      this.prepareContent(doc, c, scene.time);
+      this.writeFrameUniform(cam.vp, cam.size, scene, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 });
+      const encoder = this.device.createCommandEncoder({ label: 'bake' });
+      this.encodeCompute(encoder);
+      const p = encoder.beginRenderPass({ label: 'bake', colorAttachments: [{ view: img.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+      for (const li of this.layerList(c)) this.encodeLayer(p, c, li, BAKE_FORMAT);
+      p.end();
+      this.submit(encoder);
+    } else {
+      const accs = new Map<number, GPUTexture>();
+      this.accumulatePasses(doc, c, acc, N, 0, N, scene.time, accs, () => c, 1);
+      const images = this.resolveImages(acc, N, N, accs, []);
+      const encoder = this.device.createCommandEncoder({ label: 'bake resolve' });
+      const p = encoder.beginRenderPass({ label: 'bake resolve', colorAttachments: [{ view: img.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+      for (const [, im] of images) this.compositor.fullscreen(p, BAKE_FORMAT, 'normal', im.view, [im.scale, im.scale, im.scale, im.scale]);
+      p.end();
+      this.submit(encoder);
+      for (const t of accs.values()) t.destroy();
+    }
+    this.pool.releaseAll();
+    return img;
+  }
+
+  private scheduleRedraw(ms: number) {
+    if (this.redrawTimer) return;
+    this.redrawTimer = setTimeout(() => {
+      this.redrawTimer = null;
+      this.onNeedsRedraw?.();
+    }, Math.max(0, ms));
+  }
+
+  // ---------------------------------------------------------------------------------------------
 
   private createLiveApi(): LiveStrokeApi {
     const self = this;
@@ -412,18 +1136,21 @@ class WebGpuEngine implements Engine {
         if (self.liveState) this.end();
         const capacity = 2048;
         self.liveState = { builder: new LiveStrokeBuilder(p.color), params: p, offset: self.cache.arena.alloc(capacity), capacity, uploadedFrom: 0 };
+        self.lastActivity = performance.now();
       },
       append(point, channels) {
         const s = self.liveState;
         if (!s) return;
         const from = s.builder.push(point, channels);
         s.uploadedFrom = Math.min(s.uploadedFrom, from);
+        self.lastActivity = performance.now();
       },
       end() {
         const s = self.liveState;
         if (!s) return;
         self.cache.arena.release(s.offset, s.capacity);
         self.liveState = null;
+        self.lastActivity = performance.now();
       },
       get active() {
         return self.liveState !== null;
@@ -467,18 +1194,21 @@ class WebGpuEngine implements Engine {
     }
   }
 
-  private writeFrameUniform(vp: ViewProjection, size: FrameSize, scene: EvaluatedScene, passSeed: number) {
+  private writeFrameUniform(vp: ViewProjection, size: FrameSize, scene: EvaluatedScene, x: FrameUniformExtra) {
     const f = new Float32Array(FRAME_UNIFORM_BYTES / 4);
     const u = new Uint32Array(f.buffer);
     f.set(vp.view as Float32Array, 0);
-    f.set(vp.proj as Float32Array, 16);
+    f.set(x.proj ?? (vp.proj as Float32Array), 16);
     f[32] = size.canvasW;
     f[33] = size.canvasH;
     f[34] = vp.pxScale;
     f[35] = scene.time;
     f[36] = scene.frame;
     f[37] = scene.settings.fps;
-    u[38] = passSeed >>> 0;
+    u[38] = x.passSeed >>> 0;
+    f[39] = x.alphaScale;
+    f[40] = x.dotScale;
+    f[41] = x.dotAlpha;
     this.device.queue.writeBuffer(this.frameUniform, 0, f);
   }
 
@@ -536,30 +1266,32 @@ class WebGpuEngine implements Engine {
   private drawGhost(target: GPUTextureView, strokes: ReturnType<WebGpuEngine['ghostStrokes']>, fv: { vp: ViewProjection; size: FrameSize }, style: OnionStyle, ghostCount: number) {
     const doc = this.doc;
     if (!doc || !strokes.length) return this.clearTarget(target);
-    const items = new Map<string, StyleItem[]>();
+    const ordered: OrderedItem[] = [];
     this.strokeParams.begin();
+    const opts: ContentOptions = { lod: 1, live: false };
     for (const { es, scene, entry } of strokes) {
       const paramSlot = this.strokeParams.add(es.stroke, entry.baked.length, scene.time / Math.max(1, scene.settings.fps));
-      const look = scene.looks.get(es.stroke.look) ?? scene.looks.get(doc.settings.defaultLook);
+      const look = this.resolveLook(doc, scene, es);
+      if (!look) continue;
       const models = [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))];
-      for (const model of models) {
-        this.addStyleItems(items, look, {
-          strokeId: es.stroke.id, seed: es.stroke.seed, layerIndex: es.layerIndex, sampleOffset: entry.offset,
-          sampleCount: entry.baked.count, length: entry.baked.length, meanWidth: entry.baked.meanWidth,
-          meanDensity: entry.baked.meanDensity, model: model as Float32Array, paramSlot,
-        });
-      }
+      this.pushLookItems(ordered, look, models, models.map(() => paramSlot), models.map(() => es.stroke.seed), es, entry, opts);
     }
-    const ghost = ghostItems(items, style, ghostCount);
+    // ghosts: plain-line mode swaps every look for one thin line; as rendered scales particle density
+    const ghost = ghostItems(itemsByType(ordered), style, ghostCount);
+    const ghostOrdered: OrderedItem[] = [];
+    for (const [type, list] of ghost) for (const item of list) ghostOrdered.push({ type, blend: blendName(readParam<string>(item.style, `style:${type}`, 'blend')), item });
+    ghostOrdered.sort((a, b) => a.item.layerIndex - b.item.layerIndex);
+    const groups = assignDrawGroups(ghostOrdered);
     const scene = strokes[0].scene;
-    this.uploadShared();
-    this.writeFrameUniform(fv.vp, fv.size, scene, 0);
-    for (const [type, r] of this.renderers) r.prepare(ghost.get(type) ?? [], { doc, scene, time: scene.time, frame: scene.frame });
+    const c: Content = { scene, vp: fv.vp, size: fv.size, byType: itemsByType(ghostOrdered), byLayer: groupsByLayer(groups), pick: [], eraseLayers: new Set(), bakeDraws: new Map(), bakedStrokes: 0 };
+    this.prepareContent(doc, c, scene.time);
+    this.writeFrameUniform(fv.vp, fv.size, scene, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 });
     const encoder = this.device.createCommandEncoder({ label: 'onion ghost' });
+    this.encodeCompute(encoder);
     const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
-    for (let li = 0; li < Math.max(doc.layers.length, 1); li++) for (const [, r] of this.renderers) r.encode(pass, this.frameBindGroup!, li);
+    for (const li of this.layerList(c)) this.encodeLayer(pass, c, li, this.format);
     pass.end();
-    this.device.queue.submit([encoder.finish()]);
+    this.submit(encoder);
   }
 
   private clearTarget(target: GPUTextureView) {
@@ -569,10 +1301,16 @@ class WebGpuEngine implements Engine {
   }
 
   destroy() {
+    if (this.redrawTimer) clearTimeout(this.redrawTimer);
+    this.disposeProgressive();
     this.onion.destroy();
     for (const r of this.renderers.values()) r.destroy();
     this.sprites.destroy();
+    this.ribbonTex.destroy();
     this.background.destroy();
+    this.compositor.destroy();
+    this.pool.destroy();
+    this.bakeImages.destroy();
     this.frameUniform.destroy();
     this.sampleBuffer.destroy();
     this.lutBuffer.destroy();
@@ -580,3 +1318,18 @@ class WebGpuEngine implements Engine {
     this.context.unconfigure();
   }
 }
+
+/** Set a dotted path on a plain object (Look overrides on a copy). */
+function setPath(obj: Record<string, unknown>, path: string, v: unknown) {
+  const parts = path.split('.');
+  let cur: Record<string, unknown> = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const next = cur[parts[i]];
+    cur[parts[i]] = next && typeof next === 'object' ? { ...(next as Record<string, unknown>) } : {};
+    cur = cur[parts[i]] as Record<string, unknown>;
+  }
+  cur[parts[parts.length - 1]] = v;
+}
+
+/** Pixel hash helper for tests and tools (FNV-1a over RGBA bytes). */
+export { hashBytes };

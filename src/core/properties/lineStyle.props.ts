@@ -7,6 +7,6 @@ registerProperties([
   { owner: 'style:line', path: 'opacity', label: 'Opacity', type: 'number', default: 1, min: 0, max: 1, keyable: true, group: 'Line' },
   {
     owner: 'style:line', path: 'blend', label: 'Blend', type: 'enum', default: 'normal', keyable: false, group: 'Line',
-    options: [{ value: 'normal', label: 'Normal' }, { value: 'add', label: 'Add' }, { value: 'screen', label: 'Screen' }, { value: 'multiply', label: 'Multiply' }],
+    options: [{ value: 'normal', label: 'Normal' }, { value: 'add', label: 'Add' }, { value: 'screen', label: 'Screen' }, { value: 'multiply', label: 'Multiply' }, { value: 'erase', label: 'Erase' }],
   },
 ]);
