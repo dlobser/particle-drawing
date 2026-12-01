@@ -1,0 +1,164 @@
+/**
+ * Brush: Pointer Events with getCoalescedEvents (no tablet samples dropped), pressure/tilt/twist
+ * capture, live stroke through the engine fast path, and at pen-up: Schneider fit of the curve,
+ * channel curves from the dynamics grid, raw recording kept on the stroke, one AddStroke command.
+ */
+import {
+  addStroke, buildChannelCurves, DynamicsEvaluator, mutate, newId, newSeed, RAW_LAYOUT, RAW_STRIDE,
+  type Id, type PenSample, type Stroke,
+} from '../../core';
+import { fitBezierPath } from '../../curves/fit';
+import type { Vec3 } from '../../curves/vec3';
+import { useEditor } from '../state/editorStore';
+import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
+import { registerTool, type ToolContext } from './registry';
+
+interface Active {
+  pointerId: number;
+  samples: PenSample[];
+  ev: DynamicsEvaluator;
+  seed: number;
+  surfaceId: Id;
+  lastPx: [number, number] | null;
+}
+
+let active: Active | null = null;
+
+function penSampleFrom(e: PointerEvent, local: Vec3, mousePressure: number): PenSample {
+  const isMouse = e.pointerType === 'mouse';
+  return {
+    x: local[0],
+    y: local[1],
+    z: local[2],
+    pressure: isMouse ? mousePressure : e.pressure,
+    tiltX: e.tiltX ?? 0,
+    tiltY: e.tiltY ?? 0,
+    twist: e.twist ?? 0,
+    t: e.timeStamp,
+  };
+}
+
+function addEvents(events: PointerEvent[], ctx: ToolContext) {
+  const a = active;
+  if (!a) return;
+  const brush = useEditor.getState().brush;
+  for (const ev of events) {
+    const px = ctx.toCanvasPx(ev);
+    if (a.lastPx && brush.sampleSpacing > 0 && Math.hypot(px[0] - a.lastPx[0], px[1] - a.lastPx[1]) < brush.sampleSpacing) continue;
+    const hit = ctx.hitSurface(px[0], px[1]);
+    if (!hit) continue;
+    const s = penSampleFrom(ev, hit.local, brush.mousePressure);
+    // pens report pressure 0 on hover-like events while down; ignore them
+    if (ev.pointerType === 'pen' && s.pressure <= 0 && a.samples.length > 0) continue;
+    a.samples.push(s);
+    a.lastPx = px;
+    const ch = a.ev.push(s);
+    ctx.engine?.live.append(hit.local, ch);
+  }
+  const last = a.samples[a.samples.length - 1];
+  if (last) useEditor.getState().setStatus({ pressure: last.pressure });
+  ctx.requestRender();
+}
+
+function finish(ctx: ToolContext) {
+  const a = active;
+  active = null;
+  if (!a) return;
+  ctx.engine?.live.end();
+  if (a.samples.length === 0) {
+    ctx.requestRender();
+    return;
+  }
+  const brush = useEditor.getState().brush;
+  const look = activeLook();
+  let home = activeDrawing();
+  if (!home) return;
+  docStore.beginGesture('Draw stroke');
+  if (!home.drawing) {
+    // no drawing covers this frame on the active layer: start one here
+    const frame = useEditor.getState().frame;
+    const layer = home.layer;
+    const drawing = { id: newId('d'), start: frame, length: 1, strokes: [] as string[] };
+    docStore.execute(
+      mutate('New drawing', { ids: [layer.id] }, () => layer.drawings.push(drawing), () => layer.drawings.splice(layer.drawings.indexOf(drawing), 1)),
+    );
+    home = { layer, drawing };
+  }
+  const tolUnits = brush.fitTolerance / Math.max(1e-6, ctx.pxPerUnit());
+  const points: Vec3[] = a.samples.map((s) => [s.x, s.y, s.z]);
+  const fit = fitBezierPath(points, { tolerance: tolUnits, cornerAngleDeg: brush.cornerAngle });
+  const raw: number[] = [];
+  for (const s of a.samples) raw.push(s.x, s.y, s.z, s.pressure, s.tiltX, s.tiltY, s.twist, s.t - a.samples[0].t);
+  const stroke: Stroke = {
+    id: newId('k'),
+    kind: 'ink',
+    surface: a.surfaceId,
+    look: look?.id ?? docStore.doc.settings.defaultLook,
+    color: [...brush.color],
+    seed: a.seed,
+    curve: { type: 'bezier', closed: false, count: fit.path.points.length / 9, points: roundAll(fit.path.points) },
+    raw: brush.keepRaw ? { layout: RAW_LAYOUT, count: raw.length / RAW_STRIDE, data: roundAll(raw) } : undefined,
+    channels: buildChannelCurves(a.samples, brush, a.seed),
+  };
+  if (!stroke.raw) delete stroke.raw;
+  docStore.execute(addStroke(stroke, home.layer.id, home.drawing!.id));
+  docStore.endGesture();
+  ctx.requestRender();
+}
+
+/** Keep files compact: 4 decimals is far below a pixel. */
+function roundAll(a: number[]): number[] {
+  return a.map((v) => Math.round(v * 1e4) / 1e4);
+}
+
+registerTool({
+  id: 'brush',
+  label: 'Brush',
+  icon: '✎',
+  shortcut: 'B',
+  cursor: 'crosshair',
+  order: 10,
+  onPointerDown(e, ctx) {
+    if (e.button !== 0) return;
+    const surfaceId = activeSurfaceId();
+    if (!surfaceId) return;
+    const brush = useEditor.getState().brush;
+    const seed = newSeed();
+    const look = activeLook();
+    const home = activeDrawing();
+    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null };
+    ctx.engine?.live.begin({
+      surfaceId,
+      lookId: look?.id ?? docStore.doc.settings.defaultLook,
+      layerId: home?.layer.id ?? '',
+      color: [...brush.color],
+      seed,
+      baseWidth: brush.width,
+    });
+    addEvents([e], ctx);
+  },
+  onPointerMove(e, ctx) {
+    if (!active || e.pointerId !== active.pointerId) return;
+    const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+    addEvents(events.length ? events : [e], ctx);
+  },
+  onPointerUp(e, ctx) {
+    if (!active || e.pointerId !== active.pointerId) return;
+    finish(ctx);
+  },
+  onCancel(ctx) {
+    active = null;
+    ctx.engine?.live.end();
+    ctx.requestRender();
+  },
+  drawOverlay(g, ctx, pointer) {
+    if (!pointer || active) return;
+    const r = (useEditor.getState().brush.width / 2) * ctx.pxPerUnit();
+    g.strokeStyle = 'rgba(128,128,128,0.9)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(pointer[0], pointer[1], Math.max(2, r), 0, Math.PI * 2);
+    g.stroke();
+  },
+});
+

@@ -1,0 +1,89 @@
+/** Edit menu: undo, redo, delete selection, select all, re-run dynamics. */
+import { buildChannelCurves, RAW_STRIDE, removeItems, setProperty, type PenSample, type Stroke } from '../../core';
+import { evaluateScene } from '../../engine/evaluate';
+import { useEditor } from '../state/editorStore';
+import { docStore } from '../state/session';
+import { registerActions } from './registry';
+
+registerActions([
+  { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'history', order: 1, shortcut: 'Ctrl+Z', enabled: (c) => c.store.history.canUndo, run: (c) => void c.store.undo() },
+  { id: 'edit.redo', label: 'Redo', menu: 'Edit', group: 'history', order: 2, shortcut: 'Ctrl+Shift+Z', enabled: (c) => c.store.history.canRedo, run: (c) => void c.store.redo() },
+  { id: 'edit.redo2', label: 'Redo', shortcut: 'Ctrl+Y', run: (c) => void c.store.redo() },
+  {
+    id: 'edit.delete',
+    label: 'Delete selected',
+    menu: 'Edit',
+    group: 'sel',
+    order: 10,
+    shortcut: 'Delete',
+    enabled: () => useEditor.getState().selection.length > 0,
+    run(c) {
+      const sel = useEditor.getState().selection;
+      if (sel.length) c.store.execute(removeItems(sel, sel.length > 1 ? `Delete ${sel.length} strokes` : 'Delete stroke'));
+      useEditor.getState().setSelection([]);
+    },
+  },
+  { id: 'edit.delete2', label: 'Delete selected', shortcut: 'Backspace', run: (c) => void c.store.execute(removeItems(useEditor.getState().selection)) },
+  {
+    id: 'edit.selectAll',
+    label: 'Select all strokes in frame',
+    menu: 'Edit',
+    group: 'sel',
+    order: 11,
+    shortcut: 'Ctrl+A',
+    run() {
+      const scene = evaluateScene(docStore.doc, useEditor.getState().frame);
+      useEditor.getState().setSelection(scene.strokes.map((s) => s.stroke.id));
+    },
+  },
+  { id: 'edit.deselect', label: 'Deselect', menu: 'Edit', group: 'sel', order: 12, shortcut: 'Escape', run: () => useEditor.getState().setSelection([]) },
+  {
+    id: 'edit.rerunDynamics',
+    label: 'Re-run dynamics on selection',
+    menu: 'Stroke',
+    order: 1,
+    enabled: () => useEditor.getState().selection.length > 0,
+    run(c) {
+      // Rebuild channel curves from each stroke's raw recording with the current brush grid.
+      const brush = useEditor.getState().brush;
+      c.store.beginGesture('Re-run dynamics');
+      for (const id of useEditor.getState().selection) {
+        const s = c.store.doc.strokes.find((x) => x.id === id) as Stroke | undefined;
+        if (!s?.raw) continue;
+        const samples: PenSample[] = [];
+        for (let i = 0; i < s.raw.count; i++) {
+          const o = i * RAW_STRIDE, d = s.raw.data;
+          samples.push({ x: d[o], y: d[o + 1], z: d[o + 2], pressure: d[o + 3], tiltX: d[o + 4], tiltY: d[o + 5], twist: d[o + 6], t: d[o + 7] });
+        }
+        c.store.execute(setProperty(id, 'channels', buildChannelCurves(samples, brush, s.seed)));
+      }
+      c.store.endGesture();
+    },
+  },
+  {
+    id: 'stroke.applyLook',
+    label: 'Apply active Look to selection',
+    menu: 'Stroke',
+    order: 2,
+    enabled: () => useEditor.getState().selection.length > 0,
+    run(c) {
+      const look = useEditor.getState().activeLookId ?? c.store.doc.settings.defaultLook;
+      c.store.beginGesture('Apply Look');
+      for (const id of useEditor.getState().selection) c.store.execute(setProperty(id, 'look', look));
+      c.store.endGesture();
+    },
+  },
+  {
+    id: 'stroke.applyColour',
+    label: 'Apply ink colour to selection',
+    menu: 'Stroke',
+    order: 3,
+    enabled: () => useEditor.getState().selection.length > 0,
+    run(c) {
+      const color = useEditor.getState().brush.color;
+      c.store.beginGesture('Recolour');
+      for (const id of useEditor.getState().selection) c.store.execute(setProperty(id, 'color', [...color]));
+      c.store.endGesture();
+    },
+  },
+]);
