@@ -4,6 +4,7 @@ import { actions, type ActionContext, type ActionDef } from '../actions';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
 import { WORKSPACES } from '../state/workspaces';
+import { actionShortcut, useKeymap } from '../app/keymap';
 
 const MENU_ORDER = ['File', 'Edit', 'View', 'Stroke', 'Animate', 'Render', 'Help'];
 
@@ -24,6 +25,7 @@ export function MenuBar() {
   const workspace = useEditor((s) => s.workspace);
   const setWorkspace = useEditor((s) => s.setWorkspace);
   useEditor((s) => s.revision);
+  useKeymap((s) => s.overrides);
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
@@ -60,7 +62,7 @@ export function MenuBar() {
                       }}
                     >
                       <span>{a.label}</span>
-                      <span className="pd-shortcut">{a.shortcut ?? ''}</span>
+                      <span className="pd-shortcut">{actionShortcut(a, workspace)}</span>
                     </button>
                   </div>
                 ))}
@@ -71,7 +73,7 @@ export function MenuBar() {
       })}
       <div className="pd-workspaces">
         {WORKSPACES.map((w) => (
-          <button key={w.id} className={`pd-ws ${w.id === workspace ? 'pd-ws-active' : ''}`} onClick={() => setWorkspace(w.id)}>
+          <button key={w.id} className={`pd-ws ${w.id === workspace ? 'pd-ws-active' : ''}`} title={w.id === 'draw' ? 'Painter keymap' : 'Maya keymap'} onClick={() => setWorkspace(w.id)}>
             {w.label}
           </button>
         ))}

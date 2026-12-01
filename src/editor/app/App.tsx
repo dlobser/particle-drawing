@@ -14,6 +14,7 @@ import { ToolStrip } from '../shell/ToolStrip';
 import { ViewportLayout } from '../viewport3d/ViewportLayout';
 import { useEditor } from '../state/editorStore';
 import { installKeyboard } from './keyboard';
+import { KeymapEditor } from './KeymapEditor';
 import { startSession } from './startup';
 
 export function App() {
@@ -35,6 +36,7 @@ export function App() {
         {hidden ? null : <DockArea area="right" />}
       </div>
       <StatusStrip />
+      <KeymapEditor />
     </div>
   );
 }

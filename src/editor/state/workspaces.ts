@@ -20,10 +20,17 @@ export interface AreaLayout {
 
 export type WorkspaceLayout = Record<DockAreaId, AreaLayout>;
 
+/**
+ * Default arrangement per workspace (spec "workspace"): Draw = big canvas, Brush on hand, a thin Frames
+ * strip; Edit = Outliner and manipulators with the timeline at mid height; Animate = tall Timeline
+ * (dope sheet) with the Inspector; Render = camera / output panels, no timeline.
+ */
 export function defaultLayout(ws: WorkspaceId): WorkspaceLayout {
+  const right: Record<WorkspaceId, string> = { draw: 'brush', edit: 'outliner', animate: 'inspector', render: 'cameras' };
+  const bottom: Record<WorkspaceId, number> = { draw: 130, edit: 200, animate: 320, render: 160 };
   return {
     left: { size: 240, collapsed: false },
-    right: { size: 320, collapsed: false },
-    bottom: { size: ws === 'animate' ? 300 : 160, collapsed: ws === 'draw' },
+    right: { size: ws === 'draw' ? 300 : 320, collapsed: false, active: right[ws] },
+    bottom: { size: bottom[ws], collapsed: false, active: 'timeline' },
   };
 }

@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest';
+import { allCommands, findConflicts, type Overrides } from './keymap';
+
+const none: Overrides = { painter: {}, maya: {} };
+
+describe('shipped keymaps', () => {
+  it('the shipped keymaps have no conflicts', () => {
+    const all = allCommands();
+    const conflicts = [...findConflicts('painter', all, none), ...findConflicts('maya', all, none)].map(([id, o]) => `${id} vs ${o.join(',')}`);
+    // Delete is shared on purpose by stroke delete and point delete (enabled() picks one)
+    expect(conflicts.filter((c) => !/edit\.delete|points\.delete/.test(c))).toEqual([]);
+  });
+});
