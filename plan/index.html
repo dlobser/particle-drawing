@@ -138,6 +138,7 @@ svg text{font-family:var(--mono);font-size:11px;fill:var(--ink-2)}
   <a class="l" href="#keys">Dope sheet and curves</a>
   <a class="l" href="#outliner">Outliner and selection</a>
   <a class="l" href="#forces">Forces</a>
+  <a class="l" href="#drivers">Drivers and expressions</a>
   <h6>Space</h6>
   <a class="l" href="#space">3D drawing surfaces</a>
   <a class="l" href="#cameras">Cameras</a>
@@ -971,6 +972,29 @@ passSeed(k) = hash(projectSeed, k, floor(frame / hold))  // Boil grain: changes 
       </ul>
     </div>
   </details>
+  <details>
+    <summary>Audio on the timeline <small>drop in, edit, and drive things with it</small></summary>
+    <div class="d">
+      <h4>Editing</h4>
+      <ul>
+        <li>Drag a sound file onto the timeline to make an audio clip. Any number of audio tracks, any number of clips per track.</li>
+        <li>Move, trim either end, split at the playhead, duplicate, slip the sound inside the clip, fade in and out with draggable handles, clip gain, track volume, mute and solo.</li>
+        <li>Volume can be keyed. Clips snap to frames, markers and other clips.</li>
+        <li>Waveform display, with an optional spectrogram view. Scrubbing plays sound.</li>
+        <li>Tap markers: press a key in time with playback to drop markers on beats.</li>
+        <li>The original files are kept in the project. Editing never rewrites them.</li>
+      </ul>
+      <h4>Audio as a driver</h4>
+      <ul>
+        <li>Each audio track is analysed into signals, one value per frame: overall level, low, mid and high bands, any custom band, and detected beats. Each has smoothing with separate attack and release, a gain and a threshold.</li>
+        <li>Signals show as lanes under the audio track so the artist can see what will be driving things.</li>
+        <li>Any keyable property can be driven by a signal: force strength, wave phase, echo count, dot size, scatter, grain amount, camera shake, fog, and brush-side values such as a stroke's width, opacity or hue multiplier. See <a href="#drivers">Drivers and expressions</a>.</li>
+        <li>Audio is also an input column in the brush dynamics grid. There it is laid along the line: the sound between two chosen times is mapped from the start of the stroke to its end, so a line's width can be shaped like the waveform of a phrase.</li>
+        <li>Signals are computed from the file, not from live playback, so renders are repeatable.</li>
+        <li><b>Bake to keys</b> turns a driven property into ordinary keys for hand editing.</li>
+      </ul>
+    </div>
+  </details>
 </section>
 
 <section id="drawon">
@@ -1378,6 +1402,85 @@ warp: zoom, rotate, shift, or displacement sampled from any scene force projecte
     </div>
   </details>
   <details>
+    <summary>Forces that ride the brush <small>bind to brush, bind to a line's head</small></summary>
+    <div class="d">
+      <p>A force can be carried by a line instead of sitting at a fixed place. It rides the line's draw-on head, so wherever the tip of the line is, that is where the force is. There are two ways to set this up, and they are the same mechanism underneath.</p>
+      <ul>
+        <li><b>Bind to brush.</b> A button on any force. While it is on, the force follows the pen as you draw, so you push, swirl or ripple existing ink with the brush head in real time. Each stroke you draw keeps its own copy of the force riding its head, so on playback the force travels the same path at the same pace and the effect repeats exactly.</li>
+        <li><b>Bind to line.</b> Drag a force onto an existing stroke in the outliner, or pick Bind To from the force's menu and click a stroke. The force now rides that stroke's head. Animate On moves the force along with the drawing tip.</li>
+        <li><b>Force-only brush.</b> A brush with a bound force and no Look leaves no ink. It is a pure gesture for pushing things around, recorded as an invisible, editable path. The smear brush is one of these with a special force.</li>
+      </ul>
+<pre><code>force.follow: {
+  stroke: strokeId | "brush",     // "brush" on a brush preset: copied onto each new stroke
+  at: "head" | "tail" | number,   // position along the line. default head
+  offset: [x, y, z],              // in the line's frame (tangent, side, normal)
+  orient: true,                   // force axis turns with the line's direction
+  linger: 0,                      // seconds the force keeps acting after the head has gone by, fading out
+  whenHidden: "off" | "on"        // off before the line starts drawing and after it has drawn off
+}
+strength *= channel(pressure | speed | width | user1..4) at the head   // optional channel link</code></pre>
+      <ul>
+        <li>Pen pressure and speed can drive strength and radius through the stroke's channels, so pressing harder pushes harder, and that is recorded with the stroke.</li>
+        <li>Because the head position is a keyed value, the force's path is still a pure function of time. Scrubbing, echoes and out-of-order rendering keep working.</li>
+        <li>The carrier stroke itself can be excluded from its own force (default) or included.</li>
+        <li>Several forces can ride one stroke. One force preset can be bound to many strokes, each getting its own instance.</li>
+        <li>Editing the carrier line's points reshapes the path the force takes.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Global or local <small>where a force or effect applies</small></summary>
+    <div class="d">
+      <p>Where a force or effect lives decides what it touches. Put it at the top of the scene and it is global. Put it on a drawing surface, a group or a single stroke and it only reaches what is inside.</p>
+      <div class="tw"><table>
+        <tr><th>Attached to</th><th>Affects</th></tr>
+        <tr><td>Scene</td><td>Everything</td></tr>
+        <tr><td>Layer</td><td>Strokes on that layer</td></tr>
+        <tr><td>Drawing surface</td><td>Strokes on that plane, sphere, cylinder or model</td></tr>
+        <tr><td>Group</td><td>Strokes in that group and its sub-groups</td></tr>
+        <tr><td>Stroke</td><td>That stroke only</td></tr>
+      </table></div>
+      <ul>
+        <li>This applies to every kind of effect in the same way: forces, fluid, echoes, symmetry, dashes, smears, depth effects, feedback and accumulation settings.</li>
+        <li>In the outliner an effect shows as a child of what it is attached to. Drag it somewhere else to change its reach. Shift-drag makes a linked copy that shares settings.</li>
+        <li>A local force moves with its owner. Its position is in the owner's space, so a swirl on a group travels and rotates with the group.</li>
+        <li>Inner levels can switch off or override an effect inherited from outside, per effect.</li>
+        <li>The include and exclude lists remain for cases that do not follow the hierarchy.</li>
+        <li>Each object's inspector has an Effects list showing everything that reaches it, in order, with where each comes from. Order can be changed by dragging.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Fluid <small>Navier-Stokes flow on a plane, simulated then scrubbable</small></summary>
+    <div class="d">
+      <p>A fluid effect makes ink move like smoke or water in a tank. Lines can pour flow into it or stand in it as walls. It is not a picture effect. The fluid produces a moving vector field, and that field carries strokes and dots the same way a painted vector field does.</p>
+      <h4>What the artist does</h4>
+      <ul>
+        <li>Add a Fluid to a drawing plane, or to a selection of strokes (it then uses their plane and a box around them).</li>
+        <li>Mark strokes as <b>emitters</b> (they push flow along their direction, sideways, or outward, with strength from their width or pressure channel) or as <b>walls</b> (flow cannot pass through them). Unmarked strokes are simply carried.</li>
+        <li>Press <b>Run sim</b>. It computes the frame range once and stores the result. From then on it is part of the timeline: scrub, play backward, jump to any frame.</li>
+        <li>Change an emitter, a wall or a setting and the sim is marked stale from that frame on. Run it again to update.</li>
+      </ul>
+      <h4>Solver</h4>
+      <ul>
+        <li>2D incompressible flow on a grid in the surface's own coordinates (default 256 × 256, up to 1024). A 3D solver is left for later.</li>
+        <li>Per step: add emitter velocity and any scene forces marked as inputs, advect velocity (semi-Lagrangian, with MacCormack correction as an option), viscosity, vorticity confinement for curl detail, pressure solve (Jacobi, 40 iterations default), subtract pressure gradient, enforce walls.</li>
+        <li>Emitters and walls are drawn into grid masks from the strokes at each frame, using their width. Animated and drawing-on strokes work: an emitter only emits from the part that has drawn on.</li>
+        <li>Runs in GPU compute with a fixed time step per frame and optional sub-steps, so a re-run gives identical results.</li>
+        <li>Settings: resolution, viscosity, vorticity, damping, emitter strength, boundary (closed box, open, wrap), gravity or buoyancy direction, sub-steps, start frame, pre-roll.</li>
+      </ul>
+      <h4>Making it scrubbable</h4>
+      <ul>
+        <li>The sim stores, for each frame, two small maps beside the velocity: a <b>forward map</b> (where ink that started at each place has been carried to by this frame) and a <b>backward map</b> (where the ink now at each place started).</li>
+        <li>A dot's position at frame <code>f</code> is then a lookup, not a simulation: <code>p = forward[f](p0)</code> for ink present from the start, or <code>p = forward[f](backward[b](p0))</code> for ink that landed at frame <code>b</code> (the After Drawn timing). No history is needed at render time.</li>
+        <li>This keeps the rule that any frame can be rendered on its own, so echoes, onion skin, accumulation and the Forge link all work with fluid.</li>
+        <li>The cache is stored at half-float precision in the project's <code>sims/</code> folder, with a size estimate shown before running. 240 frames at 256 × 256 is about 190 MB uncompressed and typically a quarter of that compressed. A lower cache resolution and a frame step with interpolation reduce it.</li>
+        <li>The fluid can be used by Strokes, Particles or Both like any force, has strength and falloff, and can be local to a group or stroke.</li>
+        <li><b>Export as field.</b> Any frame, or the whole sequence, can be saved as a vector field asset for reuse without the sim.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
     <summary>Simulated mode <small>for momentum, later phase</small></summary>
     <div class="d">
       <ul>
@@ -1386,6 +1489,93 @@ warp: zoom, rotate, shift, or displacement sampled from any scene force projecte
         <li>The result depends on history, so it is always run from the layer's start frame and cached per frame. Scrubbing reads the cache. Changing anything upstream clears it from that frame on.</li>
         <li>A home spring pulls dots back toward their place on the line, with a keyable stiffness. At full stiffness the layer matches the unsimulated result.</li>
         <li>Renders re-simulate from the start with fixed steps so results repeat exactly.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="drivers">
+  <p class="eyebrow">Animate</p>
+  <h2>Drivers and expressions</h2>
+  <p class="lede">Keys are one way to make a value change. Often you want a value to follow something else instead: the sound level, another object, a wobble, a formula. Every value that can be keyed can also be driven. Underneath, the whole scene is a graph of values feeding other values. The interface keeps that graph out of sight until it is wanted.</p>
+  <ul class="gets">
+    <li><b>Modulators.</b> Add audio, noise, a wave or a random step on top of any value, with an amount.</li>
+    <li><b>Links.</b> Drag from one property to another to make it follow, with a response curve in between.</li>
+    <li><b>Expressions.</b> Type a short formula into any number field, as in After Effects.</li>
+    <li><b>Still editable by hand.</b> Drivers sit on top of keys. Bake them to keys at any time.</li>
+  </ul>
+  <details open>
+    <summary>Nodes or expressions <small>the recommendation</small></summary>
+    <div class="d">
+      <p>The question was whether the tool should be nodal underneath, or use expressions. The recommendation is: a graph underneath, stacks and expressions on the surface, and no node editor at first.</p>
+      <div class="tw"><table>
+        <tr><th>Approach</th><th>Good at</th><th>Cost</th></tr>
+        <tr><td>Full node editor</td><td>Anything can connect to anything. Procedural setups.</td><td>A second interface to build and to learn. It pulls an artist out of drawing. Forge already is this.</td></tr>
+        <tr><td>Expressions only</td><td>Quick, compact, familiar from After Effects.</td><td>Typing code. Hard to see what drives what.</td></tr>
+        <tr><td>Stacks plus links plus expressions on one graph</td><td>Common cases are a click. Rare cases are a formula. Everything stays visible in the inspector and timeline.</td><td>Less free-form than nodes until a node view is added.</td></tr>
+      </table></div>
+      <ul>
+        <li><b>The engine is a graph regardless.</b> Each property's final value is computed from its inputs (keys, parents, constraints, drivers). The engine orders these by dependency, detects loops, and only recomputes what changed. This is built once and used by everything.</li>
+        <li><b>The artist sees stacks.</b> A value has a driver stack. An object has an effect stack (forces, fluid, symmetry, echo, smear). These are simple ordered lists, and a list is a graph with one path through it.</li>
+        <li><b>A node view can come later</b> as another way of looking at the same data, with nothing rebuilt. It would show objects, effects and drivers as boxes and their links as wires.</li>
+        <li><b>Forge remains the node environment for images.</b> Exposed parameters already pass values between the two tools in both directions.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Driver stack <small>how a value is computed</small></summary>
+    <div class="d">
+<pre><code>value(t) = base                      // the typed number, or the keyed curve at t
+           → driver 1 → driver 2 …   // each takes the value so far and returns a new one
+
+driver: { type, enabled, amount, mode: "add" | "multiply" | "replace" | "min" | "max", … }</code></pre>
+      <div class="tw"><table>
+        <tr><th>Driver</th><th>Does</th><th>Settings</th></tr>
+        <tr><td>Audio</td><td>Follows an audio signal</td><td>track, signal (level, low, mid, high, band, beat), range in, range out, response curve, delay</td></tr>
+        <tr><td>Noise</td><td>Smooth random wander</td><td>frequency, octaves, seed, loop length</td></tr>
+        <tr><td>Wave</td><td>Sine, triangle, saw, square, pulse</td><td>frequency or period in frames, phase, bias</td></tr>
+        <tr><td>Random step</td><td>New random value every N frames</td><td>hold, seed, range</td></tr>
+        <tr><td>Link</td><td>Follows another property</td><td>source object and path, response curve, delay in frames</td></tr>
+        <tr><td>Index</td><td>Varies by position in a selection or group</td><td>curve over 0 to 1, order (drawn, outliner, left to right, random)</td></tr>
+        <tr><td>Expression</td><td>A typed formula</td><td>see below</td></tr>
+      </table></div>
+      <ul>
+        <li>The key button on a field gains a second state for driven values, and a small menu: add driver, edit, disable, bake to keys, remove.</li>
+        <li><b>Drag to link.</b> Drag one property's label onto another's to create a Link driver.</li>
+        <li><b>Index</b> is what makes one setting vary across many strokes: a delay that grows across the group, a hue that shifts stroke by stroke.</li>
+        <li>Driven values show in the curve view as a second, lighter curve over the keyed one, so the result is visible.</li>
+        <li>A driver set on a group or surface property applies to every stroke that inherits it, following the same global-or-local rule as effects.</li>
+        <li>Channel curves along a stroke can be driven too. There the driver also receives <code>u</code>, the position along the line, so width can ripple along a line in time with sound.</li>
+        <li>Stored in the file as <code>drivers: [ { target, path, stack: [...] } ]</code> beside <code>tracks</code>.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Expressions</summary>
+    <div class="d">
+      <p>Type <code>=</code> in any number field to enter an expression. It is a small, safe formula language, not general scripting. It cannot touch files or the network, and it has no loops.</p>
+<pre><code>= value + sin(time * 2) * 10                     // wobble around the keyed value
+= audio("drums", "low") * 40                      // follow the bass
+= prop("Swirl 1", "strength") * -1                // mirror another property
+= lerp(2, 30, ease(index / (count - 1)))          // vary across the selected strokes
+= noise(frame / 12 + seed) * amount               // per-object wander
+= frame &lt; 48 ? 0 : (frame - 48) / 24              // conditional
+= valueAt(time - 0.25)                            // this property, a quarter second ago</code></pre>
+      <div class="tw"><table>
+        <tr><th>Available</th><th>Names</th></tr>
+        <tr><td>Time</td><td><code>time</code> (seconds), <code>frame</code>, <code>fps</code>, <code>duration</code></td></tr>
+        <tr><td>This value</td><td><code>value</code> (after keys and earlier drivers), <code>valueAt(t)</code>, <code>base</code></td></tr>
+        <tr><td>This object</td><td><code>index</code>, <code>count</code>, <code>seed</code>, <code>u</code> (on channel curves), <code>length</code>, <code>age</code>, <code>head</code></td></tr>
+        <tr><td>Other things</td><td><code>prop(object, path)</code>, <code>audio(track, signal)</code>, <code>marker(name)</code>, <code>parent</code>, <code>camera</code></td></tr>
+        <tr><td>Maths</td><td><code>sin cos tan abs min max clamp lerp smoothstep floor ceil round fract mod pow sqrt exp log sign</code>, <code>noise(x)</code>, <code>random(x)</code>, <code>ease(x)</code>, <code>pi</code></td></tr>
+      </table></div>
+      <ul>
+        <li>Expressions are parsed once into a tree and evaluated directly. References to other properties are registered as graph edges, so order is correct and loops are reported in the field as an error with the names involved.</li>
+        <li><code>random</code> and <code>noise</code> are seeded, so a frame always evaluates the same.</li>
+        <li>Renaming an object updates expressions that refer to it, because references are stored by id and shown by name.</li>
+        <li>Errors show under the field in plain words and the value falls back to the base value.</li>
+        <li>Per-dot expressions are not offered at first. Values are evaluated per object or per point along a line, then sent to the GPU.</li>
+        <li>Saved expressions can be kept as presets and applied to many properties at once.</li>
       </ul>
     </div>
   </details>
