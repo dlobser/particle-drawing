@@ -590,3 +590,57 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   never in renders or exports. Guides (grid, action/title safe, thirds) are prefs, View menu toggles.
 * Panels: Colour, Tool (eraser / shape / eyedropper options), Reference, Pen prefs (calibration curve, press
   test, touch). Stabiliser and pressure smoothing rows sit in the Brush panel (`drawing/PenSettings.tsx`).
+
+## Forces, echoes, vector fields, feedback — `src/engine/forces/`, `src/engine/feedback/`, `src/editor/forces/`
+
+* **Forces are stateless displacements** `dp = F(p, t, params)`, summed (then Freeze holds the sum at its
+  frame inside its region, Recall scales it down). Any frame evaluates directly. A force is a `force` node;
+  every field is a registered property (`core/properties/force.props.ts`, owner `node:force`, numbers keyable).
+* **Packed record** (`forces/record.ts`, 24 vec4 per force) drives both stages: CPU maths `forces/math.ts`
+  (bake stage, unit-tested) and its line-for-line WGSL mirror `forces/forces.wgsl.ts` (particle stage). Add a
+  kind = id in `FORCE_KINDS` (append only, ids are packed), params in `KIND_PARAMS`, a case in both files,
+  props in `force.props.ts`, a test. Kinds needing CPU data (`field`, `followPath`, `attractShape`) are
+  bake-stage only (`CPU_ONLY_KINDS`). `lattice`, `collide`, `audio` are documented no-ops.
+* **Per frame** `prepareForces(doc, scene)` (memoised per scene) packs up to `MAX_FORCES` (32) enabled forces,
+  resolves follow placement and CPU extras; `forcesForStroke(frame, es, nodes)` gives the strokes-stage and
+  particle-stage lists for one stroke. **Reach** (spec "Global or local"): scene root = global; parented
+  under a group/surface (first such ancestor) = that owner's strokes; `node.attach = { layer }` or
+  `{ stroke }` = that layer / stroke (transform in the stroke's space); then `affects: { mode: all|include|
+  exclude, ids }`; `effectsOff: [forceId | 'echo:<ownerId>']` on a stroke, group, surface or layer switches an
+  inherited effect off; a carrier is not hit by its own following force; target override `forceTarget`
+  (stroke > groups > surface > layer); bounds culling. The Effects panel lists what reaches a stroke.
+* **Stages** (`modifiers/force.mod.ts`): strokes target displaces baked samples (world space through the
+  model matrix, frames rebuilt); particles target runs `pdForces` per dot (`DotContext.model` was added for
+  this). Stroke param block vec4 24 = [mask lo16, mask hi16, force table base slot, 1], 25-27 = age table;
+  the force table is reserved in the param buffer through `registerParamExtension` (`reveal/table.ts`:
+  `needsSlot`, `pack`, `table.reserve(n)`), strength pre-multiplied by the particle amount.
+* **Age** (`forces/age.ts`): head-pass frame at 12 places, baked from the `reveal.head` track (no reveal =
+  the drawing's start frame). Timing: origin 1, after drawn `smoothstep((age - delay) / rise)`, travel
+  (flow kinds) = seconds travelled.
+* **Follow** (`forces/follow.ts`): `follow = { stroke: id | 'brush', at, u, offset [t,s,n], orient, linger,
+  whenHidden, strengthLink, radiusLink, includeCarrier }`; the force rides the carrier's head as a pure
+  function of time. Brush forces follow `setLiveBrush()` (editor/forces/brushBind.ts, a `drawing/brushHooks`
+  hook) and at pen-up the stroke gets its own instance plus head keys at the recorded pace.
+* **Vector fields** (`forces/field.ts`): assets in `doc.fields` `{ kind: 'vectorField', w, h, surface, size,
+  data (base64 Float32 xyz, row 0 = bottom) }`. **Per-frame fields** (fluid sim next wave):
+  `registerFieldProvider({ id, frame(field, t, doc) => FieldGrid | null })` and set `field.provider = id`;
+  `fieldGridAt(doc, field, t)` is what the field force samples, so a provider's grid can change every
+  frame (must be a pure function of time, e.g. reading cached sim frames). Field paint tool `fieldPaint`
+  (brushes in `paintField`), image import `decodeFieldImage`, comb from strokes `combFromPolylines`.
+* **Echo** (`modifiers/echo.mod.ts`, props `echo.props.ts` on stroke / group / surface / layer): copies are
+  appended to the evaluated scene by a **scene expander** (`sceneExpanders` in `engine/evaluate.ts`) as
+  strokes `<id>~e<n>` with `__echo` (source, time, force iterations, over multipliers); copy k = stroke at
+  `t - k*timeOffset`, forces iterated k*forceSteps more times (bake stage), transform^k on the model,
+  head - k*revealOffset, over-curves on the baked samples. Copies pick as their source, multiply with
+  symmetry and with outer echoes; 256 per stroke. Particle-stage forces are not iterated per copy, and
+  copies' particle forces use the frame time. Bake to strokes: `forces/echoBake.ts`.
+* **Feedback trails** (`feedback/feedback.ts`, layer props `feedback.*` in `forceFeedback.props.ts`):
+  `FeedbackPass.step(encoder, layerId, frame, layerTexture, settings, warpGrid?)` computes
+  `layer OVER warp(prev) * decay`; `planFeedback(last, frame, rangeStart, preRoll)` says when to restart
+  (jumps, file renders); `forceWarpGrid()` projects forces to a screen offset grid (rg16float texture).
+  **Not wired into renderFrame yet**: it needs the per-layer render targets (rendering wave). Wiring: after a
+  layer with `feedbackSettings(layer)` renders into its target, run the planned steps and composite the
+  returned texture instead of the layer texture.
+* Editor: Forces panel (list, add by type, reach, settings, follow, fields), Effects panel, Echo panel,
+  tools `force` (Shift+F: place, drag to move, Alt+drag radius, Bind To pick) and `fieldPaint` (Shift+V),
+  Forces menu. Viewport guides via `paneOverlayHooks` (`viewport3d/overlay.ts`).

@@ -173,3 +173,20 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   projected onto the surface yet. Shapes store no raw recording.
 - **(Drawing) The reference is a 2D overlay over the canvas** (the WebGPU canvas is opaque), fitted inside the
   project frame; image sequences are not supported yet (single image or video).
+- **(Forces) One packed record per force drives CPU and GPU** so the WGSL is a mirror of tested CPU maths. The
+  force table lives in reserved slots of the existing stroke param buffer (no new binding).
+- **(Forces) Force-affected strokes re-bake every frame** (cheap for typical counts) instead of tracking which
+  force changed; a stroke is re-baked once more after the last force stops reaching it.
+- **(Forces) Units**: strength is units (pull/push/offset), degrees (swirl, tornado, bend, twist), or 0..1
+  (recall, attract to shape, taper fraction); swirl twist and taper use r / radius; delay/rise/linger are
+  seconds; noise frequency is per unit. Wave has an extra `pulse` (Hz) for oscillating standing rings; with
+  speed 0 and no pulse the rings are static, exactly the spec formula.
+- **(Forces) Cymatics** uses Phi = sin(n pi x) sin(m pi y) + sin(m pi x) sin(n pi y) on a plate of `plateSize`
+  and a Newton step toward Phi = 0, capped at strength.
+- **(Forces) Follow linger**: with a keyed head, the force switches off when the head finishes (fades over
+  `linger` s); carriers without a head track keep it on. Brush instances add head keys at the pen's pace.
+- **(Forces) Reach by attachment**: layers and strokes are not nodes, so `node.attach = { layer | stroke }`
+  marks those; groups/surfaces use `parent`. Outliner drag-to-attach is not built (use the Reach menu).
+- **(Echo) Copies are scene strokes, not instance matrices**, because each copy has its own time, forces and
+  channel multipliers; matrices alone could not express that. Copies re-bake every frame.
+- **(Feedback) Built as a standalone pass**, not wired: per-layer targets are not in the engine yet.
