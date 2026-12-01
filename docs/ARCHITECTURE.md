@@ -1,0 +1,344 @@
+# Architecture
+
+The map for everyone building Particle Drawing. Read `docs/BUILD_BRIEF.md` first (rules), then this.
+The spec is `plan/index.html` (grep `<section id="...">`).
+
+## Checks
+
+```
+npm run typecheck   # tsc --noEmit, strict
+npm test            # vitest run (src/**/*.test.ts, node environment, fast)
+npm run build       # typecheck + vite build
+npm run dev         # dev server (do not leave it running)
+```
+
+In a dev build the browser console has `window.__pd = { docStore, getEngine, useEditor, requestRender }`.
+Help > Add demo strokes adds three programmatic strokes (handy for checking rendering).
+
+## Folder layout
+
+```
+src/core/        document model (plain JSON), ids, hashing, commands + undo, property registry,
+                 node type registry, brush/dynamics maths, serialisation          (no DOM, no GPU)
+  types.ts         PDDocument and every object shape (matches spec "format")
+  store.ts         DocStore: doc + History + change notifications
+  commands/        Command interface, History (gestures), built-in commands, key commands
+  properties/      registry.ts, resolve.ts, *.props.ts (auto-discovered)
+  nodes/           registry.ts, *.node.ts (auto-discovered)
+  brush.ts         Brush, dynamics grid cells, DynamicsEvaluator, buildChannelCurves
+  channels.ts      output channel table (width, opacity, scatter, profileMix ...)
+  serialize.ts     parse/serialise, migrations, normalise (keeps unknown fields)
+src/curves/      pure maths: bezier, arc length, Schneider fit, Curve1D (LUT, inverse CDF), keyframes
+src/engine/      WebGPU renderer, no React
+  engine.ts        createEngine, Engine API, connectEngineToStore
+  evaluate.ts      stage 1: document at time t -> EvaluatedScene
+  bake/            stage 2: stroke -> arc-length samples (layout.ts), cache, arena, live stroke
+  modifiers/       stage 3 hook registry (*.mod.ts, auto-discovered; none yet)
+  styles/          stage 4 render styles (*.style.ts, auto-discovered): particles, line
+  shaders/         common WGSL (structs, bindings, hash, noise, sample lookup)
+  camera.ts        camera + 2D view maths, rays, picking helpers (pure)
+src/editor/      React + Zustand
+  app/             App shell, keyboard, startup (autosave restore)
+  shell/           MenuBar, ToolStrip, DockArea, Viewport, StatusStrip
+  state/           editorStore (UI state), session (docStore, engine handle), edit helpers
+  tools/           *.tool.ts (auto-discovered)
+  panels/          *.panel.tsx (auto-discovered)
+  actions/         *.actions.ts (auto-discovered): menus, commands, shortcuts
+  widgets/         NumberField, CurveEditor, ColorField, PropertyList, CurveRefEditor ...
+src/io/          *.io.ts importers/exporters (auto-discovered), autosave
+```
+
+`core`, `curves`, `engine`, `io` never import from `editor`.
+
+## Data flow
+
+```
+pointer -> tool -> Command -> DocStore.execute -> doc mutated in place
+                                   |-> History (undo/redo, gestures)
+                                   |-> DocChange {ids, structural, reset} to subscribers:
+                                         editor store (revision++ -> React re-renders)
+                                         engine.invalidate(ids) (re-bake only those strokes)
+                                         autosave (debounced)
+render loop (Viewport, on demand): engine.renderFrame(frame, { view })
+   evaluate(doc, t) -> bake dirty strokes -> modifiers -> style items -> styles draw per layer
+```
+
+* The document is plain data and is the file. It is mutated only by commands. `DocStore.revision`
+  increments on every change; React components subscribe with `useEditor((s) => s.revision)`.
+* Time is in **frames** everywhere (`renderFrame(time)`, track key `t`).
+* Evaluation is pure: `evaluateScene(doc, t)` copies objects that have tracks and applies the keyed
+  values to the copies. The document is never changed by evaluation.
+* Randomness: `pcgHash` (`core/random.ts`) mirrors WGSL `pcg` (`engine/shaders/common.wgsl.ts`).
+  Dots hash (stroke seed, dot index, pass seed, frame-for-boil). Same frame = same picture.
+
+## Document model
+
+`src/core/types.ts`. Top level: `settings, nodes, layers, strokes, looks, curves, tracks, assets,
+fields, buffers`. Every object has a permanent `id` (`newId(prefix)`).
+
+* Units: 1 unit = 1 px of the project frame on the Home Plane. The default camera sits at
+  `homePlaneDistance(focalLength, height)` on +Z looking down -Z; the Home Plane is the first
+  `surface` node (plane z = 0 in its local space).
+* Stroke: `curve` (Bezier, inline `points`, 9 numbers per anchor: anchor, in, out),
+  `raw` (layout `x y z pressure tiltX tiltY twist t`, never modified), `channels` (Curve1D per
+  output channel over normalised arc length u; stored values are final values, e.g. width in units),
+  `look`, `surface`, `color`, `seed`.
+* Layers hold drawings `{ id, start, length, strokes[] }`; a drawing is visible for
+  `start <= frame < start + length`.
+* Look: `{ id, name, styles: [{ type, ...params }] }`. Style params are defined by the property
+  registry (owner `style:<type>`), which also supplies defaults.
+* Shared curves (`doc.curves`): Curve1D `{ keys: [x, y, inSlope?, outSlope?][], interp? }`. Missing
+  slopes are auto (monotone, no overshoot).
+* Tracks: `{ target, path, keys: [{ t, v, in?, out? }] }`, tangent modes auto/linear/stepped/flat/free.
+
+Unknown fields anywhere are kept through load/save. To change the format: bump `FORMAT_VERSION`
+and add a `Migration` to `MIGRATIONS` in `core/serialize.ts`.
+
+## How to write a command
+
+All changes go through commands so undo, autosave and engine caches work. Use the built-ins first:
+`setProperty(target, path, value)`, `addItem(collection, obj)`, `removeItems(ids)`,
+`addStroke(stroke, layerId, drawingId)`, `replaceObject(obj)`, `setKey/removeKey`, or `mutate()`:
+
+```ts
+import { mutate, newId } from '../../core';
+import { docStore } from '../state/session';
+
+const layer = docStore.doc.layers[0];
+const drawing = { id: newId('d'), start: 12, length: 2, strokes: [] };
+docStore.execute(
+  mutate('New drawing', { ids: [layer.id], structural: false },
+    () => layer.drawings.push(drawing),
+    () => layer.drawings.splice(layer.drawings.indexOf(drawing), 1)),
+);
+```
+
+A custom command implements `Command { label, do(doc), undo(doc), touched(): { ids, structural? },
+merge?(next) }`. Set `structural: true` when objects are added/removed (rebuilds the id index).
+**One drag = one undo step:** call `docStore.beginGesture(label)` on pointer down, execute commands
+while dragging (consecutive `setProperty` on the same target+path merge), `endGesture()` on pointer
+up, `cancelGesture()` on Escape. Widgets do this for you via `editProperty(target, path, v, phase)`
+(`src/editor/state/edit.ts`).
+
+## Extension points
+
+Every registry is created with `createRegistry` (`src/core/registry.ts`) and filled by files that
+register themselves. An `index.ts` next to the files runs `import.meta.glob('./*.x.ts', { eager: true })`.
+**Add a file; do not edit a list.** Import a registry's API from its `index.ts` (that triggers
+discovery); inside a registering file import from `./registry` (avoids a circular import). Items
+sort by `order` (default 100), then id. Re-registering an id replaces it.
+
+### 1. Properties (`src/core/properties/*.props.ts`)
+
+Declares every editable property once. The inspector (`PropertyList`), track paths and defaults come
+from here. Owners: `stroke`, `settings`, `layer`, `curve`, `look`, `node`, `node:<type>`, `style:<type>`.
+
+```ts
+// src/core/properties/reveal.props.ts
+import { registerProperties } from './registry';
+
+registerProperties([
+  { owner: 'stroke', path: 'reveal.head', label: 'Head', type: 'number', default: 1,
+    min: 0, max: 1, keyable: true, group: 'Draw-on' },
+  { owner: 'stroke', path: 'reveal.mode', label: 'Mode', type: 'enum', default: 'segment',
+    options: [{ value: 'segment', label: 'Segment' }], keyable: false, group: 'Draw-on' },
+]);
+```
+
+**Adding a keyable property** = the entry above with `keyable: true`. The inspector then shows a key
+button (◆) that calls `setKey(target, fullPath, frame, value)`. `evaluateScene` applies tracks to a
+copy, so engine code reads the evaluated object (`scene.strokes[i].stroke.reveal.head`), and reads
+defaults with `readParam(obj, owner, path)`. Types: number, int, boolean, color, enum, string, vec3,
+curve (inline Curve1D), curveRef (id in doc.curves, edited with the shared CurveEditor), assetRef.
+
+### 2. Node types (`src/core/nodes/*.node.ts`)
+
+```ts
+// src/core/nodes/light.node.ts
+import { registerNodeType } from './registry';
+
+registerNodeType({
+  id: 'light',                 // the node's `type` in the file
+  label: 'Light',
+  order: 50,
+  defaults: () => ({ intensity: 1, color: [1, 1, 1, 1] }),
+});
+// create: docStore.execute(addItem('nodes', createNode('light', { name: 'Key' })))
+// editable fields: add src/core/properties/light.props.ts with owner 'node:light'
+```
+
+Built in: camera, group, surface, force (data only). World matrices are computed through `parent`.
+
+### 3. Tools (`src/editor/tools/*.tool.ts`)
+
+```ts
+// src/editor/tools/eraser.tool.ts
+import { removeItems } from '../../core';
+import { registerTool } from './registry';
+
+registerTool({
+  id: 'eraser', label: 'Eraser', icon: '⌫', shortcut: 'E', cursor: 'cell', order: 30,
+  onPointerDown(e, ctx) {
+    const [x, y] = ctx.toCanvasPx(e);
+    const id = ctx.engine?.pickStroke(x, y);
+    if (id) ctx.store.execute(removeItems([id], 'Erase stroke'));
+  },
+});
+```
+
+`ToolContext`: `store`, `engine`, `canvas`, `toCanvasPx(e)`, `frameView()` (camera matrices, pure),
+`hitSurface(px, py)` (surface-local point), `pxPerUnit()`, `requestRender()`. Optional hooks:
+`onActivate/onDeactivate/onPointerMove/onPointerUp/onCancel/drawOverlay(g, ctx, pointer)`.
+`workspaces: ['edit']` limits where it shows. The viewport handles navigation before tools see
+events (wheel zoom, middle or Space drag pan, Shift+Space drag rotate, touch pan).
+
+### 4. Panels (`src/editor/panels/*.panel.tsx`)
+
+```tsx
+// src/editor/panels/outliner.panel.tsx
+import { useEditor } from '../state/editorStore';
+import { docStore } from '../state/session';
+import { registerPanel } from './registry';
+
+function Outliner() {
+  useEditor((s) => s.revision);               // re-render on document changes
+  return <ul>{docStore.doc.nodes.map((n) => <li key={n.id}>{n.name}</li>)}</ul>;
+}
+registerPanel({ id: 'outliner', title: 'Outliner', area: 'right', order: 40,
+  component: Outliner, workspaces: ['edit', 'animate'] });
+```
+
+Areas: `left` (beside the tool strip, only shown if a panel is there), `right` (tabbed column),
+`bottom` (tabbed strip). Each area is resizable (drag the edge), collapsible (click the active tab or
+double-click the edge); size/collapsed/active tab are saved per workspace in localStorage.
+
+### 5. Actions: menus, commands, shortcuts (`src/editor/actions/*.actions.ts`)
+
+```ts
+// src/editor/actions/layer.actions.ts
+import { addItem, createLayer } from '../../core';
+import { registerActions } from './registry';
+
+registerActions([
+  { id: 'layer.new', label: 'New layer', menu: 'Layer', group: 'add', order: 1,
+    shortcut: 'Ctrl+Shift+N', workspaces: ['draw', 'animate'],
+    run: (c) => c.store.execute(addItem('layers', createLayer('Layer', c.store.doc.settings.frames))) },
+]);
+```
+
+`ActionContext`: `store`, `engine`, `workspace`. Optional `enabled(ctx)`. Shortcut syntax
+`Ctrl+Shift+Z` (Ctrl also matches Cmd), single keys like `[`, `Delete`. Actions win over tool
+shortcuts. Shortcuts are ignored while typing in inputs. Menus are ordered File, Edit, View,
+Stroke, Animate, Render, Help, then any new menu names.
+
+### 6. Render styles (`src/engine/styles/*.style.ts`)
+
+A style turns baked curve data + look params into draws. The engine calls `prepare(items)` once per
+frame (items in draw order, already filtered to Looks containing this style type) and
+`encode(pass, frameBindGroup, layerIndex)` once per layer.
+
+```ts
+// src/engine/styles/ribbon.style.ts  (+ src/core/properties/ribbonStyle.props.ts, owner 'style:ribbon')
+import { registerRenderStyle, type GpuShared, type StyleItem, type StyleRenderer } from './registry';
+
+class RibbonRenderer implements StyleRenderer {
+  constructor(private gpu: GpuShared) { /* build pipeline: layout [gpu.frameLayout, own group 1],
+     shader = gpu.commonWgsl + your code; group(1) binding(0) is your StrokeRec array */ }
+  prepare(items: StyleItem[]) { /* write StrokeRec per item (gpu/records.ts), upload params */ }
+  encode(pass: GPURenderPassEncoder, frame: GPUBindGroup, layer: number) { /* draw runs */ }
+  instanceCount() { return 0; }
+  destroy() {}
+}
+registerRenderStyle({ id: 'ribbon', label: 'Ribbon', order: 30, createRenderer: (g) => new RibbonRenderer(g) });
+```
+
+Shared GPU data (group 0, see `shaders/common.wgsl.ts`): `F` frame uniform (view, proj with the 2D
+view folded in, viewport, pxScale = canvas px per unit at w = 1, time, frame, fps, passSeed),
+`samples` (all baked strokes, 6 x vec4 per sample, layout in `bake/layout.ts`), `luts` (256-entry
+tables; `gpu.lutIndex(curveId)` gives the inverse-CDF table of a profile), `sprites` texture array
+(`gpu.spriteLayer(ref)`). Helpers: `findRecord(instance)` (binary search over `StrokeRec.first`),
+`sampleAt(rec, fractionalIndex)`, `lut()`, `rand4()`, `vnoise3()`, `quadCorner()`. Output must be
+premultiplied alpha; `blendState(mode)` gives normal/add/screen/multiply.
+
+Look at `line.style.ts` (small) and `particles.style.ts` (full) as templates.
+
+### 7. Stroke modifiers / deformers (`src/engine/modifiers/*.mod.ts`)
+
+Run in the bake stage, after a stroke is baked and before drawing. None ship yet; forces, smear, echo
+and symmetry plug in here.
+
+```ts
+// src/engine/modifiers/mirror.mod.ts
+import { mat4 } from 'gl-matrix';
+import { registerModifier } from './registry';
+
+registerModifier({
+  id: 'mirror', label: 'Mirror X', order: 10,
+  appliesTo: (stroke) => (stroke.symmetry as { mirrorX?: boolean } | undefined)?.mirrorX === true,
+  copies: () => [mat4.fromScaling(mat4.create(), [-1, 1, 1]) as Float32Array],   // extra instances
+  // displace(baked, stroke, ctx) { ...edit baked.data in place (CPU), keep baked.count... },
+  // timeDependent: true,           // re-bake every frame while it applies (forces over time)
+  // wgsl: { fn: 'wobble', code: 'fn wobble(p: vec3f, c: DotContext) -> vec3f { return p; }' },
+});
+```
+
+* `displace`: CPU edit of the baked samples (positions, frames, channels; offsets in `bake/layout.ts`).
+* `copies`: matrices applied after the stroke's model matrix; each copy is drawn as another instance
+  of the same baked samples (echo, symmetry).
+* `wgsl`: a function composed into the particle vertex stage, called per dot with the surface-local
+  position and a `DotContext` (u, s, time, frame, stroke/dot index, rand, tangent, side, normal).
+  Composed once at engine creation. Per-stroke parameters for WGSL hooks are not plumbed yet: add a
+  storage buffer if you need them.
+* `timeDependent`: otherwise a stroke is only re-baked when a command touches it.
+
+### 8. Importers / exporters (`src/io/*.io.ts`)
+
+```ts
+// src/io/svg.io.ts
+import { registerIoFormat } from './registry';
+
+registerIoFormat({
+  id: 'svg', label: 'SVG', extensions: ['.svg'], order: 20,
+  async exportDocument(doc) { return new Blob([toSvg(doc)], { type: 'image/svg+xml' }); },
+  fileName: () => 'drawing.svg',
+  // importDocument(file, name) => Promise<PDDocument> to appear in File > Open
+});
+```
+
+File > Open accepts every importer's extensions; File > Export lists every exporter automatically.
+
+## Engine details
+
+* `createEngine(canvas)` throws `EngineUnavailableError` without WebGPU; the viewport shows the
+  message and the rest of the app keeps working.
+* `engine.setDocument(doc)`, `engine.invalidate(ids, structural)`; `connectEngineToStore(engine,
+  store)` wires both to a DocStore.
+* `engine.renderFrame(frame, { camera?, view?, target?, passSeed?, clearColor? })`. `target` renders
+  into a texture (same format as `engine.format`) for exports and tests.
+* Bake: samples evenly spaced by arc length (about 2 units apart, 8..1024 per stroke), rotation-
+  minimising frames seeded from the surface normal, every channel evaluated, colour with hue/sat/
+  brightness channels applied. One shared storage buffer (`SampleArena`); only dirty ranges upload.
+* Particles: dot count `N = density x length x mean width x mean density channel` (capped by
+  `maxDots`), stratified `s = (i + r.x) x spacing`, cross-section `mix(invCdfA(r.y), invCdfB(r.y),
+  profileMix)`, grain hold/flow/boil/loop, size/opacity/hue/value jitter, min on-screen size with
+  ink-preserving fade, built-in soft/hard/square sprites or PNG assets. One instanced draw per run of
+  same-blend strokes per layer.
+* Live stroke (`engine.live.begin/append/end`): pen points are resampled incrementally into their own
+  arena range; only the changed tail uploads. Dots use a fixed spacing while drawing so they do not
+  shift as the stroke grows.
+* View vs camera: `ViewTransform` (pan, zoom, rotation, flip) is a 2D transform folded into the
+  projection after the camera. It never moves the camera. Picking/drawing use exact float64 rays
+  (`canvasRay`, `intersectSurfacePlane`).
+* Picking is analytic (`pick.ts`): baked samples projected to canvas px, distance to segments.
+
+## Editor details
+
+* `src/editor/state/session.ts`: `docStore`, `getEngine()`, `requestRender()`, `activeLook()`,
+  `activeDrawing()`, `activeSurfaceId()`.
+* `useEditor` (Zustand): workspace, tool, selection, view, frame, playing, brush (persisted), active
+  look/layer, layout, status, `revision`.
+* Widgets for reuse: `CurveEditor` (any Curve1D, presets, copy/paste, phases), `NumberField` (scrub,
+  wheel, typed maths, double-click reset), `ColorField`, `PropertyList` (registry-driven rows),
+  `CurveRefEditor`, `AssetRefField`.
+* Save/load: File > Save downloads `.pdraw.json` (single-file format, arrays inline); File > Open.
+  Autosave (OPFS, else localStorage) 2 s after changes, at most 30 s apart; restored on launch.
