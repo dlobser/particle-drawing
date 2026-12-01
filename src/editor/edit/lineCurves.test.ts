@@ -29,7 +29,7 @@ describe('re-run dynamics offset layer', () => {
     const { evaluateCurve1D } = await import('../../curves/curve1d');
     const gen0 = { width: { keys: [[0, 10], [1, 10]] as [number, number][] } };
     const stroke = { channels: gen0 };
-    const edited = markManualEdit(stroke, { channels: { width: { keys: [[0, 15], [1, 15]] as [number, number][] } } });
+    const edited: { channels: Record<string, { keys: [number, number][] }>; dynamicsBase?: unknown } = markManualEdit(stroke as never, { channels: { width: { keys: [[0, 15], [1, 15]] as [number, number][] } } });
     expect(edited.dynamicsBase).toBeTruthy();
     const gen1 = { width: { keys: [[0, 20], [1, 30]] as [number, number][] } };
     const r = rerunWithOffsets(edited.channels, edited.dynamicsBase as never, gen1);

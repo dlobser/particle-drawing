@@ -4,7 +4,8 @@
  * Gizmo settings (space, size, snapping) live in `useGizmoSettings` so panels can show them.
  */
 import { create } from 'zustand';
-import { identityTransform, setProperty, type Id, type SceneNode, type Stroke, type Transform } from '../../core';
+import { identityTransform, setProperty, type Id, type PropertyDef, type SceneNode, type Stroke, type Transform } from '../../core';
+import { editKeyable } from '../keys/keying';
 import { m4, m4inv, m4mul, composeTransform, matrixToTransform, type M4 } from '../../engine/scene/xform';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
@@ -48,9 +49,27 @@ export function parentWorldOf(t: Transformable): M4 {
   return pid ? ((scene.worldMatrices.get(pid) as M4 | undefined) ?? m4()) : m4();
 }
 
+/** The transform as shown at the current frame (keys and pending edits applied). */
 function transformOf(t: Transformable): Transform {
-  return (t.obj.transform as Transform | undefined) ?? identityTransform();
+  const scene = currentScene();
+  const evaluated = t.kind === 'node' ? scene.nodes.get(t.obj.id)?.transform : scene.strokes.find((s) => s.stroke.id === t.obj.id)?.stroke.transform;
+  return ((evaluated ?? t.obj.transform) as Transform | undefined) ?? identityTransform();
 }
+
+const animatedTransform = (id: Id) => docStore.doc.tracks.some((tr) => tr.target === id && tr.path.startsWith('transform.') && tr.keys.length > 0);
+
+/**
+ * Write a manipulated transform. Keyed objects go through the keying workflow (pending edit shown
+ * at once, or a key with Auto key) so the drag is not lost under the animation.
+ */
+function writeTransform(id: Id, t: Transform) {
+  if (!animatedTransform(id)) {
+    docStore.execute(setProperty(id, 'transform', t, 'Transform'));
+    return;
+  }
+  for (const p of ['t', 'r', 's'] as const) editKeyable(id, `transform.${p}`, VEC3, [...t[p]], 'change', 'Transform');
+}
+const VEC3 = { type: 'vec3' } as unknown as PropertyDef;
 
 /** Selected ids that can be transformed (locked nodes skipped). */
 export function transformableSelection(): Transformable[] {
@@ -82,10 +101,10 @@ export const selectionGizmo = new Gizmo({
   update(t, delta) {
     const first = transformableSelection().find((x) => !isLockedCamera(x));
     if (!first) return;
-    docStore.execute(setProperty(first.obj.id, 'transform', t, 'Transform'));
+    writeTransform(first.obj.id, t);
     for (const o of others) {
       const w = m4mul(delta, o.startWorld);
-      docStore.execute(setProperty(o.id, 'transform', matrixToTransform(m4mul(m4inv(o.parent), w), o.start), 'Transform'));
+      writeTransform(o.id, matrixToTransform(m4mul(m4inv(o.parent), w), o.start));
     }
     requestRender();
   },

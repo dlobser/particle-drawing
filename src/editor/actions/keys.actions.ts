@@ -1,6 +1,6 @@
 /** Keying actions: S keys the transform of the selection, Shift+W/E/R position/rotation/scale; auto key toggle. */
 import { findById, identityTransform, type Id, type Transform } from '../../core';
-import { animatedValue, entriesFor, setKeysCommand, type KeyEntry } from '../keys/keying';
+import { animatedValue, displayValue, entriesFor, setKeysCommand, type KeyEntry } from '../keys/keying';
 import { useKeys } from '../keys/keyStore';
 import { useMotionPaths } from '../keys/motionPath';
 import { requestRender } from '../state/session';
@@ -18,11 +18,18 @@ function keyTransform(parts: ('t' | 'r' | 's')[], label: string) {
     const tf = obj.transform ?? identityTransform();
     for (const p of parts) {
       const path = `transform.${p}`;
-      const v = animatedValue(doc, id, path, { type: 'vec3' } as never, tf[p], frame);
+      // the shown value: a pending (changed, not keyed) edit, else the animated value
+      const v = displayValue(id, path, { type: 'vec3' } as never, animatedValue(doc, id, path, { type: 'vec3' } as never, tf[p], frame), frame);
       entries.push(...entriesFor(id, path, { type: 'vec3' } as never, v, frame));
     }
   }
-  if (entries.length) docStore.execute(setKeysCommand(entries, label));
+  if (entries.length) {
+    docStore.execute(setKeysCommand(entries, label));
+    // the keyed values are no longer "changed but not keyed"
+    const ks = useKeys.getState();
+    const pending = new Map([...ks.pending].filter(([k]) => !entries.some((e) => k === `${e.target}|${e.path.replace(/\.\d$/, '')}` || k === `${e.target}|${e.path}`)));
+    if (pending.size !== ks.pending.size) ks.set({ pending });
+  }
 }
 
 const has = () => useEditor.getState().selection.length > 0;
