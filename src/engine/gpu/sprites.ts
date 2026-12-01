@@ -68,6 +68,7 @@ export class SpriteAtlas {
   sync(assets: Asset[]) {
     for (const a of assets) {
       if (!a.dataUrl || this.layers.has(a.id) || this.loading.has(a.id)) continue;
+      if ((a.mime && !a.mime.startsWith('image/')) || a.dataUrl.startsWith('data:audio/')) continue; // audio and other non-image assets
       if (this.next >= MAX_SPRITES) return;
       this.loading.add(a.id);
       void this.load(a);

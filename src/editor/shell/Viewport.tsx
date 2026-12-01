@@ -10,7 +10,7 @@ import { canvasRay, intersectSurfacePlane, rotateViewAt, worldToCanvas, zoomView
 import { evaluateScene } from '../../engine/evaluate';
 import { frameView } from '../../engine/frameCamera';
 import { useEditor } from '../state/editorStore';
-import { activeSurfaceId, consumeRenderRequest, docStore, getEngine, requestRender, setEngine } from '../state/session';
+import { activeSurfaceId, consumeRenderRequest, docStore, getEngine, playbackDriver, requestRender, setEngine } from '../state/session';
 import { tools, type ToolContext } from '../tools';
 import { navKeys } from './navigation';
 
@@ -118,7 +118,7 @@ export function Viewport() {
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const st = useEditor.getState();
-      if (st.playing) {
+      if (st.playing && !playbackDriver.external) {
         const fps = docStore.doc.settings.fps;
         if (!lastPlayTime) lastPlayTime = now;
         const adv = Math.floor(((now - lastPlayTime) / 1000) * fps);

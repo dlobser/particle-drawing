@@ -39,6 +39,9 @@ export function requestRender() {
   renderRequested = true;
 }
 /** Used by the viewport's frame loop. */
+/** Set `external` when a module drives the frame during playback (frames/playback.ts); the viewport then does not advance it. */
+export const playbackDriver = { external: false };
+
 export function consumeRenderRequest(): boolean {
   const r = renderRequested;
   renderRequested = false;

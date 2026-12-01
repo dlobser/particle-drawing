@@ -4,13 +4,14 @@
  * channel curves from the dynamics grid, raw recording kept on the stroke, one AddStroke command.
  */
 import {
-  addStroke, buildChannelCurves, DynamicsEvaluator, mutate, newId, newSeed, RAW_LAYOUT, RAW_STRIDE,
+  addStroke, buildChannelCurves, DynamicsEvaluator, newId, newSeed, RAW_LAYOUT, RAW_STRIDE,
   type Id, type PenSample, type Stroke,
 } from '../../core';
 import { fitBezierPath } from '../../curves/fit';
 import type { Vec3 } from '../../curves/vec3';
 import { useEditor } from '../state/editorStore';
 import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
+import { ensureDrawingForStroke } from '../frames/ops';
 import { registerTool, type ToolContext } from './registry';
 
 interface Active {
@@ -74,15 +75,15 @@ function finish(ctx: ToolContext) {
   let home = activeDrawing();
   if (!home) return;
   docStore.beginGesture('Draw stroke');
-  if (!home.drawing) {
-    // no drawing covers this frame on the active layer: start one here
-    const frame = useEditor.getState().frame;
-    const layer = home.layer;
-    const drawing = { id: newId('d'), start: frame, length: 1, strokes: [] as string[] };
-    docStore.execute(
-      mutate('New drawing', { ids: [layer.id] }, () => layer.drawings.push(drawing), () => layer.drawings.splice(layer.drawings.indexOf(drawing), 1)),
-    );
-    home = { layer, drawing };
+  {
+    // frames: the drawing at this frame, or a new one (blank frame / inside a hold), per frames/ops.ts
+    const drawing = ensureDrawingForStroke(home.layer.id, useEditor.getState().frame);
+    if (!drawing) {
+      docStore.endGesture();
+      ctx.requestRender();
+      return;
+    }
+    home = { layer: home.layer, drawing };
   }
   const tolUnits = brush.fitTolerance / Math.max(1e-6, ctx.pxPerUnit());
   const points: Vec3[] = a.samples.map((s) => [s.x, s.y, s.z]);

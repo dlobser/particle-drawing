@@ -210,9 +210,9 @@ export function moveDrawings(doc: PDDocument, layer: Layer, ids: Set<Id>, dt: nu
   for (const d of moving) placeDrawing(doc, layer, d);
 }
 
-/** Drawings whose first frame lies in [from, to] (inclusive). */
+/** Drawings shown anywhere in the frames [from, to] (inclusive). */
 export function drawingsInRange(layer: Layer, from: number, to: number): Drawing[] {
-  return layer.drawings.filter((d) => d.start >= from && d.start <= to).sort((a, b) => a.start - b.start);
+  return layer.drawings.filter((d) => d.start <= to && end(d) > from).sort((a, b) => a.start - b.start);
 }
 
 /** Reverse the order of the drawings that start in [from, to], keeping their holds. */
@@ -308,7 +308,7 @@ export function pasteCells(doc: PDDocument, layers: Layer[], frame: number, clip
         doc.strokes.push(c);
         ids.push(c.id);
       }
-      const d: Drawing = { id: newId('d'), start: frame + cd.start, length: cd.length, strokes: ids };
+      const d: Drawing = { id: newId('d'), start: Math.max(0, frame + cd.start), length: cd.length, strokes: ids };
       placeDrawing(doc, layer, d);
       made.push(d);
     }
@@ -325,6 +325,25 @@ export function duplicateLayer(doc: PDDocument, layer: Layer): Layer {
   copy.drawings = layer.drawings.map((d) => ({ ...JSON.parse(JSON.stringify(d)), id: newId('d'), strokes: cloneStrokes(doc, d.strokes) }));
   doc.layers.splice(doc.layers.indexOf(layer) + 1, 0, copy);
   return copy;
+}
+
+/** Remove a layer and the strokes only it used. */
+export function deleteLayer(doc: PDDocument, layer: Layer): void {
+  const i = doc.layers.indexOf(layer);
+  if (i < 0) return;
+  doc.layers.splice(i, 1);
+  dropStrokes(doc, layer.drawings.flatMap((d) => d.strokes));
+}
+
+/** Keep persistent layers' single drawing covering the whole project. */
+export function fitPersistentLayers(doc: PDDocument): void {
+  for (const l of doc.layers) {
+    if (!isPersistent(l)) continue;
+    if (!l.drawings.length) l.drawings.push({ id: newId('d'), start: 0, length: doc.settings.frames, strokes: [] });
+    const d = l.drawings[0];
+    d.start = 0;
+    d.length = Math.max(1, doc.settings.frames);
+  }
 }
 
 export function moveLayer(doc: PDDocument, layerId: Id, toIndex: number): void {
