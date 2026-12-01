@@ -169,20 +169,27 @@ export function Viewport() {
     };
 
     // ---- input
+    const capture = (id: number) => {
+      try {
+        canvas.setPointerCapture(id);
+      } catch {
+        /* synthetic or already-released pointer */
+      }
+    };
     const onPointerDown = (e: PointerEvent) => {
       canvas.focus();
       const [x, y] = ctx.toCanvasPx(e);
       const wantsNav = e.button === 1 || navKeys.space || e.pointerType === 'touch';
       if (wantsNav) {
         e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
+        capture(e.pointerId);
         const rotate = navKeys.space && e.shiftKey;
         nav = { kind: rotate ? 'rotate' : 'pan', x, y, angle: Math.atan2(y - canvas.height / 2, x - canvas.width / 2), id: e.pointerId };
         return;
       }
       const tool = tools.get(useEditor.getState().toolId);
       if (!tool?.onPointerDown) return;
-      canvas.setPointerCapture(e.pointerId);
+      capture(e.pointerId);
       toolPointer = e.pointerId;
       tool.onPointerDown(e, ctx);
     };

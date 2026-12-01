@@ -18,7 +18,7 @@ export async function requestGpu(): Promise<GpuDevice> {
       'WebGPU is not available in this browser. Use a current Chrome or Edge (or Safari 26+ / Firefox with WebGPU enabled).',
     );
   }
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) throw new EngineUnavailableError('WebGPU is present but no graphics adapter was found (GPU blocklisted or disabled).');
   const device = await adapter.requestDevice({
     requiredLimits: {
