@@ -35,9 +35,43 @@ function EraserOptions() {
   );
 }
 
+function ShapeOptions() {
+  const d = useDrawing();
+  return (
+    <>
+      <div className="pd-group">Shape</div>
+      <Row label="Shape">
+        <Select value={d.shapeKind} options={[['line', 'Line'], ['arc', 'Arc (drag, then bend and click)'], ['ellipse', 'Ellipse'], ['rectangle', 'Rectangle']]} onChange={(v) => d.set({ shapeKind: v })} />
+      </Row>
+      <Row label="Pressure">
+        <Select value={d.shapePressure} options={[['even', 'Even'], ['taper', 'Taper both ends'], ['taperEnd', 'Taper end'], ['swell', 'Swell']]} onChange={(v) => d.set({ shapePressure: v })} />
+      </Row>
+      <Row label="From centre">
+        <Check value={d.shapeFromCentre} onChange={(v) => d.set({ shapeFromCentre: v })} />
+      </Row>
+      <p className="pd-muted">Shift: square / circle. Ctrl: from the centre. The pressure profile runs through the brush dynamics.</p>
+    </>
+  );
+}
+
+function EyedropperOptions() {
+  const d = useDrawing();
+  return (
+    <>
+      <div className="pd-group">Eyedropper</div>
+      <Row label="Sample">
+        <Select value={d.eyedropperSource} options={[['view', 'Rendered view'], ['stroke', "Stroke's own colour"]]} onChange={(v) => d.set({ eyedropperSource: v })} />
+      </Row>
+      <p className="pd-muted">Ctrl+click picks the stroke's stored base colour.</p>
+    </>
+  );
+}
+
 /** Options section per tool id. */
 const toolOptionSections: Record<string, ComponentType> = {
   eraser: EraserOptions,
+  shape: ShapeOptions,
+  eyedropper: EyedropperOptions,
 };
 
 function ToolOptions() {
