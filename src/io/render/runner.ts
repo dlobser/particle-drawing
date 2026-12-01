@@ -18,6 +18,7 @@ import { evaluateScene } from '../../engine/evaluate';
 import { activeRenderCameraId } from '../../engine/scene/cameras';
 import type { CameraNode, PDDocument } from '../../core/types';
 import { ffmpegPattern, safeFilePart } from '../naming';
+import { projectBaseName } from '../projectFiles';
 import { videoExtension } from '../ffmpeg';
 import { Accumulator } from './color';
 import { encodeWav, renderAudio } from './audio';
@@ -206,7 +207,7 @@ export async function runRender(d: RunDeps): Promise<RunResult> {
   const warnings: string[] = [];
   const failed = new Map<number, string>();
   const done: number[] = [];
-  const project = safeFilePart(String(doc.settings.name ?? s.name ?? 'shot'));
+  const project = safeFilePart(projectBaseName(doc));
   const bits: 8 | 16 = s.format === 'png16' ? 16 : 8;
   const plan = renderPlan(s, doc, warnings);
   const wantVideo = s.output !== 'frames';

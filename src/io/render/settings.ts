@@ -65,7 +65,8 @@ export const RESOLUTION_PRESETS: { id: string; label: string; w: number; h: numb
 
 export function defaultRenderSettings(doc?: PDDocument): RenderSettings {
   return {
-    name: safeFilePart(String(doc?.settings.name ?? 'shot')),
+    /** Job / output folder name; '' = the project name. */
+    name: '',
     range: 'all',
     customStart: 0,
     customEnd: Math.max(0, (doc?.settings.frames ?? 24) - 1),
