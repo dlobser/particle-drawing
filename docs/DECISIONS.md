@@ -155,3 +155,21 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **(Output) The helper is plain Node (.mjs) importing `src/io/ffmpeg.ts` through Node's type stripping**,
   so the argv builder is shared; that file must stay import-free and use erasable TypeScript only.
 
+- **(Drawing) Eraser coverage uses the engine's projected outline** of the last frame, not the curve maths, so it
+  works on any surface/camera; strokes changed during a drag are skipped until the next frame re-bakes them.
+- **(Drawing) Soft erase is a mask per drag** (max coverage, not accumulation) applied to the opacity at drag start,
+  refitted as a linear Curve1D (RDP, 0.004 tolerance). Repeated drags compound; nothing else on the stroke changes.
+- **(Drawing) Cut-erasing a closed stroke opens it at u = 0** first, so a gap across the seam leaves two pieces
+  rather than one joined piece.
+- **(Drawing) Eraser shortcut is K, shapes U, eyedropper I, swap X**: E/R/W are the transform tools; the keymap
+  owner may map E to the eraser in the painter set. The eyedropper's stroke mode is Ctrl+click (Alt+click is
+  viewport navigation).
+- **(Drawing) Pen-up fitting moved to a Web Worker** (supersedes 16) for strokes of 64+ samples; results commit in
+  submission order; the live stroke stays on screen until then. Inline fallback keeps tests and old browsers.
+- **(Drawing) Stabiliser, pressure smoothing, calibration curve, colour B, recents, guides are editor prefs**
+  (`pd.drawing.v1`); swatches and the reference are project data. There was no Preferences dialog, so the
+  calibration lives in a "Pen prefs" panel (Edit > Preferences: pen and tablet opens it).
+- **(Drawing) Shapes are built in surface-local x/y** (exact for planes); on curved surfaces they are not
+  projected onto the surface yet. Shapes store no raw recording.
+- **(Drawing) The reference is a 2D overlay over the canvas** (the WebGPU canvas is opaque), fitted inside the
+  project frame; image sequences are not supported yet (single image or video).

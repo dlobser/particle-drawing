@@ -553,3 +553,40 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   (frames -> `video.save_frame`-style writes into the project's renders folder, video -> `build_command`
   with an argv list instead of `shell=True`) and set `pd.helperUrl` to Forge's base URL.
 
+
+## Drawing tools — `src/editor/drawing/`
+
+* **Brush hooks** (`drawing/brushHooks.ts`): features that need the pen stroke as it is drawn register
+  `registerBrushHook({ id, begin?(info: { brush, surfaceId, seed }), sample?(s: PenSample, local: Vec3),
+  liveColor?(): RGBA | null, finish?(stroke, samples) })` instead of editing `brush.tool.ts`. The brush calls
+  `begin` at pointer-down (brush already in surface units), `sample` per accepted pen sample before
+  `engine.live.append`, `liveColor` once at pointer-down (first non-null wins, colours the live stroke) and
+  `finish` right before `AddStroke` inside the stroke's gesture (it may mutate the new stroke). Hook errors are
+  caught and logged so a broken hook never loses a stroke.
+* **Pen pipeline in the brush**: `penFilter.position()` (stabiliser off / light / heavy / pull-string) ->
+  hit surface -> `penFilter.pressure()` (global calibration curve from Pen prefs, then pressure smoothing) ->
+  hooks -> live stroke. Predicted tip: `predictedTip` (overlay only). Pen-up fit (Schneider + channel curves) is
+  a pure job (`fitJob.ts`) run in `fit.worker.ts` through `fitClient.submitFit` (in order; inline for short
+  strokes, when `Worker` is missing or the worker fails); the live stroke stays until the one undo step commits.
+* **Eraser** (`K`, `tools/eraser.tool.ts` -> `drawing/eraserSession.ts`, maths in `drawing/erase.ts`): coverage
+  is measured on `engine.strokeOutline(id)` (canvas px, baked samples evenly spaced so sample i is at
+  u = i/(n-1)) against the swept capsule of each pointer move. Whole removes; cut uses `cutErase` (edit/ops
+  `cutStroke` + `sliceCurve1D`, so channels keep their values on both pieces; the first piece keeps the id,
+  closed strokes are opened at u = 0); soft keeps a per-stroke mask for the drag and writes only
+  `channels.opacity` = original x (1 - strength x mask). One drag = one gesture. The pen's eraser end
+  (`button 5` / `buttons & 32`) erases while the brush is active.
+* **Eyedropper** (`I`): reads one texel by rendering the frame into an offscreen texture (`sampleView.ts`);
+  Ctrl+click or the option takes the picked stroke's stored base colour.
+* **Colour**: A = `brush.color`, B + recent colours = drawing prefs (`drawingState.ts`, localStorage),
+  swatches = project data `settings.swatches: RGBA[]` (commands). Colour panel: hue wheel + triangle
+  (`HueTriangle.tsx`, maths in `color.ts`), HSV/RGB/hex; `X` swaps A/B.
+* **Shapes** (`U`): line / arc (drag chord, bend, click) / ellipse / rectangle as exact Bezier paths in
+  surface-local space (`shapes.ts`); channels from synthetic pen samples with a pressure preset (even, taper,
+  taper end, swell) through the brush dynamics. Gesture label "Draw shape" (live symmetry applies).
+* **Touch** (`touchNav.ts`, called first by the Viewport): palm rejection (touch ignored for 700 ms after any pen
+  event, hover included), one finger pans, two fingers pan + pinch zoom + twist rotate.
+* **Reference and guides** (`reference.ts`, `overlays.ts`): `settings.reference = { asset, opacity, visible,
+  offset }` with the image/video in `doc.assets`; drawn on the 2D overlay mapped onto the render gate, so it is
+  never in renders or exports. Guides (grid, action/title safe, thirds) are prefs, View menu toggles.
+* Panels: Colour, Tool (eraser / shape / eyedropper options), Reference, Pen prefs (calibration curve, press
+  test, touch). Stabiliser and pressure smoothing rows sit in the Brush panel (`drawing/PenSettings.tsx`).
