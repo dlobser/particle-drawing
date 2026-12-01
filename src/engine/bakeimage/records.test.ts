@@ -34,7 +34,7 @@ describe('bake records', () => {
   });
 
   it('camera keys change with the camera only', () => {
-    const I = Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0));
+    const I: number[] = Array.from({ length: 16 }, (_, i) => (i % 5 === 0 ? 1 : 0));
     const moved = [...I];
     moved[12] = 3;
     expect(cameraKey(I, I)).toBe(cameraKey([...I], [...I]));
