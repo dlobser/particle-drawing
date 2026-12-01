@@ -454,3 +454,40 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   world, move strokes to a surface (`p' = inverse(new.world) x old.world x p`), project onto
   surface, change surface type (keep/wrap), depth move with size compensation, freeze/reset,
   rigs, bake rig to keys, camera cuts.
+
+## Stroke editing, NURBS, symmetry, outliner — `src/editor/edit/`, `src/editor/symmetry/`, `src/editor/outliner/`
+
+* **Curve types.** `stroke.curve.type` is `'bezier'` or `'nurbs'`. A NURBS stroke stores
+  `curve.nurbs = { degree (1|2|3|5), cvs (flat xyz), weights?, knots, closed, wrap? }` and keeps
+  `curve.points` as its Bezier equivalent (exact for non-rational degree <= 3, refitted otherwise), so
+  code that reads Bezier anchors keeps working. Always change curves through `withNurbs()` /
+  `withBezier()` (`curves/nurbsStroke.ts`). Everything samples through one interface:
+  `curveSampler(curve).sample(u) -> { position, tangent }` and `strokeArcTable(curve).resample(n)` (the bake
+  uses it). Maths: `curves/nurbs.ts` (eval, knot insertion, exact Bezier<->NURBS, LSQ fit, edit points).
+* **Resampling** (`curves/resample.ts`): reduce (Schneider refit to the raw recording, tolerance from a
+  0..1 amount), smooth, even, adaptive, by time, restore raw; channel remapping helpers for cut/join
+  (`sliceCurve1D`, `concatCurves1D`, `reverseCurve1D`). Channel curves live on normalised arc length and
+  are never touched by reshaping. `stroke.rawReversed` marks a reversed stroke (raw is never modified).
+* **Stroke operations** are pure functions in `editor/edit/ops.ts` (insert/delete point, cut, join,
+  close/open, reverse, handle types `curve.pointTypes[]` = smooth|symmetric|corner, transforms with
+  soft-selection weights, type conversion, resample). Commands: `editor/edit/commands.ts`
+  (`replaceStrokes`, `insertStrokesAfter`, `setFieldOn`).
+* **Edit tool** (`A`, `tools/edit.tool.ts` -> `edit/editTool.ts`): stroke/point level (F8), click/Shift/Ctrl,
+  box or lasso, handles, NURBS CVs + edit-point mode, width handles at anchors, soft selection
+  (`useEditState().soft`, Shift+B), and the shared gizmo bound to the selection (`edit/pointGizmo.ts`;
+  W/E/R/Y switch its mode while the tool is active, D + click sets the pivot). Edit panel: resample
+  preview (one gesture; Apply = one undo step, Cancel reverts), point ops, curve type.
+* **Line Curves strip** (bottom panel): one CurveEditor lane per channel, freehand redraw, smooth/scale/
+  offset/flip/invert, copy/paste, multi-stroke edit, re-run dynamics.
+* **Groups.** Strokes join a group node through `stroke.group` (node id); groups nest by `node.parent`.
+  Group transforms do not move strokes yet (groups organise and carry symmetry).
+* **Symmetry.** `stroke.symmetry` / `groupNode.symmetry` = effect stack (`engine/modifiers/symmetry.mod.ts`
+  documents the shape). The modifier turns the stroke stack, then group stacks, into instance matrices
+  (frame node = `symmetryFrame` node, default the stroke's surface). Copies are recomputed every frame
+  by the bake cache (no re-bake when a frame moves), are picked as their source stroke, and may carry
+  `seedOffset` / `hueShift` / `delay` on the matrix object (`CopyMatrix`; engine applies the seed).
+  Live symmetry (`symmetry/live.ts`) gives new pen strokes the current stack inside the brush gesture.
+* **Outliner**: by layer / by surface tree (`outliner/model.ts`). Object fields: `name`, `tag` (colour),
+  `locked`, `visible`. Document fields: `selectionSets: [{ name, ids }]`, `isolation: { hidden }`,
+  `solo: { layer, hidden }` (restored by toggling off).
+

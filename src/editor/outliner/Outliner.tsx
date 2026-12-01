@@ -21,7 +21,7 @@ const hashColor = (s: string) => {
   return `hsl(${h % 360} 55% 55%)`;
 };
 
-const icon: Record<TreeItem['kind'], string> = { folder: '▸', layer: '▤', drawing: '▭', group: '⧉', stroke: '〰', node: '◇', look: '◐' };
+const icon: Record<TreeItem['kind'], string> = { folder: '▣', layer: '▤', drawing: '▭', group: '⧉', stroke: '〰', node: '◇', look: '◐' };
 
 function Cell(p: { children: React.ReactNode; title: string; onClick?(): void; dim?: boolean }) {
   return (

@@ -78,3 +78,20 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
     gives exact variable-length dashes. Dash shape uses the reveal shape targets (width if none).
 28. **Mute/solo affect evaluation; lock only blocks dope sheet / curve view edits.** Dope sheet markers are
     the project markers (`settings.markers`) plus local snap markers (M).
+- **(Edit, agent B) NURBS strokes keep a Bezier mirror in `curve.points`** so every Bezier-only reader keeps
+  working while four agents build in parallel; `curve.nurbs` is the truth for type 'nurbs'. Closed NURBS
+  are either periodic (`wrap = degree`) or clamped with last CV = first (`wrap = 1`, from Bezier).
+- **(Edit) Delete point refits** the span between the remaining neighbours to the old shape (one cubic
+  per span); NURBS CV deletion refits the whole curve with one CV fewer (least squares).
+- **(Edit) Reverse keeps the raw recording untouched** and toggles `stroke.rawReversed`.
+- **(Edit) The Edit tool bakes transforms into points** (stroke and point level); the W/E/R transform tools
+  of the 3D agent edit `stroke.transform` instead. Both use the same gizmo.
+- **(Edit) Re-run dynamics replaces manual channel edits** (no offset layer yet).
+- **(Symmetry) Copies are matrices recomputed every frame** in `BakeCache.get` (cheap) instead of re-baking,
+  so moving or keying a frame node updates copies immediately. Fractional counts are floored (no fade),
+  hue shift / draw-on delay per copy are stored on the copy matrices but not rendered yet; per-copy seed is.
+- **(Symmetry) Welded strokes get no effect**: the joined curve already contains its reflection.
+  Make real bakes only the stroke's own stack (group stacks stay live) into a new group.
+- **(Outliner) Solo and isolate are undoable document edits** that remember what they hid
+  (`doc.solo`, `doc.isolation`) rather than editor-only state, so the engine needs no changes.
+
