@@ -19,4 +19,8 @@ registerActions([
       useEditor.setState({ message: `Eraser: ${next}` });
     },
   },
+  {
+    id: 'prefs.pen', label: 'Preferences: pen and tablet', menu: 'Edit', group: 'prefs', order: 90, workspaces: DRAW,
+    run: () => useEditor.getState().setArea('right', { active: 'penPrefs', collapsed: false }),
+  },
 ]);

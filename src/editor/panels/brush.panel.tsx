@@ -8,6 +8,7 @@ import { docStore } from '../state/session';
 import { ColorField } from '../widgets/ColorField';
 import { CurveEditor } from '../widgets/CurveEditor';
 import { NumberField } from '../widgets/NumberField';
+import { PenSettings } from '../drawing/PenSettings';
 import { registerPanel } from './registry';
 
 const INPUT_ABBR: Record<DynInput, string> = {
@@ -74,6 +75,7 @@ function BrushPanel() {
       <Row label="Speed max">
         <NumberField value={brush.speedMax} min={1} max={100000} step={10} unit="u/s" defaultValue={3000} onChange={(v) => setBrush({ speedMax: v })} />
       </Row>
+      <PenSettings />
 
       <div className="pd-group">Dynamics (rows: outputs, columns: inputs)</div>
       <div className="pd-grid-wrap">

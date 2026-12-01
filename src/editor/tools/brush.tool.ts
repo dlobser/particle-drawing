@@ -4,15 +4,18 @@
  * channel curves from the dynamics grid, raw recording kept on the stroke, one AddStroke command.
  */
 import {
-  addStroke, buildChannelCurves, DynamicsEvaluator, newId, newSeed, RAW_LAYOUT, RAW_STRIDE,
+  addStroke, DynamicsEvaluator, newId, newSeed, RAW_LAYOUT, RAW_STRIDE,
   type Brush, type Id, type PenSample, type Stroke,
 } from '../../core';
-import { fitBezierPath } from '../../curves/fit';
 import type { Vec3 } from '../../curves/vec3';
 import { useEditor } from '../state/editorStore';
 import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
 import { ensureDrawingForStroke } from '../frames/ops';
 import { hookLiveColor, runBrushHooks } from '../drawing/brushHooks';
+import { submitFit } from '../drawing/fitClient';
+import type { FitResult } from '../drawing/fitJob';
+import { penFilter } from '../drawing/penFilter';
+import { predictedTip } from '../drawing/predictedTip';
 import { eraserCancel, eraserDown, eraserMove, eraserUp, isPenEraser } from '../drawing/eraserSession';
 import { brushScalesAt, scaleBrush, surfaceNormals } from '../viewport3d/paneControl';
 import { registerTool, type ToolContext } from './registry';
@@ -51,13 +54,15 @@ function addEvents(events: PointerEvent[], ctx: ToolContext) {
   if (!a) return;
   const brush = useEditor.getState().brush;
   for (const ev of events) {
-    const px = ctx.toCanvasPx(ev);
+    const px = penFilter.position(ctx.toCanvasPx(ev)); // stabiliser (drawing/penFilter.ts)
+    if (!px) continue;
     if (a.lastPx && brush.sampleSpacing > 0 && Math.hypot(px[0] - a.lastPx[0], px[1] - a.lastPx[1]) < brush.sampleSpacing) continue;
     const hit = ctx.hitSurface(px[0], px[1]);
     if (!hit) continue;
     const s = penSampleFrom(ev, hit.local, brush.mousePressure);
     // pens report pressure 0 on hover-like events while down; ignore them
     if (ev.pointerType === 'pen' && s.pressure <= 0 && a.samples.length > 0) continue;
+    s.pressure = penFilter.pressure(s.pressure, ev.pointerType); // calibration curve + smoothing
     a.samples.push(s);
     a.lastPx = px;
     runBrushHooks((h) => h.sample?.(s, hit.local));
@@ -69,23 +74,38 @@ function addEvents(events: PointerEvent[], ctx: ToolContext) {
   ctx.requestRender();
 }
 
+let liveToken = 0;
+
 function finish(ctx: ToolContext) {
   const a = active;
   active = null;
+  predictedTip.clear();
   if (!a) return;
-  ctx.engine?.live.end();
   if (a.samples.length === 0) {
+    ctx.engine?.live.end();
     ctx.requestRender();
     return;
   }
+  // pen-up fit (curve + channels) runs in a worker when it pays off (drawing/fitClient.ts); the live
+  // stroke stays on screen until the result commits as one undo step
+  const token = liveToken;
   const brush = useEditor.getState().brush;
   const look = activeLook();
-  let home = activeDrawing();
-  if (!home) return;
+  const frame = useEditor.getState().frame;
+  const home0 = activeDrawing();
+  submitFit({ samples: a.samples, brush: a.brush, seed: a.seed, tolerance: brush.fitTolerance * a.perPx, cornerAngle: brush.cornerAngle }, (res) => {
+    if (token === liveToken) ctx.engine?.live.end();
+    commit(ctx, a, brush, look, frame, home0, res);
+  });
+}
+
+function commit(ctx: ToolContext, a: Active, brush: Brush, look: ReturnType<typeof activeLook>, frame: number, home0: ReturnType<typeof activeDrawing>, res: FitResult) {
+  let home = home0;
+  if (!home) return ctx.requestRender();
   docStore.beginGesture('Draw stroke');
   {
     // frames: the drawing at this frame, or a new one (blank frame / inside a hold), per frames/ops.ts
-    const drawing = ensureDrawingForStroke(home.layer.id, useEditor.getState().frame);
+    const drawing = ensureDrawingForStroke(home.layer.id, frame);
     if (!drawing) {
       docStore.endGesture();
       ctx.requestRender();
@@ -93,9 +113,7 @@ function finish(ctx: ToolContext) {
     }
     home = { layer: home.layer, drawing };
   }
-  const tolUnits = brush.fitTolerance * a.perPx;
-  const points: Vec3[] = a.samples.map((s) => [s.x, s.y, s.z]);
-  const fit = fitBezierPath(points, { tolerance: tolUnits, cornerAngleDeg: brush.cornerAngle });
+  const fit = { path: { points: res.points } };
   const raw: number[] = [];
   for (const s of a.samples) raw.push(s.x, s.y, s.z, s.pressure, s.tiltX, s.tiltY, s.twist, s.t - a.samples[0].t);
   const stroke: Stroke = {
@@ -107,7 +125,7 @@ function finish(ctx: ToolContext) {
     seed: a.seed,
     curve: { type: 'bezier', closed: false, count: fit.path.points.length / 9, points: roundAll(fit.path.points) },
     raw: brush.keepRaw ? { layout: RAW_LAYOUT, count: raw.length / RAW_STRIDE, data: roundAll(raw) } : undefined,
-    channels: buildChannelCurves(a.samples, a.brush, a.seed),
+    channels: res.channels,
   };
   // surface normal per anchor, surface-local (spec "space": stored with the stroke)
   stroke.normals = surfaceNormals(a.surfaceId, stroke.curve.points);
@@ -143,6 +161,8 @@ registerTool({
     const home = activeDrawing();
     active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx };
     runBrushHooks((h) => h.begin?.({ brush, surfaceId, seed }));
+    penFilter.begin();
+    liveToken++;
     ctx.engine?.live.begin({
       surfaceId,
       lookId: look?.id ?? docStore.doc.settings.defaultLook,
@@ -158,19 +178,23 @@ registerTool({
     if (!active || e.pointerId !== active.pointerId) return;
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
     addEvents(events.length ? events : [e], ctx);
+    predictedTip.update(e, ctx.toCanvasPx);
   },
   onPointerUp(e, ctx) {
     if (eraserUp(e, ctx)) return;
     if (!active || e.pointerId !== active.pointerId) return;
+    addEvents(penFilter.finishEvents(e), ctx); // light/heavy stabiliser: end at the pen
     finish(ctx);
   },
   onCancel(ctx) {
     eraserCancel(ctx);
+    predictedTip.clear();
     active = null;
     ctx.engine?.live.end();
     ctx.requestRender();
   },
   drawOverlay(g, ctx, pointer) {
+    if (active) predictedTip.draw(g, active.brush.width * ctx.pxPerUnit() * 0.5);
     if (!pointer || active) return;
     const r = (useEditor.getState().brush.width / 2) * ctx.pxPerUnit();
     g.strokeStyle = 'rgba(128,128,128,0.9)';

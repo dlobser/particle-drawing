@@ -15,6 +15,7 @@ import { useEditor } from '../state/editorStore';
 import { consumeRenderRequest, docStore, getEngine, playbackDriver, requestRender, setEngine } from '../state/session';
 import { tools, type ToolContext } from '../tools';
 import { navKeys } from './navigation';
+import { touchNav } from '../drawing/touchNav';
 
 export function Viewport() {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -189,6 +190,12 @@ export function Viewport() {
       canvas.focus();
       const [x, y] = ctx.toCanvasPx(e);
       useView3d.setState({ activePane: 'render' });
+      // touch: palm rejection + two-finger pan/zoom/rotate (drawing/touchNav.ts)
+      if (touchNav.down(e, [x, y])) {
+        e.preventDefault();
+        capture(e.pointerId);
+        return;
+      }
       // Alt navigation: moves the 2D view while the render camera is locked, the camera when unlocked
       if (navDown('render', e, x, y)) {
         e.preventDefault();
@@ -214,6 +221,7 @@ export function Viewport() {
     const onPointerMove = (e: PointerEvent) => {
       const [x, y] = ctx.toCanvasPx(e);
       pointer = [x, y];
+      if (touchNav.move(e, [x, y], getFrame().fv.size)) return;
       if (navActive()) {
         navMove(x, y, getFrame().fv);
         return;
@@ -237,6 +245,7 @@ export function Viewport() {
       requestRender();
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (touchNav.up(e)) return;
       if (navUp()) return;
       if (nav && e.pointerId === nav.id) {
         nav = null;
@@ -248,6 +257,7 @@ export function Viewport() {
       }
     };
     const onPointerCancel = (e: PointerEvent) => {
+      touchNav.up(e);
       if (toolPointer === e.pointerId) {
         toolPointer = null;
         tools.get(useEditor.getState().toolId)?.onCancel?.(ctx);
