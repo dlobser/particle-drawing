@@ -137,3 +137,21 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   `useFrames.scrollX/pxPerFrame` and the Frames ruler; key views offset half a cell so keys sit mid-cell.
   Camera cuts show as orange markers on the ruler. Dope sheet: layer rows show drawings as blocks; filters
   "Only selected" (off lists every animated object) and "Only keyed".
+- **(Output) Package buffers are float32**: compact and bit-stable from the second save on; the first save
+  of a freshly drawn stroke rounds doubles to float32 (~1e-4 px at 1000 px). References carry
+  `componentType` so a lossless f64 writer can be added without a format change.
+- **(Output) Final renders average in linear light on the CPU**: the engine target is 8-bit display-encoded
+  premultiplied colour; each sample is un-premultiplied, decoded to linear, re-premultiplied and summed in
+  float32; only the average is encoded to sRGB. 16-bit PNG keeps the extra precision of many samples.
+- **(Output) PNGs are encoded by our own encoder** (fflate, Sub filter, in a worker) for exact straight or
+  premultiplied values; JPG/WebP go through OffscreenCanvas. JPG is always composited over the background.
+- **(Output) Motion blur sub-frames are centred on the frame** (`frame + shutter/360 * ((i+0.5)/N - 0.5)`);
+  every sub-frame runs every accumulation seed.
+- **(Output) Background off / per-layer passes temporarily override document fields** around the
+  synchronous `renderFrame` call (restored before any await), because the engine has no such options.
+- **(Output) Default name template ends in `.{ext}`** instead of `.png` so JPG/WebP get the right extension.
+- **(Output) The Blender importer reads the baked polylines JSON** (world positions, width, colour per
+  sample), not project.json, so it needs no curve or channel maths in Python.
+- **(Output) The helper is plain Node (.mjs) importing `src/io/ffmpeg.ts` through Node's type stripping**,
+  so the argv builder is shared; that file must stay import-free and use erasable TypeScript only.
+

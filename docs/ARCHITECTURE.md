@@ -45,7 +45,10 @@ src/editor/      React + Zustand
   panels/          *.panel.tsx (auto-discovered)
   actions/         *.actions.ts (auto-discovered): menus, commands, shortcuts
   widgets/         NumberField, CurveEditor, ColorField, PropertyList, CurveRefEditor ...
-src/io/          *.io.ts importers/exporters (auto-discovered), autosave
+src/io/          *.io.ts importers/exporters (auto-discovered), autosave, .pdraw package, schema,
+                 render pipeline (io/render/), project files (FS Access)
+server/          local helper (npm run helper): frames, ffmpeg, project files on 127.0.0.1
+tools/blender/   Grease Pencil importer for baked polylines
 ```
 
 `core`, `curves`, `engine`, `io` never import from `editor`.
@@ -367,7 +370,7 @@ File > Open accepts every importer's extensions; File > Export lists every expor
 * Widgets for reuse: `CurveEditor` (any Curve1D, presets, copy/paste, phases), `NumberField` (scrub,
   wheel, typed maths, double-click reset), `ColorField`, `PropertyList` (registry-driven rows),
   `CurveRefEditor`, `AssetRefField`.
-* Save/load: File > Save downloads `.pdraw.json` (single-file format, arrays inline); File > Open.
+* Save/load: see "Output: project files, renders, exports" below. Autosave stays single-file JSON.
   Autosave (OPFS, else localStorage) 2 s after changes, at most 30 s apart; restored on launch.
 
 ## Manipulator (gizmo) — `src/editor/gizmo/`
@@ -507,4 +510,46 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
 * **Outliner**: by layer / by surface tree (`outliner/model.ts`). Object fields: `name`, `tag` (colour),
   `locked`, `visible`. Document fields: `selectionSets: [{ name, ids }]`, `isolation: { hidden }`,
   `solo: { layer, hidden }` (restored by toggling off).
+
+## Output: project files, renders, exports — `src/io/`, `src/editor/render/`, `server/`
+
+* **Project package** (`io/package/`): `.pdraw` = stored zip with `project.json` (pretty JSON),
+  `buffers/strokes-0001.bin` + `buffers/fields-0001.bin` (little-endian float32), `assets/` (original
+  files), `thumbs/preview.png`. Moved to buffers: `stroke.curve.points` -> `{ buffer, offset, stride: 36,
+  length, componentType: 'f32' }`, `stroke.raw` -> `{ buffer, offset, length, componentType, count, layout }`
+  (no `data`), `stroke.normals`, and numeric arrays of >= 64 inside `doc.fields`. Assets lose `dataUrl` and
+  get `file: 'assets/..'`. In memory everything stays inline (DECISIONS 3); `documentToPackage` /
+  `packageToDocument` convert. To move another array into buffers: add it in `package/buffers.ts`
+  (pack and unpack) and allow the reference form in the schema.
+* **Schema**: `docs/schema/particle-drawing.schema.json` (draft 2020-12, permissive: unknown fields
+  allowed everywhere). `io/schema.ts` validates project.json and .pdraw.json on open
+  (`assertValidDocument`). Update the schema when you add a required field or change a shape.
+* **Project files** (`io/projectFiles.ts`): Open / Save / Save As / New Version (`_v002`) / folder, with
+  File System Access handles where available, downloads elsewhere. `.json` names save single-file JSON,
+  anything else the package. Presets: `io/presets.ts` (`.pdpreset.json`: `{ format:
+  'particle-drawing-preset', kind: brush|look|field|rig, data, curves, assets }`).
+* **Exporters** (`exporters.io.ts`, `svg.ts`, `polyline.ts`, `usd.ts`): SVG (outlined variable width through
+  the render camera) and SVG path import (`svgToStrokes`, used by Render > Import SVG paths), baked
+  polylines JSON/CSV (`POLYLINE_COLUMNS`), USD `.usda` BasisCurves. glTF ribbons: not implemented.
+* **Render pipeline** (`io/render/`): `settings.ts` (RenderSettings, frame lists, sizes, sample times,
+  naming via `naming.ts` `{project}_{camera}_{pass}.{frame:05}.{ext}`), `runner.ts` (per frame: samples x
+  tiles -> `renderFrame(time, { target, view, camera, passSeed, ghosts: false })` -> readback ->
+  `Accumulator` (linear float, `color.ts`) -> PNG 8/16 (worker, `png.ts`), JPG/WebP (canvas)),
+  `sinks.ts` (helper / folder / zip), `webcodecs.ts` (MP4 via mp4-muxer + offline audio from
+  `audio.ts`), `helperClient.ts`. Time = frame number (+ shutter offset), never the clock. Background off
+  and per-layer passes override `settings.background` alpha / `layer.visible` synchronously around each
+  `renderFrame` call (`withOverrides`). Extra engine options `densityScale`, `tessellation` are passed
+  through and ignored until the engine reads them. When the engine gains native accumulation / shutter /
+  depth / stroke-id passes, use them in `renderAccumulated` / `renderPlan` instead of the CPU loops.
+* **Editor**: Render workspace panels `render` and `export` (`panels/render.panel.tsx` ->
+  `editor/render/`), queue in `render/renderQueue.ts` (Zustand; pause/cancel via `JobControl`), Render menu
+  in `actions/render.actions.ts`.
+* **Local helper** (`server/helper.mjs`, `npm run helper -- --root <project folder> --port 7878 --ffmpeg
+  <path>`): 127.0.0.1 only, loopback Host/Origin only, writes only under the root, names validated per
+  segment, ffmpeg run as an argv array built by `src/io/ffmpeg.ts` (shared with the browser; Node type
+  stripping). Routes: `GET /api/health`, `POST /api/frames?job&file`, `POST /api/video`,
+  `GET|PUT /api/project?path`, `GET /api/projects`. The browser uses `localStorage['pd.helperUrl']`
+  (default `http://127.0.0.1:7878`). **Pointing it at Forge later**: add these routes to Forge's server
+  (frames -> `video.save_frame`-style writes into the project's renders folder, video -> `build_command`
+  with an argv list instead of `shell=True`) and set `pd.helperUrl` to Forge's base URL.
 
