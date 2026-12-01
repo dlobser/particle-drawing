@@ -47,6 +47,8 @@ export interface DrawingPrefs {
 
   colorB: RGBA;
   recentColors: RGBA[];
+  /** Eyedropper samples the rendered view or the picked stroke's stored base colour (Ctrl+click picks the stroke). */
+  eyedropperSource: 'view' | 'stroke';
 
   guides: { grid: boolean; gridSize: number; safe: boolean; thirds: boolean };
 }
@@ -72,6 +74,7 @@ const defaults = (): DrawingPrefs => ({
   touchGestures: true,
   colorB: [1, 1, 1, 1],
   recentColors: [],
+  eyedropperSource: 'view',
   guides: { grid: false, gridSize: 100, safe: false, thirds: false },
 });
 

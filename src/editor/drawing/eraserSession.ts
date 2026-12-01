@@ -3,7 +3,7 @@
  * One drag = one undo step (docStore gesture). Coverage is measured against the strokes' projected
  * outlines from the engine's last frame (see erase.ts).
  */
-import { drawingAt, findById, removeItems, setProperty, type Id, type Stroke } from '../../core';
+import { drawingAt, findById, removeItems, replaceObject, setProperty, type Id, type Stroke } from '../../core';
 import type { Curve1D } from '../../curves/curve1d';
 import { insertStrokesAfter, replaceStrokes } from '../edit/commands';
 import { useEditor } from '../state/editorStore';
@@ -133,7 +133,10 @@ function apply(p: [number, number], ctx: ToolContext) {
       }
       if (!accumulateMask(rec.mask, outline, cap, prefs.eraserHardness)) continue;
       s.touched = true;
-      docStore.execute(setProperty(st.id, 'channels.opacity', softEraseOpacity(rec.original, rec.mask, prefs.eraserStrength), 'Erase (soft)'));
+      const opacity = softEraseOpacity(rec.original, rec.mask, prefs.eraserStrength);
+      // setProperty merges inside the gesture; a stroke without an opacity channel gets one via replace
+      if (st.channels?.opacity) docStore.execute(setProperty(st.id, 'channels.opacity', opacity, 'Erase (soft)'));
+      else docStore.execute(replaceObject({ ...st, channels: { ...(st.channels ?? {}), opacity } }, 'Erase (soft)'));
     }
   }
   if (remove.length) {
