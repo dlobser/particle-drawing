@@ -12,6 +12,7 @@ import type { Vec3 } from '../../curves/vec3';
 import { useEditor } from '../state/editorStore';
 import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
 import { ensureDrawingForStroke } from '../frames/ops';
+import { hookLiveColor, runBrushHooks } from '../drawing/brushHooks';
 import { brushScalesAt, scaleBrush, surfaceNormals } from '../viewport3d/paneControl';
 import { registerTool, type ToolContext } from './registry';
 
@@ -58,6 +59,7 @@ function addEvents(events: PointerEvent[], ctx: ToolContext) {
     if (ev.pointerType === 'pen' && s.pressure <= 0 && a.samples.length > 0) continue;
     a.samples.push(s);
     a.lastPx = px;
+    runBrushHooks((h) => h.sample?.(s, hit.local));
     const ch = a.ev.push(s);
     ctx.engine?.live.append(hit.local, ch);
   }
@@ -109,6 +111,7 @@ function finish(ctx: ToolContext) {
   // surface normal per anchor, surface-local (spec "space": stored with the stroke)
   stroke.normals = surfaceNormals(a.surfaceId, stroke.curve.points);
   if (!stroke.raw) delete stroke.raw;
+  runBrushHooks((h) => h.finish?.(stroke, a.samples));
   docStore.execute(addStroke(stroke, home.layer.id, home.drawing!.id));
   docStore.endGesture();
   ctx.requestRender();
@@ -137,11 +140,12 @@ registerTool({
     const look = activeLook();
     const home = activeDrawing();
     active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx };
+    runBrushHooks((h) => h.begin?.({ brush, surfaceId, seed }));
     ctx.engine?.live.begin({
       surfaceId,
       lookId: look?.id ?? docStore.doc.settings.defaultLook,
       layerId: home?.layer.id ?? '',
-      color: [...brush.color],
+      color: hookLiveColor() ?? [...brush.color],
       seed,
       baseWidth: brush.width,
     });
