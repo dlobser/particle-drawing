@@ -259,10 +259,13 @@ class WebGpuEngine implements Engine {
       const models = entry.baked.copies.length
         ? [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))]
         : [es.model];
-      for (const model of models) {
+      for (let ci = 0; ci < models.length; ci++) {
+        const model = models[ci];
+        // per-copy variation (symmetry): own grain seed per copy when asked
+        const seedOffset = ci > 0 ? ((entry.baked.copies[ci - 1] as { seedOffset?: number }).seedOffset ?? 0) : 0;
         this.addStyleItems(items, look, {
           strokeId: es.stroke.id,
-          seed: es.stroke.seed,
+          seed: (es.stroke.seed + seedOffset) >>> 0,
           layerIndex: es.layerIndex,
           sampleOffset: entry.offset,
           sampleCount: entry.baked.count,
@@ -273,7 +276,8 @@ class WebGpuEngine implements Engine {
           paramSlot,
         });
       }
-      pickCands.push({ id: es.stroke.id, data: entry.baked.data, count: entry.baked.count, model: es.model });
+      // copies pick as their source stroke (clicking a symmetry copy selects the original)
+      for (const model of models) pickCands.push({ id: es.stroke.id, data: entry.baked.data, count: entry.baked.count, model });
     }
     this.addLiveItems(items, scene);
     this.pickCands = pickCands;

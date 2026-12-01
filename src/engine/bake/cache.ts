@@ -55,7 +55,11 @@ export class BakeCache {
     const mods = modifiers.all().filter((m) => m.appliesTo(es.stroke, ctx));
     const timeDep = mods.some((m) => (typeof m.timeDependent === 'function' ? m.timeDependent(es.stroke, ctx) : !!m.timeDependent));
     let e = this.entries.get(id);
-    if (e && !this.dirty.has(id) && !es.animated && !timeDep) return e;
+    if (e && !this.dirty.has(id) && !es.animated && !timeDep) {
+      // copies are cheap matrices: refresh every frame so moving/keying a frame node needs no re-bake
+      if (e.baked.copies.length || mods.some((m) => m.copies)) e.baked.copies = mods.flatMap((m) => m.copies?.(es.stroke, ctx) ?? []);
+      return e;
+    }
 
     const baked = bakeStroke(es.stroke);
     for (const m of mods) m.displace?.(baked, es.stroke, ctx);
