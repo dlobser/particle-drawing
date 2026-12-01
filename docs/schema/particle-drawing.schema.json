@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://particle-drawing.local/schema/particle-drawing.schema.json",
+  "title": "Particle Drawing project (project.json / .pdraw.json)",
+  "description": "Structure of a Particle Drawing document, format version 1.x. Unknown fields are allowed everywhere and must be preserved by readers and writers. In a .pdraw package, bulk arrays (stroke curve points, raw samples, normals, large field arrays) may be buffer references instead of inline arrays.",
+  "type": "object",
+  "required": ["format", "version", "settings", "nodes", "layers", "strokes", "looks"],
+  "properties": {
+    "format": { "const": "particle-drawing" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "settings": { "$ref": "#/$defs/settings" },
+    "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+    "layers": { "type": "array", "items": { "$ref": "#/$defs/layer" } },
+    "strokes": { "type": "array", "items": { "$ref": "#/$defs/stroke" } },
+    "looks": { "type": "array", "items": { "$ref": "#/$defs/look" } },
+    "curves": { "type": "array", "items": { "$ref": "#/$defs/curveAsset" } },
+    "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+    "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
+    "fields": { "type": "array" },
+    "buffers": { "type": "array", "items": { "type": "object" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "minLength": 1 },
+    "vec3": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+    "rgba": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 4 },
+    "bufferRef": {
+      "type": "object",
+      "required": ["buffer", "offset"],
+      "properties": {
+        "buffer": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "length": { "type": "integer", "minimum": 0 },
+        "stride": { "type": "integer", "minimum": 0 },
+        "componentType": { "enum": ["f32", "f64"] }
+      }
+    },
+    "numbersOrRef": { "anyOf": [{ "type": "array", "items": { "type": "number" } }, { "$ref": "#/$defs/bufferRef" }] },
+    "settings": {
+      "type": "object",
+      "required": ["fps", "frames", "width", "height"],
+      "properties": {
+        "fps": { "type": "number", "exclusiveMinimum": 0 },
+        "frames": { "type": "number", "minimum": 0 },
+        "width": { "type": "number", "minimum": 1 },
+        "height": { "type": "number", "minimum": 1 },
+        "background": { "$ref": "#/$defs/rgba" },
+        "unitsPerPixelAtHome": { "type": "number" },
+        "defaultLook": { "type": "string" },
+        "seed": { "type": "number" }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "properties": {
+        "t": { "$ref": "#/$defs/vec3" },
+        "r": { "$ref": "#/$defs/vec3" },
+        "s": { "$ref": "#/$defs/vec3" },
+        "order": { "enum": ["XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX"] }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "type": "string" },
+        "name": { "type": "string" },
+        "parent": { "type": ["string", "null"] },
+        "transform": { "$ref": "#/$defs/transform" }
+      }
+    },
+    "drawing": {
+      "type": "object",
+      "required": ["start", "length", "strokes"],
+      "properties": {
+        "id": { "type": "string" },
+        "start": { "type": "number" },
+        "length": { "type": "number", "minimum": 0 },
+        "strokes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "required": ["id", "drawings"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "visible": { "type": "boolean" },
+        "drawings": { "type": "array", "items": { "$ref": "#/$defs/drawing" } }
+      }
+    },
+    "curve1d": {
+      "type": "object",
+      "required": ["keys"],
+      "properties": {
+        "keys": { "type": "array", "items": { "type": "array", "minItems": 2 } },
+        "interp": { "type": "string" }
+      }
+    },
+    "stroke": {
+      "type": "object",
+      "required": ["id", "curve"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "type": "string" },
+        "surface": { "type": "string" },
+        "look": { "type": "string" },
+        "color": { "$ref": "#/$defs/rgba" },
+        "seed": { "type": "number" },
+        "curve": {
+          "type": "object",
+          "required": ["type", "points"],
+          "properties": {
+            "type": { "enum": ["bezier", "nurbs"] },
+            "closed": { "type": "boolean" },
+            "count": { "type": "integer", "minimum": 0 },
+            "points": { "$ref": "#/$defs/numbersOrRef" }
+          }
+        },
+        "raw": {
+          "type": "object",
+          "properties": {
+            "layout": { "type": "string" },
+            "count": { "type": "integer", "minimum": 0 },
+            "data": { "type": "array", "items": { "type": "number" } }
+          }
+        },
+        "normals": { "$ref": "#/$defs/numbersOrRef" },
+        "channels": { "type": "object", "additionalProperties": { "$ref": "#/$defs/curve1d" } }
+      }
+    },
+    "look": {
+      "type": "object",
+      "required": ["id", "styles"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "styles": { "type": "array", "items": { "type": "object", "required": ["type"], "properties": { "type": { "type": "string" } } } }
+      }
+    },
+    "curveAsset": {
+      "type": "object",
+      "required": ["id", "keys"],
+      "properties": { "id": { "$ref": "#/$defs/id" }, "keys": { "type": "array" } }
+    },
+    "track": {
+      "type": "object",
+      "required": ["target", "path", "keys"],
+      "properties": {
+        "target": { "type": "string" },
+        "path": { "type": "string" },
+        "keys": { "type": "array", "items": { "type": "object", "required": ["t"], "properties": { "t": { "type": "number" } } } }
+      }
+    },
+    "asset": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "file": { "type": "string" },
+        "mime": { "type": "string" },
+        "dataUrl": { "type": "string" }
+      }
+    }
+  }
+}
