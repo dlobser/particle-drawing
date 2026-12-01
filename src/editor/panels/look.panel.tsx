@@ -85,6 +85,7 @@ function LookPanel() {
         <span className="pd-key-spacer" />
       </div>
       {activeLookId === null && !selStroke ? <p className="pd-muted">Using the project default Look.</p> : null}
+      <PropertyList target={look.id} owner="look" groups={['Accumulation']} />
       {look.styles.map((style, i) => (
         <div key={i} className="pd-style">
           <div className="pd-style-head">

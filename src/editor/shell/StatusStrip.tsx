@@ -1,6 +1,6 @@
 /** Status strip: zoom, frame, pen pressure, dot count, frame time (spec "Viewport" panel row). */
 import { useEditor } from '../state/editorStore';
-import { docStore } from '../state/session';
+import { docStore, getEngine } from '../state/session';
 
 export function StatusStrip() {
   const st = useEditor((s) => s.status);
@@ -35,7 +35,23 @@ export function StatusStrip() {
       <span>Strokes {st.strokes}</span>
       <span>Dots {st.dots.toLocaleString()}</span>
       <span>{st.frameMs.toFixed(1)} ms</span>
+      <EngineStats />
       <span className="pd-status-msg">{message}</span>
     </div>
+  );
+}
+
+/** Fill cost estimate, GPU time, passes and level of detail of the engine's last frame. */
+function EngineStats() {
+  const s = getEngine()?.stats;
+  if (!s) return null;
+  const passes = s.passes ?? 1;
+  const lod = s.lod ?? 1;
+  return (
+    <span title="Fill: estimated dot area / screen area per pass (overdraw is the real cost). GPU: last frame, submit to done.">
+      Fill {(s.overdraw ?? 0).toFixed(1)}x · GPU {(s.gpuMs ?? 0).toFixed(1)} ms
+      {passes > 1 ? ` · ${passes} passes` : ''}
+      {lod < 1 ? ` · LOD ${Math.round(lod * 100)}%` : ''}
+    </span>
   );
 }
