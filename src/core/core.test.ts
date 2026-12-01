@@ -37,7 +37,8 @@ describe('document defaults', () => {
   });
 
   it('registers built-in node types', () => {
-    expect(nodeTypes.all().map((n) => n.id)).toEqual(['camera', 'group', 'surface', 'force']);
+    // built-ins first (by order); feature files may register more types after them
+    expect(nodeTypes.all().map((n) => n.id).slice(0, 4)).toEqual(['camera', 'group', 'surface', 'force']);
     const g = createNode('group', { name: 'Rig' });
     expect(g.type).toBe('group');
     expect(g.transform.s).toEqual([1, 1, 1]);
