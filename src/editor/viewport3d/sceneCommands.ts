@@ -290,6 +290,26 @@ export function changeSurfaceType(surfaceId: Id, shape: 'plane' | 'sphere' | 'cy
         const stride = s.raw.layout ? s.raw.layout.split(' ').length : 8;
         const m = reparentMatrix(oldWorld, newWorld);
         if (mode === 'keep') docStore.execute(setProperty(s.id, 'raw', { ...s.raw, data: round(transformPointArray(s.raw.data, m, stride, 0)) }, 'Change surface type'));
+        else {
+          // wrap the raw recording the same way, so resample / restore raw / re-run dynamics stay on the new shape
+          const data = s.raw.data.slice();
+          const unitR = from === 'plane' ? R : 1;
+          for (let i = 0; i + 2 < data.length; i += stride) {
+            const q = wrapPoint([data[i], data[i + 1], data[i + 2]], from, shape, unitR);
+            data[i] = q[0];
+            data[i + 1] = q[1];
+            data[i + 2] = q[2];
+          }
+          docStore.execute(setProperty(s.id, 'raw', { ...s.raw, data: round(data) }, 'Change surface type'));
+        }
+      }
+      if (mode === 'wrap' && Array.isArray(s.normals)) {
+        // per-anchor normals from the new shape
+        const sh = shapeFor({ ...(n as unknown as SurfaceParams), shape } as SurfaceParams);
+        const normals: number[] = [];
+        const wrapped = docStore.doc.strokes.find((x) => x.id === s.id)?.curve.points ?? s.curve.points;
+        for (let i = 0; i + 2 < wrapped.length; i += 9) normals.push(...sh.frame([wrapped[i], wrapped[i + 1], wrapped[i + 2]]).normal.map((v) => Math.round(v * 1e5) / 1e5));
+        docStore.execute(setProperty(s.id, 'normals', normals, 'Change surface type'));
       }
     }
   });

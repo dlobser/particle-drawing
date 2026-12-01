@@ -86,3 +86,55 @@ export function replaceSection(c: Curve1D | undefined, samples: readonly [number
   if (keys[keys.length - 1][0] < 1) keys.push([1, evaluateCurve1D(base, 1)]);
   return { ...base, keys };
 }
+
+// ------------------------------------------------------------------ dynamics offset layer
+
+/** Channel curves as last generated from the pen (kept on a stroke once it has manual channel edits). */
+export type DynamicsBase = Record<string, Curve1D>;
+
+/**
+ * A manual channel edit: remember the generated curves the first time a stroke's channels are edited
+ * by hand (`stroke.dynamicsBase`), so Re-run dynamics can keep the edits as an offset layer.
+ */
+export function markManualEdit<S extends { channels: Record<string, Curve1D>; dynamicsBase?: unknown }>(before: S, after: S): S {
+  if (before.dynamicsBase) return after;
+  return { ...after, dynamicsBase: JSON.parse(JSON.stringify(before.channels ?? {})) as DynamicsBase };
+}
+
+const OFFSET_SAMPLES = 65;
+
+/**
+ * Re-run dynamics keeping manual edits: for each regenerated channel, offset(u) = current(u) - base(u)
+ * (the hand edits since the curves were generated) is added on top of the new curve. Channels without
+ * a base are replaced. Returns the new channels and the new base (the freshly generated curves).
+ */
+export function rerunWithOffsets(
+  current: Record<string, Curve1D>, base: DynamicsBase | undefined, generated: Record<string, Curve1D>,
+): { channels: Record<string, Curve1D>; base: DynamicsBase | undefined; kept: string[] } {
+  const channels: Record<string, Curve1D> = { ...current };
+  const kept: string[] = [];
+  for (const [id, gen] of Object.entries(generated)) {
+    const b = base?.[id], cur = current[id];
+    if (!b || !cur) {
+      channels[id] = gen;
+      continue;
+    }
+    const cs = resolveSlopes(cur.keys), bs = resolveSlopes(b.keys), gs = resolveSlopes(gen.keys);
+    const xs: number[] = [], ys: number[] = [];
+    let any = false;
+    for (let i = 0; i < OFFSET_SAMPLES; i++) {
+      const u = i / (OFFSET_SAMPLES - 1);
+      const off = evaluateCurve1D(cur, u, cs) - evaluateCurve1D(b, u, bs);
+      if (Math.abs(off) > 1e-6) any = true;
+      xs.push(u);
+      ys.push(evaluateCurve1D(gen, u, gs) + off);
+    }
+    if (!any) {
+      channels[id] = gen;
+      continue;
+    }
+    channels[id] = { ...fitCurve1D(xs, ys, tolFor(ys) * 0.25), interp: gen.interp };
+    kept.push(id);
+  }
+  return { channels, base: kept.length ? { ...generated } : undefined, kept };
+}

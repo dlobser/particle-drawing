@@ -86,7 +86,7 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **(Edit) Reverse keeps the raw recording untouched** and toggles `stroke.rawReversed`.
 - **(Edit) The Edit tool bakes transforms into points** (stroke and point level); the W/E/R transform tools
   of the 3D agent edit `stroke.transform` instead. Both use the same gizmo.
-- **(Edit) Re-run dynamics replaces manual channel edits** (no offset layer yet).
+- **(Edit) Re-run dynamics replaces manual channel edits** (no offset layer yet). *Superseded below.*
 - **(Symmetry) Copies are matrices recomputed every frame** in `BakeCache.get` (cheap) instead of re-baking,
   so moving or keying a frame node updates copies immediately. Fractional counts are floored (no fade),
   hue shift / draw-on delay per copy are stored on the copy matrices but not rendered yet; per-copy seed is.
@@ -123,6 +123,12 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   applied to every target. **For the rendering agent:** per-target curves need up to 5 tables (16 floats each);
   vec4 23 is free plus the 64-float dash tables when dashes are off, otherwise grow the block to 48 vec4.
   `applyShapeMods` would take the table per target bit.
+- **(Integration) Re-run dynamics keeps manual channel edits as an offset layer**: the first hand edit of a
+  stroke's channels stores the generated curves in `stroke.dynamicsBase`; re-run adds (current - base) to the new
+  curves and stores the new base. Strokes never edited by hand carry no base (no file growth).
+- **(Integration) Change surface type "wrap"** also wraps the raw recording and recomputes per-anchor normals.
+- **(Integration) Render camera auto relock**: after 30 s (preference, Cameras panel) without edits to the
+  render camera or an open drag.
 - **(Integration) One Timeline panel**: Frames / Dope sheet / Curves are tabs of one bottom panel sharing
   `useFrames.scrollX/pxPerFrame` and the Frames ruler; key views offset half a cell so keys sit mid-cell.
   Camera cuts show as orange markers on the ruler. Dope sheet: layer rows show drawings as blocks; filters

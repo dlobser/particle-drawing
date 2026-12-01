@@ -1,4 +1,5 @@
 /** Edit menu: undo, redo, delete selection, select all, re-run dynamics. */
+import { rerunWithOffsets, type DynamicsBase } from '../edit/lineCurves';
 import { buildChannelCurves, RAW_STRIDE, removeItems, setProperty, type PenSample, type Stroke } from '../../core';
 import { evaluateScene } from '../../engine/evaluate';
 import { useEditor } from '../state/editorStore';
@@ -55,7 +56,10 @@ registerActions([
           const o = i * RAW_STRIDE, d = s.raw.data;
           samples.push({ x: d[o], y: d[o + 1], z: d[o + 2], pressure: d[o + 3], tiltX: d[o + 4], tiltY: d[o + 5], twist: d[o + 6], t: d[o + 7] });
         }
-        c.store.execute(setProperty(id, 'channels', buildChannelCurves(samples, brush, s.seed)));
+        // manual channel edits are kept as an offset layer (edit/lineCurves.ts rerunWithOffsets)
+        const r = rerunWithOffsets(s.channels ?? {}, s.dynamicsBase as DynamicsBase | undefined, buildChannelCurves(samples, brush, s.seed));
+        c.store.execute(setProperty(id, 'channels', r.channels));
+        c.store.execute(setProperty(id, 'dynamicsBase', r.base));
       }
       c.store.endGesture();
     },

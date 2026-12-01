@@ -22,3 +22,22 @@ describe('line curve ops', () => {
     expect(evaluateCurve1D(r, 0.5)).toBeCloseTo(10, 6);
   });
 });
+
+describe('re-run dynamics offset layer', () => {
+  it('keeps hand edits as an offset on the regenerated curve', async () => {
+    const { rerunWithOffsets, markManualEdit } = await import('./lineCurves');
+    const { evaluateCurve1D } = await import('../../curves/curve1d');
+    const gen0 = { width: { keys: [[0, 10], [1, 10]] as [number, number][] } };
+    const stroke = { channels: gen0 };
+    const edited = markManualEdit(stroke, { channels: { width: { keys: [[0, 15], [1, 15]] as [number, number][] } } });
+    expect(edited.dynamicsBase).toBeTruthy();
+    const gen1 = { width: { keys: [[0, 20], [1, 30]] as [number, number][] } };
+    const r = rerunWithOffsets(edited.channels, edited.dynamicsBase as never, gen1);
+    expect(r.kept).toEqual(['width']);
+    expect(evaluateCurve1D(r.channels.width, 0)).toBeCloseTo(25, 0);
+    expect(evaluateCurve1D(r.channels.width, 1)).toBeCloseTo(35, 0);
+    const plain = rerunWithOffsets(gen0, undefined, gen1);
+    expect(plain.channels.width).toBe(gen1.width);
+    expect(plain.base).toBeUndefined();
+  });
+});

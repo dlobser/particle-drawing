@@ -10,7 +10,7 @@ import { channelNeutral } from '../../core/channels';
 import { evaluateCurve1D, type Curve1D } from '../../curves/curve1d';
 import { replaceStrokes } from '../edit/commands';
 import { selectedStrokes } from '../edit/editActions';
-import { LANES, flipCurve1D, invertCurve1D, offsetCurve1D, replaceSection, scaleCurve1D, smoothCurve1D } from '../edit/lineCurves';
+import { LANES, markManualEdit, rerunWithOffsets, type DynamicsBase, flipCurve1D, invertCurve1D, offsetCurve1D, replaceSection, scaleCurve1D, smoothCurve1D } from '../edit/lineCurves';
 import { rawPenSamples } from '../edit/ops';
 import { Btn } from '../edit/ui';
 import { useEditor } from '../state/editorStore';
@@ -25,7 +25,7 @@ const neutralCurve = (id: string): Curve1D => ({ keys: [[0, channelNeutral(id)],
 
 /** Apply a per-stroke channel transform to all selected strokes. */
 function applyAll(id: string, fn: (c: Curve1D, s: Stroke) => Curve1D, label: string) {
-  const next = selectedStrokes().map((s) => ({ ...clone(s), channels: { ...s.channels, [id]: fn(s.channels?.[id] ?? neutralCurve(id), s) } }));
+  const next = selectedStrokes().map((s) => markManualEdit(s, { ...clone(s), channels: { ...s.channels, [id]: fn(s.channels?.[id] ?? neutralCurve(id), s) } }));
   if (next.length) docStore.execute(replaceStrokes(next, label));
 }
 
@@ -146,7 +146,14 @@ function rerunDynamics() {
   const brush = useEditor.getState().brush;
   const next = selectedStrokes()
     .filter((s) => s.raw?.count)
-    .map((s) => ({ ...clone(s), channels: { ...s.channels, ...buildChannelCurves(rawPenSamples(s), brush, s.seed) } }));
+    .map((s) => {
+      // manual channel edits since the curves were generated are kept as an offset layer
+      const r = rerunWithOffsets(s.channels ?? {}, s.dynamicsBase as DynamicsBase | undefined, buildChannelCurves(rawPenSamples(s), brush, s.seed));
+      const out = { ...clone(s), channels: r.channels } as Stroke;
+      if (r.base) out.dynamicsBase = r.base;
+      else delete out.dynamicsBase;
+      return out;
+    });
   if (next.length) docStore.execute(replaceStrokes(next, 'Re-run dynamics'));
   else useEditor.setState({ message: 'Re-run dynamics needs strokes with a raw recording.' });
 }
@@ -174,12 +181,12 @@ function LineCurvesPanel() {
           onClick={() => {
             const cb = channelClipboard;
             if (!cb) return;
-            docStore.execute(replaceStrokes(strokes.map((x) => ({ ...clone(x), channels: { ...x.channels, ...clone(cb) } })), 'Paste channel curves'));
+            docStore.execute(replaceStrokes(strokes.map((x) => markManualEdit(x, { ...clone(x), channels: { ...x.channels, ...clone(cb) } })), 'Paste channel curves'));
           }}
         >
           Paste
         </Btn>
-        <Btn onClick={rerunDynamics} title="Rebuild channel curves from the raw recording with the current brush (manual edits are replaced)">
+        <Btn onClick={rerunDynamics} title="Rebuild channel curves from the raw recording with the current brush (manual channel edits are kept as an offset on top)">
           Re-run dynamics
         </Btn>
       </div>
