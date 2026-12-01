@@ -4,7 +4,7 @@
  */
 import { findById, locate, resolveProperty, SETTINGS_ID, type Id, type PDDocument, type Track } from '../../core';
 
-export type RowKind = 'summary' | 'object' | 'group' | 'prop' | 'comp';
+export type RowKind = 'summary' | 'layer' | 'object' | 'group' | 'prop' | 'comp';
 
 export interface Row {
   id: string;
@@ -20,6 +20,8 @@ export interface Row {
   parent: boolean;
   /** Curve colour (components X/Y/Z red/green/blue). */
   color: string;
+  /** Layer rows: the layer whose drawings show as blocks (cel timing next to key timing). */
+  layerId?: Id;
 }
 
 const COMP = ['X', 'Y', 'Z', 'W'];
@@ -60,6 +62,10 @@ export interface RowOptions {
   objects: Id[];
   collapsed: ReadonlySet<string>;
   filter: string;
+  /** Add a row per layer with more than one drawing (drawings as blocks). */
+  layers?: boolean;
+  /** Skip objects without tracks. */
+  onlyKeyed?: boolean;
 }
 
 export function buildRows(doc: PDDocument, o: RowOptions): Row[] {
@@ -67,6 +73,12 @@ export function buildRows(doc: PDDocument, o: RowOptions): Row[] {
   const filter = o.filter.trim().toLowerCase();
   const summary: Row = { id: 'summary', kind: 'summary', depth: 0, label: 'Summary', tracks: [], parent: false, color: '#ddd' };
   rows.push(summary);
+  if (o.layers) {
+    for (const l of doc.layers) {
+      if (l.drawings.length < 2 || (l as { audio?: unknown }).audio) continue;
+      rows.push({ id: `l:${l.id}`, kind: 'layer', depth: 0, label: l.name, tracks: [], parent: false, color: '#7aa7d8', layerId: l.id });
+    }
+  }
   let colorIx = 0;
   for (const target of o.objects) {
     if (target !== SETTINGS_ID && !findById(doc, target)) continue;
@@ -82,7 +94,7 @@ export function buildRows(doc: PDDocument, o: RowOptions): Row[] {
       g.get(d.prop)!.items.push({ comp: d.comp, track: t });
     }
     if (!groups.size) {
-      if (!filter) rows.push(objRow);
+      if (!filter && !o.onlyKeyed) rows.push(objRow);
       continue;
     }
     rows.push(objRow);

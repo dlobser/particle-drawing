@@ -113,3 +113,17 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **(Integration) Fractional radial count**: ceil(count) copies spaced 360/count (the ring closes as the count
   grows), last copy opacity = fractional part. Radial "one wedge" is a Symmetrize option (cut before the
   effect is added), centred on the frame's +Y.
+- **(Integration) Pending (changed, not keyed) edits are evaluation overrides** (`setEvaluationOverrides` in
+  `engine/evaluate.ts`), applied after tracks only at the frame they were made, so the viewport shows them
+  at once while files rendered at other frames never see them.
+- **(Integration) Group reveal**: `group.reveal = { head, overlap, order }` (`groupReveal.props.ts`); members are
+  the group's strokes (nested groups included) in drawn order; each member's own head is multiplied by its
+  share, so stroke-level Animate On keys still work inside a group reveal.
+- **(Integration) Per-target reveal shape curves are not done**: the parameter block has one reveal shape table
+  applied to every target. **For the rendering agent:** per-target curves need up to 5 tables (16 floats each);
+  vec4 23 is free plus the 64-float dash tables when dashes are off, otherwise grow the block to 48 vec4.
+  `applyShapeMods` would take the table per target bit.
+- **(Integration) One Timeline panel**: Frames / Dope sheet / Curves are tabs of one bottom panel sharing
+  `useFrames.scrollX/pxPerFrame` and the Frames ruler; key views offset half a cell so keys sit mid-cell.
+  Camera cuts show as orange markers on the ruler. Dope sheet: layer rows show drawings as blocks; filters
+  "Only selected" (off lists every animated object) and "Only keyed".

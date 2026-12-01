@@ -20,6 +20,8 @@ export interface KeysState {
   ripple: boolean;
   filter: string;
   onlyKeyed: boolean;
+  /** Only the selection (and pinned objects); otherwise every animated object is listed too. */
+  onlySelected: boolean;
   /** Edited-but-not-keyed values: `${target}|${path}` -> value. Cleared on frame change. */
   pending: Map<string, unknown>;
   clip: KeyClip | null;
@@ -43,7 +45,8 @@ export const useKeys = create<KeysState>()((set, get) => ({
   snap: true,
   ripple: false,
   filter: '',
-  onlyKeyed: true,
+  onlyKeyed: false,
+  onlySelected: true,
   pending: new Map(),
   clip: null,
   buffer: new Map(),

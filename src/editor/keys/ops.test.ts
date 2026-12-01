@@ -84,3 +84,17 @@ describe('key ops', () => {
     expect(doc.tracks[1].keys.length).toBe(11);
   });
 });
+
+describe('dope sheet rows', () => {
+  it('lists layers with several drawings as layer rows and can hide unkeyed objects', async () => {
+    const { buildRows } = await import('./model');
+    const { createDocument } = await import('../../core/defaults');
+    const doc = createDocument({ frames: 24 });
+    doc.layers[0].drawings = [{ id: 'd1', start: 0, length: 4, strokes: [] }, { id: 'd2', start: 4, length: 8, strokes: [] }];
+    const cam = doc.nodes[0].id;
+    const rows = buildRows(doc, { objects: [cam], collapsed: new Set(), filter: '', layers: true });
+    expect(rows.map((r) => r.kind)).toEqual(['summary', 'layer', 'object']);
+    expect(rows[1].layerId).toBe(doc.layers[0].id);
+    expect(buildRows(doc, { objects: [cam], collapsed: new Set(), filter: '', onlyKeyed: true }).map((r) => r.kind)).toEqual(['summary']);
+  });
+});

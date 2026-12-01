@@ -9,6 +9,7 @@ import type { EvaluatedScene } from '../../engine/evaluate';
 import { sceneCamera, type FrameView } from '../../engine/frameCamera';
 import { frustumCorners } from '../../engine/scene/cameras';
 import { getTranslation, transformPoint, type M4 } from '../../engine/scene/xform';
+import { drawMotionPaths } from '../keys/motionPath';
 import { useEditor } from '../state/editorStore';
 import { activeSurfaceId, docStore } from '../state/session';
 import { useView3d, type PaneId } from './view3dStore';
@@ -216,6 +217,7 @@ export function drawPaneOverlay(pane: PaneId, g: G, fv: FrameView, scene: Evalua
       if (w) surfaceGuides(g, fv, scene.nodes.get(n.id) ?? n, w, isActive, v3.guideOpacity * (pane === 'render' ? 0.6 : 1));
     }
   }
+  drawMotionPaths(g, fv);
   if (pane === 'render') {
     if (v3.gate) drawGate(g, fv, v3.renderCamUnlocked, v3.overscan);
     else if (v3.renderCamUnlocked) drawGate(g, { ...fv }, true, 0);

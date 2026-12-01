@@ -18,11 +18,12 @@ export function runKeyOp(label: string, fn: (doc: PDDocument) => void) {
 export function shownObjects(): Id[] {
   const doc = docStore.doc;
   ensureKeyIds(doc);
-  const { pinned } = useKeys.getState();
+  const { pinned, onlySelected } = useKeys.getState();
   const selection = useEditor.getState().selection;
   const out: Id[] = [];
   for (const id of [...pinned, ...selection]) if (!out.includes(id)) out.push(id);
-  if (!out.length) for (const t of doc.tracks) if (!out.includes(t.target)) out.push(t.target);
+  // with nothing selected, or "only selected" off: every animated object
+  if (!out.length || !onlySelected) for (const t of doc.tracks) if (!out.includes(t.target) && t.target !== SETTINGS_ID) out.push(t.target);
   // project settings tracks always listed last when present
   if (doc.tracks.some((t) => t.target === SETTINGS_ID) && !out.includes(SETTINGS_ID)) out.push(SETTINGS_ID);
   return out;

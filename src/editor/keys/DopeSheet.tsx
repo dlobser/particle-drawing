@@ -69,7 +69,7 @@ export function DopeSheet() {
   }, []);
 
   const objects = shownObjects();
-  const rows = buildRows(docStore.doc, { objects, collapsed: ks.collapsed, filter: ks.filter });
+  const rows = buildRows(docStore.doc, { objects, collapsed: ks.collapsed, filter: ks.filter, layers: true, onlyKeyed: ks.onlyKeyed });
   const contentH = size.h - RULER_H;
   // project markers (settings.markers, written by the Frames panel) plus any local ones
   const docMarkers = Array.isArray(docStore.doc.settings.markers) ? (docStore.doc.settings.markers as { frame?: number }[]).map((m) => Number(m?.frame)).filter(Number.isFinite) : [];
@@ -103,7 +103,18 @@ export function DopeSheet() {
       g.stroke();
       const cy = y + ROW_H / 2;
       const rowDots: Dot[] = [];
-      if (row.track) {
+      if (row.kind === 'layer') {
+        // frame-by-frame drawings as blocks (a key on frame f sits in the middle of cell f)
+        const layer = docStore.doc.layers.find((l) => l.id === row.layerId);
+        for (const dr of layer?.drawings ?? []) {
+          const x0 = frameToX(axis, dr.start - 0.5), x1 = frameToX(axis, dr.start + dr.length - 0.5);
+          if (x1 < 0 || x0 > size.w) continue;
+          g.fillStyle = dr.strokes.length ? 'rgba(122,167,216,0.45)' : 'rgba(122,167,216,0.15)';
+          g.fillRect(x0 + 1, y + 3, Math.max(1, x1 - x0 - 2), ROW_H - 6);
+          g.fillStyle = '#9cc3ee';
+          g.fillRect(x0 + 1, y + 3, 2, ROW_H - 6);
+        }
+      } else if (row.track) {
         const tr = row.track;
         const keys = tr.keys;
         keys.forEach((k, j) => {
@@ -372,6 +383,8 @@ export function DopeSheet() {
         <button onClick={() => ks.set({ pinned: [...new Set([...ks.pinned, ...useEditor.getState().selection])] })} title="Keep the selected objects in the dope sheet">Pin</button>
         <button onClick={() => ks.set({ pinned: [] })} title="Unpin all">Unpin</button>
         <input className="pd-text pd-keys-filter" placeholder="Filter properties" value={ks.filter} onChange={(e) => ks.set({ filter: e.target.value })} />
+        <label title="Show only the selected (and pinned) objects; off lists every animated object"><input type="checkbox" checked={ks.onlySelected} onChange={(e) => ks.set({ onlySelected: e.target.checked })} /> Only selected</label>
+        <label title="Hide objects that have no keys"><input type="checkbox" checked={ks.onlyKeyed} onChange={(e) => ks.set({ onlyKeyed: e.target.checked })} /> Only keyed</label>
         <button onClick={frameAll} title="Frame all (Home)">All</button>
       </div>
       <div className="pd-keys-main">

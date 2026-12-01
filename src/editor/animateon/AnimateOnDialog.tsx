@@ -5,6 +5,7 @@
  * or Add After, one undo step; hand-changed keys are listed with wipe (default) or keep.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { pickViewportPoint } from './pickPoint';
 import { createRoot, type Root } from 'react-dom/client';
 import '../keys/keys.css';
 import type { Id } from '../../core';
@@ -50,6 +51,13 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
   const handEdits = useMemo(() => findHandEdits(docStore.doc, strokes), [strokes]);
   const [wipeHand, setWipeHand] = useState(true);
   const [preview, setPreview] = useState(true);
+  const [picking, setPicking] = useState(false);
+  const pick = async () => {
+    setPicking(true);
+    const p = await pickViewportPoint();
+    setPicking(false);
+    if (p) setS((cur) => ({ ...cur, point: [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10] }));
+  };
   const [presets, setPresets] = useState<Record<string, AnimateOnSettings>>(() => load(PRESETS_KEY) ?? {});
   const startFrame = useRef(useEditor.getState().frame);
   const previewing = useRef(false);
@@ -112,6 +120,13 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
     <input className="pd-num-small" type="number" step={step} title={title} value={Number(s[k])} onChange={(e) => set({ [k]: Number(e.target.value) } as Partial<AnimateOnSettings>)} />
   );
 
+  if (picking) {
+    return (
+      <div className="pd-pick-hint" style={{ position: 'fixed', top: 48, left: '50%', transform: 'translateX(-50%)', zIndex: 1000, background: 'var(--pd-panel, #2a2b30)', border: '1px solid var(--pd-border, #444)', borderRadius: 6, padding: '6px 12px' }}>
+        Click in the viewport to place the point (Esc cancels)
+      </div>
+    );
+  }
   return (
     <div className="pd-modal-back" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') finish('cancel'); }}>
       <div className="pd-modal pd-animon">
@@ -131,7 +146,7 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
             {s.order === 'stagger' ? <> overlap {num('overlap')} {sel('overlapUnit', [['frames', 'frames'], ['percent', '%']])}</> : null}</div>
           <label>Sequence by</label>
           <div>{sel('sequence', [['drawn', 'Order drawn'], ['outliner', 'Outliner order'], ['leftRight', 'Left to right'], ['topBottom', 'Top to bottom'], ['nearFar', 'Near to far'], ['distance', 'Distance from point'], ['random', 'Random']])}
-            {s.sequence === 'distance' ? <> x <input className="pd-num-small" type="number" value={s.point[0]} onChange={(e) => set({ point: [Number(e.target.value), s.point[1]] })} /> y <input className="pd-num-small" type="number" value={s.point[1]} onChange={(e) => set({ point: [s.point[0], Number(e.target.value)] })} /></> : null}
+            {s.sequence === 'distance' ? <> x <input className="pd-num-small" type="number" value={s.point[0]} onChange={(e) => set({ point: [Number(e.target.value), s.point[1]] })} /> y <input className="pd-num-small" type="number" value={s.point[1]} onChange={(e) => set({ point: [s.point[0], Number(e.target.value)] })} /> <button className="pd-btn pd-small" title="Pick the point with the mouse in the viewport" onClick={() => void pick()}>Pick</button></> : null}
             {s.sequence === 'random' ? <> seed {num('seed')}</> : null}</div>
           <label>Direction</label>
           <div>{sel('direction', [['forward', 'Forward'], ['reverse', 'Reverse'], ['alternate', 'Alternate'], ['fromCenter', 'From centre']])}</div>
