@@ -84,3 +84,36 @@ describe('groups carry strokes', () => {
     expect(m4()).toBeTruthy();
   });
 });
+
+describe('group reveal', () => {
+  it('sequence shares run one after another, with overlap', async () => {
+    const { sequenceShare } = await import('../evaluate');
+    expect(sequenceShare(0, 0, 3)).toBe(0);
+    expect(sequenceShare(1 / 3, 0, 3)).toBeCloseTo(1);
+    expect(sequenceShare(1 / 3, 1, 3)).toBeCloseTo(0);
+    expect(sequenceShare(0.5, 1, 3)).toBeCloseTo(0.5);
+    expect(sequenceShare(1, 2, 3)).toBe(1);
+    // overlap 0.5: the second starts half way through the first
+    expect(sequenceShare(0.25, 1, 2, 0.5)).toBeCloseTo(0);
+    expect(sequenceShare(1, 1, 2, 0.5)).toBe(1);
+  });
+
+  it('a keyed group head drives its strokes in drawn order', () => {
+    const doc = createDocument({ frames: 48 });
+    const surf = doc.nodes.find((n) => n.type === 'surface')!;
+    doc.nodes.push({ ...node('grp', 'group', null, T([0, 0, 0])), reveal: { head: 0 } } as SceneNode);
+    for (const id of ['a', 'b']) {
+      doc.strokes.push(stroke(id, surf.id, 'grp'));
+      doc.layers[0].drawings[0].strokes.push(id);
+    }
+    doc.tracks.push({ target: 'grp', path: 'reveal.head', keys: [{ t: 0, v: 0 }, { t: 20, v: 1 }] } as never);
+    const heads = (t: number) => evaluateScene(doc, t).strokes.map((s) => (s.stroke.reveal as { head: number }).head);
+    expect(heads(0)).toEqual([0, 0]);
+    const mid = heads(10);
+    expect(mid[0]).toBeCloseTo(1, 1);
+    expect(mid[1]).toBeLessThan(0.2);
+    expect(heads(20)).toEqual([1, 1]);
+    // the document is untouched
+    expect(doc.strokes[0].reveal).toBeUndefined();
+  });
+});

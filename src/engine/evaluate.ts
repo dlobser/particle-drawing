@@ -101,8 +101,53 @@ function applyTracks(doc: PDDocument, time: number) {
   return { copies, settings };
 }
 
+/** Progress (0..1) of member i of n for a sequence head h with overlap o (0 = one after another). */
+export function sequenceShare(h: number, i: number, n: number, overlap = 0): number {
+  if (n <= 0) return 1;
+  const o = Math.min(0.95, Math.max(0, overlap));
+  const d = 1 / (n - (n - 1) * o);
+  const start = i * d * (1 - o);
+  return Math.min(1, Math.max(0, (h - start) / d));
+}
+
+/**
+ * Group reveal: a group's `reveal.head` drives its strokes in sequence (drawn order, nested groups
+ * included). Each member stroke gets a keyed copy whose `reveal.head` is multiplied by its share.
+ */
+function applyGroupReveal(doc: PDDocument, copies: Map<Id, Record<string, unknown>>) {
+  const pick = (o: { id: Id }) => (copies.get(o.id) as Record<string, unknown> | undefined) ?? (o as unknown as Record<string, unknown>);
+  const groups = doc.nodes.filter((n) => n.type === 'group' && pick(n).reveal && typeof pick(n).reveal === 'object');
+  if (!groups.length) return;
+  const parentOf = new Map(doc.nodes.map((n) => [n.id, n.parent ?? null]));
+  const inGroup = (s: Stroke, g: Id) => {
+    let cur = (s.group as Id | undefined) ?? null;
+    const seen = new Set<Id>();
+    while (cur && !seen.has(cur)) {
+      if (cur === g) return true;
+      seen.add(cur);
+      cur = parentOf.get(cur) ?? null;
+    }
+    return false;
+  };
+  for (const g of groups) {
+    const r = pick(g).reveal as { head?: number; overlap?: number; order?: string };
+    const head = Number.isFinite(r.head) ? (r.head as number) : 1;
+    let members = doc.strokes.filter((s) => s.group && inGroup(s, g.id));
+    if (r.order === 'reverse') members = members.reverse();
+    members.forEach((s, i) => {
+      const share = sequenceShare(head, i, members.length, r.overlap ?? 0);
+      let copy = copies.get(s.id);
+      if (!copy) copies.set(s.id, (copy = clone(s) as unknown as Record<string, unknown>));
+      const own = (copy.reveal ?? {}) as Record<string, unknown>;
+      const ownHead = typeof own.head === 'number' ? own.head : 1;
+      copy.reveal = { ...(copy.reveal === undefined ? { mode: 'whole' } : {}), ...own, head: ownHead * share };
+    });
+  }
+}
+
 export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
   const { copies, settings } = applyTracks(doc, time);
+  applyGroupReveal(doc, copies);
   const pick = <T>(o: T & { id: Id }): T => (copies.get(o.id) as T | undefined) ?? o;
 
   const nodes = new Map<Id, SceneNode>();

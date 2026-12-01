@@ -23,6 +23,19 @@ function InspectorPanel() {
       );
     }
   }
+  if (selection.length === 1) {
+    const n = doc.nodes.find((x) => x.id === selection[0]);
+    if (n) {
+      return (
+        <div>
+          <div className="pd-group">{n.name || n.type} ({n.type})</div>
+          <PropertyList target={n.id} owner="node" />
+          <PropertyList target={n.id} owner={`node:${n.type}`} />
+          {n.type === 'group' ? <p className="pd-muted">Key Group reveal Head 0 to 1 to draw every stroke of the group on in sequence.</p> : null}
+        </div>
+      );
+    }
+  }
   const cam = doc.nodes.find((n) => n.type === 'camera');
   return (
     <div>
