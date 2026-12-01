@@ -4,9 +4,12 @@
  * read back, accumulate in linear float, then encode and hand files to the sink. Time is always the
  * frame number (+ sub-frame offset), never the wall clock, so a render is the same every time.
  *
- * Engine options used: camera, view (tiles/supersampling), target, passSeed, ghosts: false.
- * The engine has no native multi-pass / shutter / background / layer-isolate options yet, so:
- *   accumulation passes and motion blur = repeated renderFrame calls averaged here;
+ * Engine options used: camera, view (tiles/supersampling), target, passSeed (one pass per call),
+ * final: true (full dot count, project quality), lod: false, useBakes: false, ghosts: false.
+ * Accumulation passes and motion blur are driven from here (one renderFrame per pass seed and
+ * sub-frame time, averaged in linear float) rather than the engine's own `accumulation` option, so
+ * tiles, supersampling and 16-bit output share one path. The engine has no background /
+ * layer-isolate options, so:
  *   background off and per-layer passes = the document's background alpha / layer visibility are
  *   overridden synchronously around each renderFrame call (restored before any await).
  * `densityScale` and `tessellation` are passed through as extra options; they only take effect when
@@ -75,7 +78,7 @@ class TileTarget {
   readback: GPUBuffer;
   rowBytes: number;
   constructor(private device: GPUDevice, format: GPUTextureFormat, readonly w: number, readonly h: number) {
-    this.texture = device.createTexture({ label: 'render tile', size: [w, h], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    this.texture = device.createTexture({ label: 'render tile', size: [w, h], format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING });
     this.rowBytes = align256(w * 4);
     this.readback = device.createBuffer({ label: 'render readback', size: this.rowBytes * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   }
@@ -163,7 +166,7 @@ export async function renderAccumulated(engine: Engine, doc: PDDocument, frame: 
       for (const tile of tiles) {
         const tt = targetFor(tile);
         const view = tileView(tile, width, height, doc.settings.width, doc.settings.height, ss);
-        const opts = { camera, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h }, passSeed: sample.passSeed, clearColor: [0, 0, 0, 0], ghosts: false, ...extra } as RenderOptions;
+        const opts = { camera, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h }, passSeed: sample.passSeed, clearColor: [0, 0, 0, 0], ghosts: false, final: true, lod: false, useBakes: false, ...extra } as RenderOptions;
         withOverrides(doc, overrides, () => engine.renderFrame(sample.time, opts));
         const px = await tt.read();
         acc.addTile(px, tt.w, tt.h, tt.rowBytes, bgra, tile.x, tile.y, ss);
