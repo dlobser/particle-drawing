@@ -236,6 +236,12 @@ registerActions([
 ]);
 ```
 
+**Keymaps** (`src/editor/app/keymap.ts`): the registered `shortcut` is a default. Draw uses the painter set,
+Edit/Animate/Render the Maya set; each set has a small preset table (`PRESETS`) and user overrides
+(Edit > Preferences: Keymap, localStorage). Commands are `action:<id>` / `tool:<id>`. Menus, tool tooltips and
+the keyboard read `actionShortcut(a, ws)` / `toolShortcut(t, ws)`. On a shared key an enabled action wins.
+The Timeline is one bottom panel (`timeline`, tabs Frames / Dope sheet / Curves, `frames/TimelinePanel.tsx`).
+
 `ActionContext`: `store`, `engine`, `workspace`. Optional `enabled(ctx)`. Shortcut syntax
 `Ctrl+Shift+Z` (Ctrl also matches Cmd), single keys like `[`, `Delete`. Actions win over tool
 shortcuts. Shortcuts are ignored while typing in inputs. Menus are ordered File, Edit, View,

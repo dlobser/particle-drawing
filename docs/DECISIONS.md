@@ -129,6 +129,10 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **(Integration) Change surface type "wrap"** also wraps the raw recording and recomputes per-anchor normals.
 - **(Integration) Render camera auto relock**: after 30 s (preference, Cameras panel) without edits to the
   render camera or an open drag.
+- **(Integration) Keymap conflicts resolved by set**: painter (Draw): R rotate-view tool, Shift+R reset rotation,
+  H flip, A frame all, T edit tool, Up/Down previous/next drawing, hand tool unbound (Space pans). Maya
+  (Edit/Animate/Render): W/E/R/Y transforms, A frame all, F frame selection, T edit tool (was A). This
+  supersedes "(3D) Frame all is Shift+A" (Shift+A still works where not overridden only via the keymap editor).
 - **(Integration) One Timeline panel**: Frames / Dope sheet / Curves are tabs of one bottom panel sharing
   `useFrames.scrollX/pxPerFrame` and the Frames ruler; key views offset half a cell so keys sit mid-cell.
   Camera cuts show as orange markers on the ruler. Dope sheet: layer rows show drawings as blocks; filters
