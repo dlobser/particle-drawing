@@ -1,0 +1,2128 @@
+<title>Particle Drawing Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an animator's desk. Sticky contents rail on the left, one reading column on the right.
+   Pitch text sits in the open; build spec folds into drop-downs. Blue and red are the two roughing pencils. */
+:root{
+  --paper:#f2f4f8; --surface:#ffffff; --ink:#1a2130; --ink-2:#4d596b; --rule:#d3dae5;
+  --blue:#2866c9; --blue-wash:#e2ecfb; --red:#c2402e; --red-wash:#fbe9e5; --code:#edf0f5;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"Inter","Segoe UI",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --paper:#11151c; --surface:#19202a; --ink:#e7ebf2; --ink-2:#9ba7b9; --rule:#2d3745;
+  --blue:#82b1ff; --blue-wash:#1b2a42; --red:#ff8f7a; --red-wash:#3a211d; --code:#222b38; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --paper:#11151c; --surface:#19202a; --ink:#e7ebf2; --ink-2:#9ba7b9; --rule:#2d3745;
+  --blue:#82b1ff; --blue-wash:#1b2a42; --red:#ff8f7a; --red-wash:#3a211d; --code:#222b38; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 80px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:grid;grid-template-columns:230px minmax(0,1fr);gap:48px}
+nav.rail{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);align-self:start;max-height:calc(100vh - 40px);overflow:auto;font-size:14px;padding-bottom:12px}
+nav .brand{font-family:var(--display);font-weight:700;font-size:18px;display:block;margin-bottom:14px;color:var(--ink);text-decoration:none}
+nav h6{font:500 11px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);margin:16px 0 6px}
+nav a.l{display:block;padding:3px 0 3px 10px;border-left:2px solid var(--rule);color:var(--ink-2);text-decoration:none}
+nav a.l:hover,nav a.l.on{color:var(--blue);border-left-color:var(--blue)}
+.allbtn{margin-top:18px;font:500 13px var(--body);color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;cursor:pointer}
+.allbtn:hover{border-color:var(--blue);color:var(--blue)}
+main{min-width:0;display:flex;flex-direction:column;gap:64px}
+a{color:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+header.hero{display:flex;flex-direction:column;gap:16px}
+.stamp{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(2.3rem,6vw,4rem);line-height:1;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.hero p.sub{font-size:1.2rem;line-height:1.45;max-width:38em;margin:0;color:var(--ink)}
+.demo{background:var(--surface);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.demo canvas{display:block;width:100%;height:300px;touch-action:none;cursor:crosshair}
+.demo .bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 12px;border-top:1px solid var(--rule);font-size:13px;color:var(--ink-2)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{font:500 13px var(--body);padding:5px 10px;background:transparent;color:var(--ink-2);border:0;border-left:1px solid var(--rule);cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--blue-wash);color:var(--blue)}
+.demo .note{flex:1 1 220px;min-width:0}
+
+section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:20px}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--blue);margin:0}
+h2{font-family:var(--display);font-weight:700;font-size:clamp(1.6rem,3.4vw,2.2rem);line-height:1.1;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font-family:var(--display);font-weight:500;font-size:1.15rem;margin:8px 0 0}
+section>p,section>ul,.lede{max-width:44em;margin:0}
+.lede{font-size:1.08rem}
+ul{padding-left:1.2em;margin:0;display:flex;flex-direction:column;gap:5px}
+.gets{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 28px;max-width:none}
+.gets li{padding-left:16px;position:relative}
+.gets li::before{content:"";position:absolute;left:0;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--blue)}
+.gets b{font-weight:600}
+
+details{background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+details+details{margin-top:-6px}
+summary{cursor:pointer;list-style:none;padding:11px 14px 11px 38px;position:relative;font-weight:600;font-size:15px}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";position:absolute;left:15px;top:50%;width:7px;height:7px;border-right:2px solid var(--blue);border-bottom:2px solid var(--blue);transform:translateY(-70%) rotate(-45deg);transition:transform .15s}
+details[open]>summary::before{transform:translateY(-70%) rotate(45deg)}
+details[open]>summary{border-bottom:1px solid var(--rule)}
+summary small{font:400 13px var(--body);color:var(--ink-2);margin-left:8px}
+.d{padding:14px 16px 18px;display:flex;flex-direction:column;gap:12px;font-size:15px;min-width:0}
+.d p{margin:0;max-width:46em}
+.d h4{font:600 12px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2);margin:8px 0 0}
+code,.m{font-family:var(--mono);font-size:.88em;background:var(--code);padding:1px 5px;border-radius:4px}
+pre{font:400 13px/1.5 var(--mono);background:var(--code);padding:12px 14px;border-radius:6px;overflow-x:auto;margin:0}
+pre code{background:none;padding:0;font-size:inherit}
+.tw{overflow-x:auto;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:520px}
+th,td{text-align:left;vertical-align:top;padding:7px 12px 7px 0;border-bottom:1px solid var(--rule)}
+th{font:600 11px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+td:first-child{font-weight:600;white-space:nowrap}
+.callout{border-left:3px solid var(--red);background:var(--red-wash);padding:10px 14px;border-radius:0 6px 6px 0;font-size:15px;max-width:46em}
+.fig{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:14px;overflow-x:auto}
+.fig svg{display:block;max-width:100%;height:auto}
+.fig figcaption,.cap{font-size:13px;color:var(--ink-2);margin-top:8px}
+figure{margin:0}
+svg text{font-family:var(--mono);font-size:11px;fill:var(--ink-2)}
+.s-ink{stroke:var(--ink);fill:none}.s-blue{stroke:var(--blue);fill:none}.s-red{stroke:var(--red);fill:none}.s-rule{stroke:var(--rule);fill:none}
+.f-blue{fill:var(--blue)}.f-red{fill:var(--red)}.f-ink{fill:var(--ink)}.f-wash{fill:var(--blue-wash)}.f-surf{fill:var(--surface)}
+
+.five{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.five div{background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:4px;font-size:14.5px}
+.five b{font-family:var(--display);font-size:1.05rem}
+.five span{color:var(--ink-2)}
+.wf{display:grid;grid-template-columns:70px minmax(0,1fr) 150px;grid-template-rows:auto 150px 84px;gap:4px;font:500 12px var(--mono);color:var(--ink-2)}
+.wf>div{border:1px solid var(--rule);border-radius:4px;padding:8px;background:var(--paper);min-width:0}
+.wf .top{grid-column:1/-1}.wf .time{grid-column:1/-1}
+.wf .view{background:var(--blue-wash);color:var(--blue);display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px}
+.wf .view span{border:1px dashed var(--blue);border-radius:3px;padding:6px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;font:500 12px var(--mono)}
+.flow div{border:1px solid var(--rule);background:var(--paper);border-radius:4px;padding:8px 10px;flex:1 1 120px;min-width:0}
+.flow div b{display:block;color:var(--blue);font-weight:500;margin-bottom:2px}
+.steps{list-style:none;padding:0;counter-reset:s;gap:10px;max-width:none}
+.steps li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:12px 14px}
+.steps li::before{content:counter(s);font:700 1.2rem var(--display);color:var(--blue)}
+.steps b{font-family:var(--display);font-size:1.02rem}
+.steps p{margin:4px 0 0;font-size:14.5px;color:var(--ink-2)}
+@media (max-width:900px){
+  .wrap{grid-template-columns:minmax(0,1fr);gap:28px}
+  nav.rail{position:static;max-height:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 16px;border-bottom:1px solid var(--rule);padding-bottom:16px}
+  nav .brand{grid-column:1/-1}
+  nav h6{grid-column:1/-1}
+  .allbtn{grid-column:1/-1;justify-self:start}
+  .wf{grid-template-columns:54px minmax(0,1fr) 96px}
+}
+@media (prefers-reduced-motion:reduce){summary::before{transition:none}}
+</style>
+
+<div class="wrap">
+<nav class="rail" aria-label="Contents">
+  <a class="brand" href="#top">Particle Drawing</a>
+  <h6>Pitch</h6>
+  <a class="l" href="#overview">The idea</a>
+  <a class="l" href="#tvpaint">Coming from TVPaint</a>
+  <a class="l" href="#workspace">Workspace</a>
+  <h6>Draw</h6>
+  <a class="l" href="#brush">Brush and pen dynamics</a>
+  <a class="l" href="#smear">Smear</a>
+  <a class="l" href="#curves">Editable curves</a>
+  <a class="l" href="#symmetry">Symmetry</a>
+  <h6>Render</h6>
+  <a class="l" href="#looks">Looks</a>
+  <a class="l" href="#particles">Particle lines</a>
+  <a class="l" href="#ribbons">Ribbon lines</a>
+  <h6>Animate</h6>
+  <a class="l" href="#frames">Frames and onion skin</a>
+  <a class="l" href="#drawon">Draw-on</a>
+  <a class="l" href="#echo">Echoes and trails</a>
+  <a class="l" href="#keys">Dope sheet and curves</a>
+  <a class="l" href="#outliner">Outliner and selection</a>
+  <a class="l" href="#forces">Forces</a>
+  <h6>Space</h6>
+  <a class="l" href="#space">3D drawing surfaces</a>
+  <a class="l" href="#cameras">Cameras</a>
+  <a class="l" href="#depth">Depth effects</a>
+  <h6>Output</h6>
+  <a class="l" href="#export">Rendering to files</a>
+  <a class="l" href="#forge">Forge link</a>
+  <a class="l" href="#format">File format</a>
+  <h6>Build</h6>
+  <a class="l" href="#arch">Architecture</a>
+  <a class="l" href="#roadmap">Build order</a>
+  <a class="l" href="#extras">Things not yet asked for</a>
+  <a class="l" href="#questions">Open questions</a>
+  <button class="allbtn" id="allbtn" type="button">Open every drop-down</button>
+</nav>
+
+<main id="top">
+<header class="hero">
+  <span class="stamp">Plan and pitch · draft 1 · 1 December 2026</span>
+  <h1>Particle Drawing</h1>
+  <p class="sub">A drawing and animation tool for the browser. Every line you draw is kept as an editable curve in 3D space, so it can be redrawn as a million dots, a textured ribbon, or both, then animated on, smeared, and pushed around by forces.</p>
+  <div class="demo">
+    <canvas id="demo" aria-label="Sketch area: draw a line and it is rendered as dots"></canvas>
+    <div class="bar">
+      <span>Across the line</span>
+      <span class="seg" id="segDist"><button type="button" data-v="even" aria-pressed="false">Even</button><button type="button" data-v="centre" aria-pressed="true">Centre</button><button type="button" data-v="edges" aria-pressed="false">Edges</button></span>
+      <span>Grain</span>
+      <span class="seg" id="segBoil"><button type="button" data-v="hold" aria-pressed="true">Hold</button><button type="button" data-v="boil" aria-pressed="false">Boil</button></span>
+      <span class="seg"><button type="button" id="demoClear">Clear</button></span>
+      <span class="note">Draw here. This is a small stand-in made with ordinary canvas dots. The real tool does the same thing on the graphics card with far more dots, in 3D.</span>
+    </div>
+  </div>
+</header>
+
+<section id="overview">
+  <p class="eyebrow">Pitch</p>
+  <h2>The idea in one minute</h2>
+  <p class="lede">You draw with a tablet the way you do in TVPaint. The difference is what the tool keeps. It does not keep pixels. It keeps the path of your hand, with the pressure, speed and tilt you used at every moment. That record can be re-rendered, reshaped and re-timed at any point, and none of it is ever thrown away.</p>
+  <div class="five">
+    <div><b>Lines are vectors</b><span>Each stroke is a curve with editable points. Thin it out, smooth it, or reshape it after the fact.</span></div>
+    <div><b>Looks are swappable</b><span>The same stroke can be dense particles, a textured ribbon, or a stack of both. Change your mind later.</span></div>
+    <div><b>Everything can move</b><span>Frame-by-frame drawings with onion skin, plus lines that draw themselves on with keyframes and easing.</span></div>
+    <div><b>Forces bend the ink</b><span>Gravity, swirl, noise, waves and painted flow fields push whole lines, individual dots, or both.</span></div>
+    <div><b>The page is 3D</b><span>You draw flat by default. Orbit the camera and the page follows, or draw on a sphere or cylinder.</span></div>
+    <div><b>It renders out</b><span>PNG sequences with alpha, JPG sequences, and video. Later, a live feed into Forge for post effects.</span></div>
+  </div>
+  <details>
+    <summary>Who this is for and what it must feel like</summary>
+    <div class="d">
+      <p>The first user is a working 2D animator who knows TVPaint well. Three things follow from that.</p>
+      <ul>
+        <li><b>Pen first.</b> The line must appear under the nib with no visible lag. Target is under 20 ms from pen movement to pixels on a 60 Hz display. Latency work is treated as a feature and scheduled early.</li>
+        <li><b>Familiar words.</b> Layers, light table, exposure, flip. Where this tool does something TVPaint does, it uses the same name and puts it in a similar place.</li>
+        <li><b>3D stays out of the way.</b> On first launch it is a flat page with a pencil. The cameras, surfaces and forces are there when asked for.</li>
+      </ul>
+      <p>The second user is whoever builds it. Every drop-down on this page is written as a specification: data stored, maths used, defaults, and the order to build things in.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Words used on this page</summary>
+    <div class="d"><div class="tw"><table>
+      <tr><th>Word</th><th>Meaning</th></tr>
+      <tr><td>Stroke</td><td>One pen-down to pen-up line. Stored as a curve plus channels.</td></tr>
+      <tr><td>Channel</td><td>A value that changes along a stroke: pressure, speed, width, hue and so on.</td></tr>
+      <tr><td>Look</td><td>A saved recipe for how strokes are rendered (particles, ribbon, textures, blend).</td></tr>
+      <tr><td>Surface</td><td>The thing a stroke is drawn on and attached to: a plane, sphere or cylinder in 3D.</td></tr>
+      <tr><td>Drawing</td><td>The set of strokes on one layer at one frame. TVPaint calls this an instance.</td></tr>
+      <tr><td>Head / tail</td><td>The leading and trailing ends of the visible part of a stroke during draw-on.</td></tr>
+      <tr><td>Unit</td><td>One unit equals one pixel of the project frame on the home plane. A 1920 × 1080 project has a home plane 1920 units wide.</td></tr>
+    </table></div></div>
+  </details>
+</section>
+
+<section id="tvpaint">
+  <p class="eyebrow">Pitch</p>
+  <h2>Coming from TVPaint</h2>
+  <p class="lede">Most of what you know carries over. This table shows where each familiar thing lives here, and what is new.</p>
+  <div class="tw"><table>
+    <tr><th>In TVPaint</th><th>Here</th><th>What changes</th></tr>
+    <tr><td>Light table</td><td>Onion skin</td><td>Up to 10 frames back and 10 ahead, as in TVPaint, each fainter. Starts at 3 back. Tint colours for back and ahead.</td></tr>
+    <tr><td>Layers, instances, exposure</td><td>Layers, drawings, holds</td><td>Same model. A drawing is held until the next one. Drag its edge to change the hold.</td></tr>
+    <tr><td>Timeline and XSheet</td><td>Frames tab of the timeline</td><td>Adds two more tabs, Dope sheet and Curves, for keyframed properties.</td></tr>
+    <tr><td>Tool presets and custom panels</td><td>Brush shelf and Look shelf</td><td>A brush is how you draw. A Look is how it renders. They are saved separately.</td></tr>
+    <tr><td>Pen connections with profiles</td><td>Dynamics grid with response curves</td><td>Same idea. The raw pen data is also kept, so the mapping can be changed after drawing.</td></tr>
+    <tr><td>Custom brush from an image</td><td>PNG sprite as the particle shape</td><td>Sprites can align to the line and stretch along or across it.</td></tr>
+    <tr><td>Wet profile, smear, smudge</td><td>Smear brush</td><td>Works on vectors. The smear is itself a stroke, so it can be edited and animated.</td></tr>
+    <tr><td>Rotate and flip the canvas</td><td>View rotate, zoom, flip</td><td>View only. Never moves the render camera.</td></tr>
+    <tr><td>Camera tool</td><td>Render camera</td><td>A real 3D camera. Locked by default so it cannot be nudged by accident.</td></tr>
+    <tr><td>Flipping with keys</td><td>Flip keys</td><td>Step and flip between drawings on the current layer.</td></tr>
+    <tr><td>FX stack</td><td>Forces, depth effects, and the Forge link</td><td>Forces act on the vectors and dots. Image post effects come through Forge.</td></tr>
+    <tr><td>Export image sequence</td><td>Render panel</td><td>PNG with alpha, JPG, then video.</td></tr>
+  </table></div>
+  <details>
+    <summary>Keyboard and pen conventions</summary>
+    <div class="d">
+      <p>The tool ships with two keymaps and an editor for making your own. The TVPaint-style map is a first draft that the artist reviews before it becomes the default. Nothing on this list is fixed until that review.</p>
+      <div class="tw"><table>
+        <tr><th>Action</th><th>Proposed key</th><th>Notes</th></tr>
+        <tr><td>Previous / next frame</td><td>Left / Right</td><td></td></tr>
+        <tr><td>Previous / next drawing</td><td>Up / Down</td><td>Jumps between drawings on the current layer. This is the flip.</td></tr>
+        <tr><td>Play / stop</td><td>Space (tap)</td><td>Space held with pen drag pans the view.</td></tr>
+        <tr><td>Brush size</td><td>[ and ], or drag with a modifier</td><td>On-canvas size ring while dragging.</td></tr>
+        <tr><td>Eyedropper</td><td>Alt while drawing tool is active</td><td></td></tr>
+        <tr><td>Rotate view / reset</td><td>R drag / Shift+R</td><td>View only.</td></tr>
+        <tr><td>Flip view horizontally</td><td>H</td><td>A check for drawing balance. View only.</td></tr>
+        <tr><td>Undo / redo</td><td>Ctrl+Z / Ctrl+Shift+Z</td><td>Unlimited within the session, saved with the file up to a size cap.</td></tr>
+        <tr><td>Move / rotate / scale</td><td>W / E / R in Edit workspace</td><td>Maya convention, as requested for manipulators.</td></tr>
+        <tr><td>Frame selection</td><td>F</td><td>Work camera only. A frames everything.</td></tr>
+        <tr><td>Toggle onion skin</td><td>O</td><td></td></tr>
+        <tr><td>Set key on selection</td><td>S</td><td>Maya convention.</td></tr>
+      </table></div>
+      <p>Because R is wanted for both view rotate and the scale tool, shortcuts are scoped per workspace. The Draw workspace uses the painter set. The Edit and Animate workspaces use the Maya set.</p>
+      <p>Pen buttons, the eraser end, and tablet express keys are mapped in Preferences. The eraser end is detected through the pointer event button flags and switches to the eraser tool while it is down.</p>
+    </div>
+  </details>
+</section>
+
+<section id="workspace">
+  <p class="eyebrow">Pitch</p>
+  <h2>Workspace</h2>
+  <p class="lede">One window, four workspaces. Each workspace is the same panels arranged for a different job, so nothing moves somewhere unexpected.</p>
+  <figure class="fig">
+    <div class="wf">
+      <div class="top">Menu · Draw / Edit / Animate / Render · undo history · project settings</div>
+      <div>Tools</div>
+      <div class="view"><span>Render camera view</span><span>Work camera view (off by default)</span></div>
+      <div>Brush · Look · Inspector · Outliner</div>
+      <div class="time">Timeline: Frames · Dope sheet · Curves &nbsp;|&nbsp; playback · fps · onion skin</div>
+    </div>
+    <figcaption>Panel layout. The viewport can show one camera or split to show both.</figcaption>
+  </figure>
+  <ul class="gets">
+    <li><b>Draw.</b> Big canvas, brush and colour on hand, thin Frames strip along the bottom.</li>
+    <li><b>Edit.</b> Point editing and manipulators, with the outliner and inspector open.</li>
+    <li><b>Animate.</b> Tall timeline with dope sheet and curves. Draw-on setup lives here.</li>
+    <li><b>Render.</b> Output settings, preview at final quality, render queue.</li>
+  </ul>
+  <details>
+    <summary>Panels in detail</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Panel</th><th>Holds</th></tr>
+        <tr><td>Tools</td><td>Brush, eraser, smear, select stroke, select points, lasso, transform, eyedropper, force placer, field paint, surface tool, camera tools, hand, zoom, rotate view.</td></tr>
+        <tr><td>Brush</td><td>Ink colour, width, opacity, stabiliser, sampling density, dynamics grid, response curves, brush presets.</td></tr>
+        <tr><td>Colour</td><td>Hue wheel with triangle, sliders, A/B colours, background colour, swatches, recent colours.</td></tr>
+        <tr><td>Look</td><td>Render style stack for the selection or for new strokes. Presets shelf.</td></tr>
+        <tr><td>Inspector</td><td>Every property of the selected thing, in a channel-box layout. Each row has a key button, a value field and a right-click menu (key, remove key, copy, paste, reset, show in curves).</td></tr>
+        <tr><td>Outliner</td><td>Scene hierarchy with visibility, lock and solo.</td></tr>
+        <tr><td>Timeline</td><td>Three tabs sharing one time ruler and playhead.</td></tr>
+        <tr><td>Viewport</td><td>One or two camera views. Status strip shows zoom, frame, surface name, pen pressure, particle count and frame time.</td></tr>
+      </table></div>
+      <h4>Rules for the interface</h4>
+      <ul>
+        <li>Panels dock, tab, float and collapse. Layout is saved per workspace and can be reset.</li>
+        <li>Tab hides all panels for a clear canvas. Tab again restores them.</li>
+        <li>Every number field supports drag to scrub, wheel to nudge, typed maths (<code>*2</code>, <code>+10</code>), and double-click to reset.</li>
+        <li>Every curve field opens the same curve editor widget, with the same presets and copy/paste.</li>
+        <li>Hit targets are at least 28 px so they work with a pen. Tooltips show the shortcut.</li>
+        <li>Dark and light interface themes. The canvas background is the project background colour, independent of the theme.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Undo, autosave and recovery</summary>
+    <div class="d">
+      <ul>
+        <li>Every edit is a command object with <code>do</code> and <code>undo</code>. Dragging a slider or a manipulator is one command, committed on release.</li>
+        <li>Undo history panel lists steps by name. Click a step to go back to it.</li>
+        <li>Autosave writes to browser storage (OPFS) every 30 seconds and on every pen-up when idle. A crash or closed tab restores on next launch.</li>
+        <li>Save writes to a real file on disk through the File System Access API where available, with download as fallback.</li>
+        <li>Incremental versions: Save As New Version adds <code>_v002</code> and keeps the old file.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="brush">
+  <p class="eyebrow">Draw</p>
+  <h2>Brush and pen dynamics</h2>
+  <p class="lede">Pick a background colour, an ink colour and a pen width, then decide what your hand controls. Pressure can drive width while speed drives scatter and tilt shifts the hue. Each connection has its own response curve, and each finished line keeps its own set of curves that you can open and redraw by hand.</p>
+  <ul class="gets">
+    <li><b>Inputs from the pen.</b> Pressure, speed, tilt, direction, barrel rotation, distance along the stroke, time, and random.</li>
+    <li><b>Things they can drive.</b> Width, hue, saturation, brightness, opacity, scatter, dot density, dot size, cross-section mix, jitter and smear strength.</li>
+    <li><b>Curves per line.</b> After drawing, every driven property is a curve along that line. Edit it directly: fatten the middle, fade the end, shift the hue halfway.</li>
+    <li><b>Nothing is baked.</b> The raw pen recording stays with the stroke, so the brush mapping can be changed later and the line updates.</li>
+  </ul>
+  <details>
+    <summary>Dynamics grid <small>inputs, outputs, response curves</small></summary>
+    <div class="d">
+      <p>The brush panel shows a grid. Rows are outputs, columns are inputs. Clicking a cell turns that connection on and opens its response curve. A cell stores <code>{ enabled, curve, min, max, mode }</code>.</p>
+      <div class="tw"><table>
+        <tr><th>Input</th><th>Source</th><th>Range</th></tr>
+        <tr><td>pressure</td><td><code>PointerEvent.pressure</code>, after the global pressure calibration curve</td><td>0 to 1</td></tr>
+        <tr><td>speed</td><td>Distance over time between samples, smoothed, divided by the brush's <code>speedMax</code> (default 3000 units/s)</td><td>0 to 1</td></tr>
+        <tr><td>tilt</td><td>Altitude from <code>tiltX</code>/<code>tiltY</code> or <code>altitudeAngle</code></td><td>0 (flat) to 1 (upright)</td></tr>
+        <tr><td>azimuth</td><td>Compass direction the pen leans</td><td>0 to 1, wraps</td></tr>
+        <tr><td>direction</td><td>Direction of travel on the surface</td><td>0 to 1, wraps</td></tr>
+        <tr><td>twist</td><td><code>PointerEvent.twist</code>, for pens that report barrel rotation</td><td>0 to 1, wraps</td></tr>
+        <tr><td>distance</td><td>Arc length from the start of the stroke, optionally repeating every N units</td><td>0 to 1</td></tr>
+        <tr><td>time</td><td>Seconds since pen-down, optionally repeating</td><td>0 to 1</td></tr>
+        <tr><td>curvature</td><td>How tightly the line is turning</td><td>0 to 1</td></tr>
+        <tr><td>random (stroke)</td><td>One value per stroke</td><td>0 to 1</td></tr>
+        <tr><td>random (sample)</td><td>Smooth noise along the stroke with a frequency setting</td><td>0 to 1</td></tr>
+      </table></div>
+      <div class="tw"><table>
+        <tr><th>Output channel</th><th>Unit</th><th>Combine mode default</th></tr>
+        <tr><td>width</td><td>units, full width</td><td>multiply base width</td></tr>
+        <tr><td>hue</td><td>degrees offset from ink colour</td><td>add</td></tr>
+        <tr><td>saturation, brightness</td><td>multiplier, 0 to 2</td><td>multiply</td></tr>
+        <tr><td>opacity</td><td>0 to 1</td><td>multiply</td></tr>
+        <tr><td>scatter</td><td>units that dots may stray beyond the width</td><td>add</td></tr>
+        <tr><td>density</td><td>multiplier on the Look's dot density</td><td>multiply</td></tr>
+        <tr><td>dotSize</td><td>multiplier on sprite size</td><td>multiply</td></tr>
+        <tr><td>profileMix</td><td>0 = cross-section A, 1 = cross-section B</td><td>replace</td></tr>
+        <tr><td>jitter</td><td>multiplier on noise offset</td><td>multiply</td></tr>
+        <tr><td>smear</td><td>strength when the stroke is a smear</td><td>multiply</td></tr>
+        <tr><td>user1 to user4</td><td>free channels a Look or force can read</td><td>replace</td></tr>
+      </table></div>
+      <p>When several inputs drive one output, their results are combined in grid order using each cell's mode (multiply, add, min, max, replace).</p>
+      <h4>Response curve widget</h4>
+      <ul>
+        <li>X is the input, Y is the output, both 0 to 1, then remapped to the cell's <code>min</code> and <code>max</code>.</li>
+        <li>Points with Bézier tangents. Presets: linear, ease in, ease out, S, inverse, step, bell.</li>
+        <li>A live dot rides the curve while the pen is touching, so the artist can see where their pressure sits.</li>
+        <li>Evaluated through a 256-entry lookup table, rebuilt when the curve changes.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Per-line curves <small>how a stroke stores and edits its own dynamics</small></summary>
+    <div class="d">
+      <p>A stroke holds two layers of data for every channel.</p>
+      <ul>
+        <li><b>Raw recording.</b> Pressure, tilt, twist, time stamp and position for every pen sample, exactly as captured. Never modified.</li>
+        <li><b>Channel curves.</b> One 1D curve per output channel over normalised length <code>u</code> from 0 to 1. Made at pen-up by running the raw recording through the dynamics grid, then fitting a curve to the result within a tolerance.</li>
+      </ul>
+      <p>Channel curves are stored against arc length, separate from the shape. Thinning or reshaping the line's points never loses its pressure.</p>
+      <h4>Editing</h4>
+      <ul>
+        <li>Select a stroke and open the Line Curves strip under the viewport. It shows the stroke unrolled left to right with one lane per channel.</li>
+        <li>Drag points, add points, draw freehand over a lane with the pen to replace a section, smooth, scale, offset, flip, or paste a curve from another stroke.</li>
+        <li>On-canvas width handles: in point-edit mode, each anchor shows a width handle that can be dragged out from the line.</li>
+        <li><b>Re-run dynamics</b> rebuilds the channel curves from the raw recording using the current brush grid. Manual edits are kept as an offset layer unless the artist chooses to discard them.</li>
+        <li>Multi-select: edits apply to all selected strokes, in normalised length.</li>
+        <li>Each channel curve can itself be keyframed as a whole (multiplier and offset), and can be exposed in the timeline.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Pen capture, latency and stabilising</summary>
+    <div class="d">
+      <ul>
+        <li>Pointer Events with <code>getCoalescedEvents()</code> so no tablet samples are dropped, typically 120 to 240 per second.</li>
+        <li><code>pointerrawupdate</code> where supported, and <code>getPredictedEvents()</code> to draw a short predicted tip that is replaced when real data arrives.</li>
+        <li><code>touch-action: none</code> on the canvas. Touch is used for pan, zoom and rotate with two fingers. Palm rejection ignores touch while a pen is in range.</li>
+        <li>The live stroke is drawn in a fast path: only the new piece is appended to GPU buffers. Curve fitting and channel fitting happen at pen-up, in a worker.</li>
+        <li>The live stroke uses the real Look, so what is drawn is what stays. A low-cost preview mode is available for very heavy Looks.</li>
+        <li><b>Stabiliser.</b> Off, light, heavy, or pull-string (the tip trails the pen on a string of set length). Pressure smoothing is a separate setting.</li>
+        <li><b>Pressure calibration.</b> A global curve in Preferences, set by a short press-soft, press-hard test.</li>
+        <li>Mouse fallback: pressure is 0.5, or simulated from speed if the brush asks for it.</li>
+      </ul>
+      <h4>Position on the surface</h4>
+      <p>Each sample is a ray from the camera through the pen position, intersected with the active surface. The stroke stores the hit point in the surface's local space. See <a href="#space">3D drawing surfaces</a>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Colour, background, eraser and other drawing tools</summary>
+    <div class="d">
+      <ul>
+        <li><b>Ink colour.</b> Hue wheel with triangle, HSV and RGB sliders, hex entry, A/B colours with swap (X), swatches saved in the project, recent colours, eyedropper sampling the rendered view or the stroke's own stored colour.</li>
+        <li><b>Background.</b> Solid colour, vertical gradient, image, or transparent. Stored on the project and keyframable. Renders with alpha ignore it unless asked.</li>
+        <li><b>Stroke colour model.</b> A stroke stores a base colour. Hue, saturation and brightness channels offset it along the length. Recolouring a stroke changes the base and keeps the variation.</li>
+        <li><b>Eraser.</b> Three modes: whole stroke, cut (splits strokes where the eraser crosses and removes the covered part, keeping channel curves on both halves), and soft (lowers the opacity channel under the eraser, which is non-destructive).</li>
+        <li><b>Line, arc, ellipse, rectangle helpers.</b> Shapes that produce ordinary strokes, with a pressure profile applied from a preset.</li>
+        <li><b>Symmetry.</b> Mirror and radial symmetry while drawing or applied afterwards. See <a href="#symmetry">Symmetry</a>.</li>
+        <li><b>Guides.</b> Grid, vanishing-point guides, action-safe and title-safe frames, field chart. Never rendered.</li>
+        <li><b>Reference.</b> Image, image sequence or video on a locked layer for tracing and rotoscoping, with its own opacity.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="smear">
+  <p class="eyebrow">Draw</p>
+  <h2>Smear</h2>
+  <p class="lede">Drag the smear brush across a line and it behaves like a wet finger. It picks up some of the colour it touches and drags the existing line out along your new path. Because everything is vectors, the smear is recorded as its own path. It can be edited, removed, and played back over time.</p>
+  <ul class="gets">
+    <li><b>Picks up colour.</b> The brush loads with what it crosses and lays it down as it runs out.</li>
+    <li><b>Mushes the line.</b> Ink near your path is dragged along it, with a soft edge.</li>
+    <li><b>Animates.</b> A smear has a head like any stroke. Animate it from 0 to 1 and the smudge happens on screen.</li>
+    <li><b>Wet ink option.</b> Any brush can be set to Wet so it mixes with what it crosses while drawing.</li>
+  </ul>
+  <details>
+    <summary>How a smear is stored and replayed</summary>
+    <div class="d">
+      <p>A smear is a stroke with <code>kind: "smear"</code>. It has a path, a radius channel, a strength channel, and a list of target strokes it touched. It does not change the stored shape of its targets. It is applied to them each time they are evaluated, so the original line is always recoverable.</p>
+      <h4>Displacement</h4>
+      <p>For a point <code>p</code> on a target stroke (a curve sample or a single particle), find the nearest place on the smear path, at arc length <code>s0</code> and distance <code>d</code>. If <code>d</code> is inside the radius the point is carried forward along the path:</p>
+<pre><code>w      = falloff(d / radius(s0))            // curve, default smooth
+carry  = strength(s0) * w * dragLength       // how far the ink travels
+s1     = min(s0 + carry, head * pathLength)  // cannot pass the smear's head
+p'     = path(s1) + offset(p) * lerp(1, pinch, w)
+p_out  = lerp(p, p', w * reached(s0, head))</code></pre>
+      <p><code>offset(p)</code> is the point's sideways offset from the path, kept so a smeared line stays a line and does not collapse to the centre. <code>pinch</code> below 1 gathers the ink, above 1 spreads it. <code>reached</code> is 0 until the smear's head has passed <code>s0</code>, which is what makes it animate.</p>
+      <h4>Colour pick-up</h4>
+      <ul>
+        <li>While smearing, the brush keeps a carried colour. At each sample it reads the colour of target strokes inside its radius and mixes it in: <code>carried = lerp(carried, found, pickup)</code>.</li>
+        <li>The carried colour is saved as a colour channel on the smear stroke, together with a <code>load</code> channel that decays by <code>runOut</code> per unit travelled.</li>
+        <li>At render, displaced ink is tinted toward the carried colour by <code>load * w</code>. With a Look assigned, the smear stroke can also deposit its own faint ink.</li>
+      </ul>
+      <h4>Settings</h4>
+      <div class="tw"><table>
+        <tr><th>Setting</th><th>Default</th><th>Does</th></tr>
+        <tr><td>radius</td><td>brush width</td><td>Reach of the smear, pressure-driven</td></tr>
+        <tr><td>strength</td><td>0.6</td><td>How much of the ink follows</td></tr>
+        <tr><td>dragLength</td><td>120 units</td><td>How far ink can be carried</td></tr>
+        <tr><td>pickup</td><td>0.3</td><td>How fast the brush takes on colour</td></tr>
+        <tr><td>runOut</td><td>0.004 per unit</td><td>How fast the brush empties</td></tr>
+        <tr><td>pinch</td><td>1.0</td><td>Gather or spread</td></tr>
+        <tr><td>turbulence</td><td>0</td><td>Adds noise to the carry for a fluid, feathered edge</td></tr>
+        <tr><td>targets</td><td>strokes on the current layer</td><td>Current layer, all visible, or selected only</td></tr>
+        <tr><td>affects</td><td>both</td><td>Stroke shape, particles only, or both</td></tr>
+      </table></div>
+      <h4>Order and stacking</h4>
+      <ul>
+        <li>Smears apply in the order drawn, after the target's own shape and before forces. Order can be changed in the outliner.</li>
+        <li>Applied to particles, a smear runs in the particle vertex stage. The smear path is uploaded as a small sample texture. A stroke can be touched by up to 8 smears. Beyond that, the oldest are baked.</li>
+        <li>Applied to stroke shape, a smear runs in the curve bake stage, so ribbons follow as well.</li>
+      </ul>
+      <h4>Bake</h4>
+      <p><b>Bake smear</b> writes the smeared result as a second shape on each target stroke (a shape key) with a 0 to 1 blend that is keyed to follow the smear's head. This is lighter to render and lets the smeared shape be point-edited. The live smear can be restored from history.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Wet brush and later fluid options</summary>
+    <div class="d">
+      <ul>
+        <li><b>Wet brush.</b> A normal brush with <code>wet</code> above 0 runs the same pick-up logic while drawing, so its colour channel takes on the lines it crosses. With <code>push</code> above 0 it also creates a light smear along itself.</li>
+        <li><b>Bleed.</b> A Look setting that widens scatter and softens the cross-section over the first frames after a stroke lands, for an ink-settling feel.</li>
+        <li><b>Later: wet layer.</b> A per-layer screen-space fluid pass that moves rendered ink for true diffusion. It is image-based, so it is not resolution independent. It belongs with the Forge post stack, which already has fluid and feedback nodes.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="curves">
+  <p class="eyebrow">Draw</p>
+  <h2>Editable curves</h2>
+  <p class="lede">Capture every wobble of your hand, then decide afterwards how much to keep. A slider reduces a line from thousands of points to a handful while holding its shape. Then grab the points and reshape the line with a manipulator.</p>
+  <ul class="gets">
+    <li><b>Sampling density is yours.</b> Set how closely the pen is sampled, from every nuance to loose and clean.</li>
+    <li><b>Resample later.</b> Average the points to smooth, or remove points and keep the shape with curves.</li>
+    <li><b>Two curve types.</b> Bézier points with handles, or NURBS control points. Switch per stroke at any time.</li>
+    <li><b>Group edits.</b> Select one point or many, then move, rotate and scale them together, with soft falloff if wanted.</li>
+  </ul>
+  <details>
+    <summary>Capture and resampling</summary>
+    <div class="d">
+      <h4>Capture settings on the brush</h4>
+      <div class="tw"><table>
+        <tr><th>Setting</th><th>Default</th><th>Does</th></tr>
+        <tr><td>sampleSpacing</td><td>0 (every pen event)</td><td>Minimum distance in screen pixels between kept samples</td></tr>
+        <tr><td>fitTolerance</td><td>0.5 px</td><td>Maximum distance the fitted curve may stray from the raw samples</td></tr>
+        <tr><td>keepRaw</td><td>on</td><td>Store the raw recording with the stroke</td></tr>
+        <tr><td>cornerAngle</td><td>60°</td><td>Turns sharper than this become corner points</td></tr>
+      </table></div>
+      <h4>Resample tool (works on any selection of strokes)</h4>
+      <ul>
+        <li><b>Reduce.</b> One slider from all points to very few. Refits Bézier segments to the raw recording (Schneider's curve fitting) with a growing tolerance. Shows the point count and the maximum deviation live.</li>
+        <li><b>Smooth.</b> Averages neighbouring points without changing the count. Strength and iterations. Ends can be pinned.</li>
+        <li><b>Even.</b> Redistributes points at equal arc length, by count or by spacing.</li>
+        <li><b>Adaptive.</b> More points where the line bends, fewer on straights.</li>
+        <li><b>By time.</b> One point per N milliseconds of the original gesture, which keeps the rhythm of the hand.</li>
+        <li><b>Restore.</b> Go back to the raw recording at any time.</li>
+      </ul>
+      <p>All of these are live previews with Apply and Cancel. They are stored as a single undo step. Channel curves are unaffected because they live on arc length.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Bézier and NURBS <small>data and conversion</small></summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th></th><th>Bézier</th><th>NURBS</th></tr>
+        <tr><td>You edit</td><td>Anchor points on the line, each with two handles</td><td>Control vertices that pull the line, which passes near them</td></tr>
+        <tr><td>Good for</td><td>Exact placement, sharp corners, familiar from Illustrator</td><td>Very smooth flowing lines with few controls, no handles to manage</td></tr>
+        <tr><td>Stored as</td><td><code>anchors[]</code>, <code>handleIn[]</code>, <code>handleOut[]</code>, <code>type[]</code> (smooth, symmetric, corner)</td><td><code>cvs[]</code>, <code>weights[]</code>, <code>knots[]</code>, <code>degree</code> (1, 2, 3 or 5), <code>closed</code></td></tr>
+        <tr><td>Extra modes</td><td>Auto handles (Catmull-Rom style) so only anchors need moving</td><td>Edit-point mode: drag points on the line and the control vertices are solved</td></tr>
+      </table></div>
+      <ul>
+        <li><b>Bézier to NURBS</b> is exact: a cubic NURBS with triple knots at each anchor. A second option refits to a smooth NURBS with fewer controls.</li>
+        <li><b>NURBS to Bézier</b> is exact by knot insertion when all weights are 1. With other weights, the curve is refitted within tolerance.</li>
+        <li>Both evaluate through one interface, <code>curve.sample(u) → { position, tangent }</code>, so renderers and forces do not care which type a stroke uses.</li>
+        <li>For rendering, every stroke is baked to an arc-length polyline with frames. See <a href="#arch">Architecture</a>.</li>
+        <li>The default for new strokes is a project preference. Proposed default: Bézier with auto handles, since it behaves most like moving points on the drawn line.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Point selection and the manipulator</summary>
+    <div class="d">
+      <h4>Selecting</h4>
+      <ul>
+        <li>Two selection levels, toggled with one key: strokes and points. In point level, selected strokes show their points.</li>
+        <li>Click, Shift-click to add, Ctrl-click to remove, drag for a box, lasso tool for freeform.</li>
+        <li>Double-click a point to select the whole stroke's points. Grow, shrink, invert, select every Nth.</li>
+        <li>Points on several strokes can be selected together.</li>
+      </ul>
+      <h4>Manipulator</h4>
+      <ul>
+        <li>Move (W), rotate (E), scale (R), and a combined universal mode. Axis arrows, plane squares, a screen-space centre handle, rotation rings, scale cubes.</li>
+        <li>Axis space: surface (default, so X and Y lie on the drawing surface), world, view, or normal to the curve.</li>
+        <li>Pivot: selection centre by default. Hold D to move the pivot. Snap pivot to a point.</li>
+        <li>Shift constrains, Ctrl snaps to increments, typing a number sets an exact amount.</li>
+        <li><b>Soft selection</b> (B): a falloff radius measured along the stroke or in space, with its own falloff curve. Unselected neighbours follow partially.</li>
+        <li><b>Stay on surface</b> toggle: after a move, points are projected back onto their surface.</li>
+      </ul>
+      <h4>Point operations</h4>
+      <ul>
+        <li>Insert point, delete point (shape preserved by refit), cut stroke, join strokes, close, open, reverse direction.</li>
+        <li>Convert point between smooth and corner. Break and rejoin handles.</li>
+        <li>Sculpt brushes for strokes: grab, push, smooth, relax, twist, pinch. They work across many strokes at once with a radius and strength.</li>
+        <li>Per-point animation: point positions can be keyed. Stored as shape keys on the stroke.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="symmetry">
+  <p class="eyebrow">Draw</p>
+  <h2>Symmetry</h2>
+  <p class="lede">Turn symmetry on and every new line is drawn mirrored or repeated around a centre as you go. Or select lines you have already drawn and symmetrize them. Symmetry is an effect that sits on a line or a group, so it stays live: change the original and every copy follows.</p>
+  <ul class="gets">
+    <li><b>Mirror.</b> Across X, across Y, or both at once.</li>
+    <li><b>Radial.</b> From 2 up to 128 rotations around a centre.</li>
+    <li><b>Stackable.</b> Put several symmetry effects on one line or group. A mirror on top of a 12-way radial gives a kaleidoscope.</li>
+    <li><b>In 3D.</b> Rotate copies around the X or Y axis so they stand out of the page, or around any axis pointing in any direction.</li>
+    <li><b>While drawing or after.</b> With symmetry on, new strokes get it automatically. The Symmetrize command gives it to selected strokes.</li>
+  </ul>
+  <details>
+    <summary>Symmetry effects <small>types, settings, stacking</small></summary>
+    <div class="d">
+<pre><code>symmetry: [                      // an ordered stack, on a stroke or on a group
+  { type: "mirror", across: "x" | "y" | "xy" | "z" | "plane", plane?: { normal }, frame: nodeId },
+  { type: "radial", count: 2..128, axis: "z" | "x" | "y" | [dx, dy, dz],
+    arc: 360, mirrorEach: false, frame: nodeId }
+]</code></pre>
+      <div class="tw"><table>
+        <tr><th>Effect</th><th>Copies made</th><th>Notes</th></tr>
+        <tr><td>Mirror X</td><td>2</td><td>Left and right. Reflects across the frame's YZ plane.</td></tr>
+        <tr><td>Mirror Y</td><td>2</td><td>Top and bottom.</td></tr>
+        <tr><td>Mirror X and Y</td><td>4</td><td>All four quadrants.</td></tr>
+        <tr><td>Mirror Z, or any plane</td><td>2</td><td>Front and back in depth, or across a plane with any normal.</td></tr>
+        <tr><td>Radial about Z</td><td><code>count</code></td><td>The flat, on-the-page rotation. Mandalas, wheels, snowflakes.</td></tr>
+        <tr><td>Radial about X or Y</td><td><code>count</code></td><td>Copies swing out of the page in 3D, like pages of a book or ribs of a lantern. Seen from the render camera at rest they overlap. Orbit or animate to see the form.</td></tr>
+        <tr><td>Radial about any axis</td><td><code>count</code></td><td>The axis is set by rotating the frame gizmo or by typing a direction.</td></tr>
+      </table></div>
+      <ul>
+        <li><code>arc</code> below 360 spreads the copies over part of a circle (a fan). <code>mirrorEach</code> reflects alternate copies so neighbours meet edge to edge.</li>
+        <li><b>Stacking.</b> Effects apply in order and their copies multiply: mirror XY (4) then radial 12 gives 48. Drag to reorder in the inspector. Each effect has an on/off switch.</li>
+        <li>A stroke's own stack applies first, then its group's, then any parent group's. This is how symmetry is assigned to many strokes at once.</li>
+        <li>The inspector shows the total copy count and dot count. A limit of 4,096 copies per stroke gives a warning before it is exceeded.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>The symmetry frame <small>where the centre and axes are</small></summary>
+    <div class="d">
+      <ul>
+        <li>Every symmetry effect refers to a <b>frame</b>: a small node in the scene that defines the centre point and the X, Y and Z directions. It shows as axis lines and a centre mark in the viewport and never renders.</li>
+        <li>By default the frame sits at the centre of the active surface and is aligned to it, so X and Y mirror across the page as expected.</li>
+        <li>The frame is moved, rotated and scaled with the normal manipulator. Rotating it gives any mirror plane and any rotation axis.</li>
+        <li>It is a node like any other. It can be parented to a surface, a group or a camera, and it can be keyed. Animating the frame slides or spins the symmetry through the drawing.</li>
+        <li>Several effects can share one frame, or each can have its own.</li>
+        <li>On a sphere or cylinder, a frame at the surface's centre keeps all copies on the surface. On an imported model, copies may leave the surface. An option projects each copy back onto it.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Drawing with symmetry on, and symmetrizing afterwards</summary>
+    <div class="d">
+      <h4>Live symmetry</h4>
+      <ul>
+        <li>A Symmetry toggle on the tool bar with a small panel for the current stack. While on, guide lines show on the canvas.</li>
+        <li>Every new stroke is given the current stack. All copies draw under the pen in real time through the same instancing the renderer uses, so there is no extra latency.</li>
+        <li>What is stored is one stroke plus the effect. Turning the toggle off later does not change strokes already drawn.</li>
+        <li>Smear and eraser strokes respect live symmetry too.</li>
+      </ul>
+      <h4>Symmetrize command</h4>
+      <ul>
+        <li>Select strokes or groups, choose Symmetrize, pick the effect and frame. The effect is added to their stack. Running it again adds another to the stack.</li>
+        <li><b>Source side.</b> For strokes that already cross the mirror line, choose what to keep: everything (copies overlap the original), or one side only (strokes are cut at the mirror plane and the chosen side is reflected).</li>
+        <li><b>Weld at the axis.</b> Where a stroke ends on the mirror line, it and its reflection are joined into one continuous curve with a smooth or sharp join.</li>
+        <li>For radial, an option keeps only the part of each stroke inside one wedge before repeating it.</li>
+      </ul>
+      <h4>Working with copies</h4>
+      <ul>
+        <li>Copies are live instances. Editing the original's points, channel curves, Look or draw-on updates all copies.</li>
+        <li>Clicking any copy selects its original. Dragging points on a copy edits the original through the inverse of that copy's transform, so any copy can be worked on directly.</li>
+        <li><b>Make real</b> turns copies into independent strokes in a group, for breaking the symmetry by hand.</li>
+        <li><b>Remove symmetry</b> deletes the effect and leaves the original.</li>
+        <li>Per-copy variation, each optional: own grain seed, hue or brightness shift across copies, and a draw-on delay per copy so the copies draw on one after another around the circle.</li>
+        <li><b>Order against forces.</b> A switch per effect: forces before symmetry (the result stays perfectly symmetrical) or forces after symmetry (each copy responds to forces where it actually sits, which breaks the symmetry).</li>
+        <li>Echoes and dashes are applied to the original and repeated in every copy.</li>
+      </ul>
+      <h4>Build notes</h4>
+      <ul>
+        <li>Each effect yields a list of matrices (reflections and rotations in frame space). The stack's matrices are multiplied out into one instance list per stroke and uploaded as a small buffer. Dots and ribbons read an instance index.</li>
+        <li>Reflections flip handedness, so the side vector and any one-sided cross-section profile are flipped for those copies, and ribbon winding is corrected.</li>
+        <li>With forces before symmetry, the curve is baked once and instanced. With forces after, each copy is baked separately.</li>
+        <li>Every numeric setting is keyable, including <code>count</code> and <code>arc</code>. A fractional count fades the last copy in.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="looks">
+  <p class="eyebrow">Render</p>
+  <h2>Looks</h2>
+  <p class="lede">A Look is a recipe for turning a line into a picture. The line stays the same underneath. Assign a different Look and the same drawing becomes chalk dust, a neon tube or a strip of torn paper.</p>
+  <ul class="gets">
+    <li><b>Three styles.</b> Particle line, ribbon line, and a plain fast line for roughing.</li>
+    <li><b>Stackable.</b> One stroke can carry several styles at once, such as a solid ribbon core with a haze of particles.</li>
+    <li><b>Saved and shared.</b> Looks live on a shelf. Editing a Look updates every stroke using it.</li>
+    <li><b>Assign anywhere.</b> Per stroke, per group, per layer, or as the default for new strokes.</li>
+  </ul>
+  <details>
+    <summary>Look data and inheritance</summary>
+    <div class="d">
+      <ul>
+        <li>A Look is <code>{ id, name, styles: [ParticleStyle | RibbonStyle | LineStyle], blend, depthWrite, renderOrder }</code>.</li>
+        <li>Resolution order: stroke, then group, then layer, then project default. A stroke may also hold local overrides of single Look properties, shown in the inspector with a marker and a reset button.</li>
+        <li>Every numeric Look property is keyframable.</li>
+        <li>Looks reference image assets by id. Assets are stored once in the project.</li>
+        <li>Blend modes per style: normal (premultiplied), add, screen, multiply, erase.</li>
+        <li>Draw order: by layer, then by stroke order within the layer, with an option per layer to sort by depth instead. Particle styles with normal blending inside one stroke are drawn unsorted with a stable order, which avoids flicker. A weighted order-independent mode is offered for dense overlapping 3D scenes.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="particles">
+  <p class="eyebrow">Render</p>
+  <h2>Particle lines</h2>
+  <p class="lede">The line is filled with dots, drawn on the graphics card. Use enough of them and a thin line looks solid. Loosen them and the line turns to grain, dust or spray. You control how the dots spread across the width with a curve you draw.</p>
+  <ul class="gets">
+    <li><b>Continuous.</b> Dots are placed along the line itself, between the points, so there are never beads or gaps.</li>
+    <li><b>Cross-section curves.</b> Draw the density profile across the width: even, heavy in the centre, heavy at the edges, or anything else.</li>
+    <li><b>Two profiles, blended by the pen.</b> Set an A and a B profile and let pressure or speed move between them along the line.</li>
+    <li><b>Grain that holds or boils.</b> Keep each dot fixed to its place on the line, or animate the noise for a jiggling, grainy line.</li>
+    <li><b>Your own dot shape.</b> Any PNG with transparency. Dots can align to the line and stretch along or across it.</li>
+    <li><b>Accumulation passes.</b> Render the same million dots many times per frame with a different random seed each time and add the results. A hundred passes gives the effect of a hundred million dots, fine enough that single dots vanish.</li>
+    <li><b>Bake to image.</b> When a drawing gets heavy, freeze its particles into an image. The strokes are kept, and you keep drawing on top at full speed.</li>
+  </ul>
+  <details>
+    <summary>Dot placement <small>the core algorithm</small></summary>
+    <div class="d">
+      <p>Dots are GPU instances. A dot does not store a position. It stores which stroke it belongs to and a seed. Its position is computed every frame in the vertex stage from the stroke's baked curve, which is why millions are affordable and why they follow any edit instantly.</p>
+<pre><code>// per dot: strokeId, index i, count N for this stroke
+r      = hash(strokeSeed, i)                    // 4 stable random numbers
+u      = (i + r.x) / N                          // stratified along the line: even cover, no clumps
+u      = lengthWarp(u)                          // optional density-along-length channel
+S      = sampleCurve(strokeId, u)               // position, tangent, side, normal, channels (linear between baked samples)
+mix    = S.profileMix
+v      = lerp(invCdfA(r.y), invCdfB(r.y), mix)  // -1..1 across the width, from the two profile curves
+halfW  = 0.5 * S.width
+n      = noise3(seedPos(i), phase)              // see Grain
+offset = S.side   * (v * halfW + n.x * S.scatter * S.jitter)
+       + S.normal * (r.z - 0.5) * thickness + S.normal * n.y * S.scatter * S.jitter * depthScatter
+       + S.tangent * n.z * alongJitter
+P      = S.position + offset                    // then smears, forces, depth spread, camera</code></pre>
+      <ul>
+        <li><b>Segment based.</b> <code>u</code> is continuous along arc length, so dots fall between curve points as often as on them.</li>
+        <li><b>Count.</b> <code>N = density × length × mean(width) × mean(densityChannel)</code>, with density in dots per square unit. Recomputed when a stroke changes. A per-stroke cap and a project budget keep totals in range.</li>
+        <li><b>Cross-section.</b> Each profile curve is a density function over −1 to 1. The app converts it to an inverse cumulative table (256 entries) so a uniform random number maps to the drawn distribution. Tables for all Looks sit in one texture.</li>
+        <li><b>Asymmetric profiles</b> are allowed, so one edge can be denser than the other. A flip toggle swaps sides.</li>
+        <li><b>Profile presets.</b> Even, centre, edges, hollow, one-sided, double line, soft bell.</li>
+      </ul>
+      <figure class="fig">
+        <svg viewBox="0 0 660 120" width="660" role="img" aria-label="Three cross-section density curves">
+          <g><text x="10" y="14">Even</text><path class="s-rule" d="M10 100H200"/><path class="s-blue" stroke-width="2" d="M10 100V40H200V100"/></g>
+          <g transform="translate(225 0)"><text x="10" y="14">Centre</text><path class="s-rule" d="M10 100H200"/><path class="s-blue" stroke-width="2" d="M10 100C70 100 80 30 105 30S140 100 200 100"/></g>
+          <g transform="translate(450 0)"><text x="10" y="14">Edges</text><path class="s-rule" d="M10 100H200"/><path class="s-blue" stroke-width="2" d="M10 30C40 30 50 88 105 88S170 30 200 30"/></g>
+        </svg>
+        <figcaption>A profile is a graph of dot density from one edge of the line (left) to the other (right). The artist draws it.</figcaption>
+      </figure>
+    </div>
+  </details>
+  <details>
+    <summary>Grain <small>holding noise steady or animating it</small></summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Mode</th><th>What the artist sees</th><th>How</th></tr>
+        <tr><td>Hold</td><td>Each dot keeps the same relationship to its line forever, even while the line moves or draws on</td><td>Noise is seeded only by the dot's seed and its <code>u</code>. <code>phase = 0</code></td></tr>
+        <tr><td>Flow</td><td>Dots drift smoothly, a living shimmer</td><td><code>phase = time × speed</code>, used as the 4th dimension of simplex noise</td></tr>
+        <tr><td>Boil</td><td>The grain jumps every few frames, like a hand-redrawn line shot on twos</td><td><code>phase = floor(frame / holdFrames)</code>, re-seeding the hash</td></tr>
+        <tr><td>Loop</td><td>Flow or boil that repeats exactly after N frames, for seamless loops</td><td>Phase travels a circle in noise space</td></tr>
+      </table></div>
+      <ul>
+        <li>Settings: amount, frequency along the line, speed or hold frames, and separate amounts for sideways, depth and along-line movement.</li>
+        <li>Noise space: <b>line</b> (noise is attached to the line and travels with it) or <b>world</b> (the line moves through fixed noise, so it ripples as it travels).</li>
+        <li>Amount is multiplied by the stroke's <code>jitter</code> and <code>scatter</code> channels, so the pen controls where a line is tight and where it breaks up.</li>
+        <li>Also re-roll the stratified position <code>u</code> in boil mode, optional, for full redrawn-every-frame grain.</li>
+        <li>All randomness is a hash of ids and frame number. The same frame always renders the same picture, on any machine.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Dot shape, size, alignment and colour</summary>
+    <div class="d">
+      <ul>
+        <li><b>Shape.</b> Built-in soft disc, hard disc, and square. Or a PNG with alpha. Or a sheet of several shapes (grid atlas) chosen at random per dot or played as a flipbook.</li>
+        <li><b>Size.</b> Base size in units, multiplied by the <code>dotSize</code> channel, a random range, and an optional curve across the width (smaller at the edges, for example). A minimum on-screen size in pixels stops dots vanishing when far away.</li>
+        <li><b>Facing.</b> Face the camera (default), or lie flat on the drawing surface.</li>
+        <li><b>Rotation.</b> Fixed angle, random per dot, or aligned to the line's direction. Aligned plus an angle offset gives across-the-line orientation.</li>
+        <li><b>Stretch.</b> Separate scale along the line and across it. A long thin stretch along the line makes hair or streaks. Stretch across makes hatching.</li>
+        <li><b>Stretch by motion.</b> Optional: dots lengthen along their screen velocity when forces move them, taken from Magic Fingers.</li>
+        <li><b>Colour.</b> Stroke colour and channels, times sprite colour, with per-dot random hue, saturation and brightness ranges, and an optional gradient across the width.</li>
+        <li><b>Opacity.</b> Per dot, from the opacity channel, times a random range. An option keeps total ink constant as dots spread, by lowering opacity as scatter grows.</li>
+        <li><b>Glitter.</b> Optional per-dot facets that glint as the camera moves, also from Magic Fingers.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Performance targets and level of detail</summary>
+    <div class="d">
+      <ul>
+        <li>Target: 2 million dots at 60 frames per second on a mid-range desktop GPU at 1080p, 8 million for offline rendering.</li>
+        <li>Drawing: one instanced draw per Look per layer. Per-dot data is 8 bytes (stroke id, index). Everything else is read from textures.</li>
+        <li>Overdraw is the real cost. Small dots are cheap. Large soft sprites at high density are expensive, so the status strip shows fill cost.</li>
+        <li>Interactive level of detail: while the camera or a manipulator is moving, draw a fraction of each stroke's dots and scale opacity to match. Full count on release and always for renders.</li>
+        <li>Dots that fall outside the visible part of a draw-on are moved off screen in the vertex stage, costing no fill.</li>
+        <li>Render-time multiplier: a single Quality setting multiplies density for final output.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Accumulation passes <small>many more dots than the GPU can hold at once</small></summary>
+    <div class="d">
+      <p>The dot count that fits in one draw is limited by memory and speed. Accumulation removes that limit by trading time for dots. Each frame is drawn <code>N</code> times. Every pass uses the same strokes and the same dot count but a different seed, so the dots land in new places. The passes are summed into one high-precision image.</p>
+<pre><code>for pass k in 0 .. N-1:
+    r = hash(strokeSeed, i, passSeed(k))      // k is added to the hash, so every random number changes:
+                                              // position along the line, cross-section, grain, depth spread
+    draw all dots into a float target, weighted 1/N
+resolve the float target to the output image
+
+passSeed(k) = hash(projectSeed, k)                       // Hold grain: same for every frame
+passSeed(k) = hash(projectSeed, k, floor(frame / hold))  // Boil grain: changes with the grain</code></pre>
+      <h4>Repeatable</h4>
+      <ul>
+        <li>Pass <code>k</code> of frame <code>f</code> always uses the same seed, so it always produces the same dots. Rendering a frame twice gives the same image. Passes differ from each other, never from themselves.</li>
+        <li>With grain on Hold, pass seeds do not depend on the frame, so the accumulated texture is steady from frame to frame and does not shimmer. With Boil or Flow it changes at the rate the grain does.</li>
+        <li>An <b>accumulation seed</b> field on the project and on each Look lets the artist re-roll the whole pattern, and it can be keyed.</li>
+      </ul>
+      <h4>Settings</h4>
+      <div class="tw"><table>
+        <tr><th>Setting</th><th>Default</th><th>Does</th></tr>
+        <tr><td>passes</td><td>1 (off)</td><td>1 to 4096. Effective dots = dots × passes. One million × 100 = one hundred million.</td></tr>
+        <tr><td>combine</td><td>density</td><td><b>Density</b>: each pass is drawn at <code>1/N</code> of the dot opacity and the passes add up, which is what N times the dots at N times less ink each would look like. The line keeps its overall weight and the dots dissolve into tone. <b>Average</b>: each pass at full opacity, then the mean. Keeps the look of the single pass with smoother edges.</td></tr>
+        <tr><td>opacity compensation</td><td>on</td><td>Keeps total ink constant as passes change, so 10 and 1000 passes differ in smoothness and not in darkness. Turn off to let passes build up density.</td></tr>
+        <tr><td>dot size scale</td><td>1.0</td><td>Shrinks dots as passes rise. With enough passes, dots can be a pixel or smaller and still read as solid tone.</td></tr>
+        <tr><td>sub-pixel jitter</td><td>on</td><td>Each pass shifts the camera by a fraction of a pixel. Gives anti-aliasing at no extra cost.</td></tr>
+        <tr><td>spread across shutter</td><td>off</td><td>Each pass is evaluated at a slightly different time inside the frame. The same passes then also produce motion blur.</td></tr>
+        <tr><td>scope</td><td>all particle Looks</td><td>Per Look or per layer override. Ribbons render once and are composited with the result, in layer order.</td></tr>
+        <tr><td>viewport</td><td>off</td><td>Progressive: when the view is idle, keep adding passes up to a limit so the artist sees the converged look without rendering.</td></tr>
+      </table></div>
+      <h4>Build notes</h4>
+      <ul>
+        <li>Accumulate into RGBA32F with additive blending where the GPU supports blending on that format, otherwise RGBA16F with a running average (<code>acc = lerp(acc, pass, 1 / (k + 1))</code>). Half-float alone loses precision above a few hundred low-opacity passes.</li>
+        <li>Normal alpha blending within a pass, then summing passes, is an approximation of true N-times-denser blending. For sparse dots the difference is not visible. The Density mode does the exact thing for additive and screen blends.</li>
+        <li>Each layer accumulates on its own target so layer order and blend modes still work, then layers composite once.</li>
+        <li>Depth-of-field spread and focus-sphere jitter re-roll per pass too, so out-of-focus lines converge to smooth blur with no visible dots.</li>
+        <li>Forces on particles and echo copies need no changes. They are functions of the dot's seed and are simply evaluated again.</li>
+        <li>Cost is linear: 100 passes take about 100 times as long as one. The render panel shows estimated time per frame, and passes can be split across frames of the display loop so the interface stays responsive during a render.</li>
+        <li>Depth and id passes come from the first pass only, or as a per-pixel average for depth.</li>
+        <li>In the Forge node, <code>quality</code> maps to passes, so Forge sequence renders get the same result.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Baking particles to an image <small>keep the strokes, keep drawing</small></summary>
+    <div class="d">
+      <p>When a drawing gets heavy, bake it. The particles are rendered once into an image and that image is shown in their place. The strokes are kept untouched underneath, so nothing is lost, and new strokes drawn on top stay live and fast.</p>
+      <h4>What a bake is</h4>
+      <ul>
+        <li>A bake belongs to a layer, a drawing, a group or a selection of strokes. It stores an image and the list of stroke ids it covers. Those strokes are marked baked and skipped by the live renderer.</li>
+        <li><b>Unbake</b> at any time returns to live strokes. Nothing about the strokes changed.</li>
+        <li>Selecting, editing or re-timing a baked stroke marks the bake stale. A stale bake shows a marker and is re-rendered on demand or automatically when the pen has been idle.</li>
+        <li>New strokes are never part of an existing bake. <b>Bake more</b> folds them in.</li>
+      </ul>
+      <h4>Two kinds</h4>
+      <div class="tw"><table>
+        <tr><th>Kind</th><th>How it is made</th><th>Holds up when</th></tr>
+        <tr><td>View bake</td><td>Rendered through the current camera at viewport or project resolution</td><td>The camera and frame do not change. Moving the camera or the playhead falls back to live strokes (or to a reduced-detail live render) until it is re-baked. Best for drawing sessions with the locked render camera.</td></tr>
+        <tr><td>Surface bake</td><td>For strokes on a plane: rendered straight-on in the plane's own space into a texture, then shown as a textured card on that plane</td><td>The camera moves freely. The card sits in 3D like the strokes did. Dots are flattened onto the plane, so depth scatter and camera-facing sprites are approximated.</td></tr>
+      </table></div>
+      <h4>Settings</h4>
+      <ul>
+        <li>Scope: selection, group, drawing, layer, or everything below the current layer.</li>
+        <li>Resolution: 1× to 4× of project size for view bakes, texels per unit for surface bakes.</li>
+        <li>Quality: uses the Look's accumulation passes, so a bake can hold far more dots than the live view could ever show.</li>
+        <li>Frames: current frame, or a frame range. A range bake stores an image per frame (only frames where something changes) and plays back as a sequence, so animated grain and draw-on survive.</li>
+        <li>Includes: depth effects, forces and smears are baked in as seen. For surface bakes, fog and depth colour are applied live to the card instead.</li>
+        <li><b>Auto bake.</b> A per-layer switch. Strokes are folded into the layer's bake a few seconds after pen-up, or when the live dot count passes a budget. The artist keeps drawing and the frame rate stays flat however much is on the page.</li>
+        <li>Final renders ignore bakes and render live at full quality by default. A render setting can use bakes for speed.</li>
+      </ul>
+      <h4>Build notes</h4>
+      <ul>
+        <li>Bakes are stored premultiplied in RGBA16F on the GPU. In the file they go in <code>bakes/</code> as 16-bit PNG, or are left out and rebuilt on load (a project setting).</li>
+        <li>A view bake records the camera matrix, frame, resolution and a hash of everything it covers. If any differ, it is stale.</li>
+        <li>Layer order is preserved: a bake composites at its layer's place in the stack with the layer's blend mode.</li>
+        <li>Picking still works on baked strokes because the id pass is rendered from the strokes, not from the image.</li>
+        <li>Onion-skin ghosts already use this mechanism. It is the same cache with a tint.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="ribbons">
+  <p class="eyebrow">Render</p>
+  <h2>Ribbon lines</h2>
+  <p class="lede">The line becomes a strip of geometry with a texture laid along it. Use it for clean solid ink, dry-brush textures with transparency, tape, rope or lace. Turn the smoothness down and it becomes deliberately faceted and angular.</p>
+  <ul class="gets">
+    <li><b>Textured.</b> Any image, with alpha. Tints with the stroke colour.</li>
+    <li><b>Tiling choice.</b> Even spacing along the length, or stretched to follow how densely the points sit.</li>
+    <li><b>Smooth or jagged.</b> A tessellation control sets how many straight pieces make up each curve.</li>
+    <li><b>Same channels.</b> Width, colour and opacity follow the same per-line curves as particles.</li>
+  </ul>
+  <details>
+    <summary>Ribbon geometry and texture mapping</summary>
+    <div class="d">
+      <h4>Tessellation</h4>
+      <ul>
+        <li><code>mode: perSpan</code> uses a fixed number of pieces between each pair of curve points (0 gives straight lines between points).</li>
+        <li><code>mode: adaptive</code> subdivides until the strip is within a pixel tolerance of the true curve. Default.</li>
+        <li><code>mode: spacing</code> uses one piece every N units.</li>
+        <li>A global multiplier from 0.1 to 4 makes everything smoother or more jagged at once and is keyframable.</li>
+        <li>Joins: miter with limit, round, bevel. Caps: butt, round, square, tapered. Tight turns are handled so the strip does not fold over itself.</li>
+      </ul>
+      <h4>Texture along the length</h4>
+      <div class="tw"><table>
+        <tr><th>Tiling mode</th><th>U coordinate</th><th>Result</th></tr>
+        <tr><td>Even</td><td><code>arcLength / tileLength</code></td><td>Texture repeats at a constant size regardless of points</td></tr>
+        <tr><td>Even, width-relative</td><td><code>∫ ds / width</code></td><td>Texture keeps its proportions as the line gets thicker or thinner</td></tr>
+        <tr><td>By points</td><td>Point index, one tile per N points</td><td>Texture squeezes where points are close and stretches where they are sparse</td></tr>
+        <tr><td>Stretch</td><td>0 to 1 over the whole stroke</td><td>One copy of the texture from start to end</td></tr>
+        <tr><td>Head-locked</td><td>Distance back from the draw-on head</td><td>A brush-tip texture that rides the head as the line draws on</td></tr>
+      </table></div>
+      <ul>
+        <li>Offset and scroll speed along U, keyframable, for flowing textures. Flipbook textures supported.</li>
+        <li>Across the width, V runs 0 to 1. Optional mirror.</li>
+        <li>Separate start cap, body and end cap regions of a texture (three-slice) so a brush mark has proper ends.</li>
+        <li>Filtering: linear with mipmaps by default, nearest as an option for crisp pixel textures.</li>
+      </ul>
+      <h4>Facing</h4>
+      <ul>
+        <li><b>Flat on surface.</b> The strip lies on its drawing surface. Seen edge-on it disappears, like paint on glass.</li>
+        <li><b>Face camera.</b> The strip always shows its full width.</li>
+        <li><b>Tube</b> (later). A round cross-section for true 3D lines.</li>
+      </ul>
+      <h4>Build</h4>
+      <p>Ribbon vertices are generated in the vertex stage from the same baked curve texture that particles use. Each vertex is <code>(strokeId, u, side)</code>. Forces and smears that act on stroke shape therefore move ribbons with no extra work.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Plain line style</summary>
+    <div class="d">
+      <p>A constant or pressure-width solid line with anti-aliased edges and no texture. It is the fastest thing to draw and is the default for rough passes, onion skin display in heavy scenes, and interaction on slow machines.</p>
+    </div>
+  </details>
+</section>
+
+<section id="frames">
+  <p class="eyebrow">Animate</p>
+  <h2>Frames and onion skin</h2>
+  <p class="lede">It is an animation tool first. Draw a frame, step forward, see the last few drawings ghosted underneath and getting fainter, draw the next. Layers, holds and flipping work the way they do on a TVPaint timeline.</p>
+  <ul class="gets">
+    <li><b>Onion skin.</b> Up to 10 drawings back and 10 ahead, each more transparent. It starts with 3 back, which covers most work.</li>
+    <li><b>Layers and holds.</b> A drawing lasts until the next one. Stretch it to hold longer.</li>
+    <li><b>Two kinds of motion.</b> Redraw frame by frame, or draw once and animate the stroke with keys. Mix both on one timeline.</li>
+    <li><b>Playback.</b> Real-time preview with loop, ping-pong and in/out range, and sound for timing.</li>
+  </ul>
+  <details>
+    <summary>Timeline model <small>layers, drawings, exposure</small></summary>
+    <div class="d">
+      <ul>
+        <li>Project: frame rate (default 24), frame count, resolution, start frame number.</li>
+        <li><b>Layer.</b> Name, visibility, lock, opacity, blend mode, colour tag, onion skin on/off, and an ordered list of drawings.</li>
+        <li><b>Drawing.</b> <code>{ startFrame, length, strokes[] }</code>. Shown from <code>startFrame</code> for <code>length</code> frames. An empty drawing is a blank hold.</li>
+        <li><b>Persistent layer.</b> A layer type with one drawing that lasts the whole project. Strokes on it are meant to be animated with keys. This is where draw-on work normally lives.</li>
+        <li>A stroke belongs to one drawing. A stroke can be made persistent across drawings by moving it to a persistent layer.</li>
+      </ul>
+      <h4>Frame tab operations</h4>
+      <ul>
+        <li>New drawing, duplicate drawing, blank frame, delete, hold longer or shorter (drag edge, or + and −).</li>
+        <li>Select a range of cells: move, copy, paste, reverse, stretch (retime), set on ones, twos or threes.</li>
+        <li>Copy strokes from one drawing and paste in place on another.</li>
+        <li>Layer folders, merge layers, duplicate layer. Drag to reorder.</li>
+        <li>Markers and notes on the time ruler. Coloured ranges for scenes.</li>
+        <li>Thumbnails in cells, optional.</li>
+        <li><b>Inbetween helper</b> (later): interpolate between two drawings stroke by stroke when stroke counts match, producing editable strokes.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Onion skin settings</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Setting</th><th>Default</th><th>Notes</th></tr>
+        <tr><td>Previous</td><td>3</td><td>0 to 10, matching TVPaint's light table</td></tr>
+        <tr><td>Next</td><td>0</td><td>0 to 10</td></tr>
+        <tr><td>Opacity steps</td><td>50%, 25%, 12% for the first three</td><td>One falloff curve sets all steps (start opacity, end opacity, shape). Any step can also be set by hand or switched off with its own toggle, so frames 1, 2 and 5 back can show without 3 and 4.</td></tr>
+        <tr><td>Quick count</td><td></td><td>A shortcut and a small stepper on the timeline raise or lower the count without opening settings</td></tr>
+        <tr><td>Tint</td><td>previous red, next green</td><td>Tint amount 0 to 100%. At 0 the ghost keeps its real colours.</td></tr>
+        <tr><td>Step by</td><td>drawings</td><td>Drawings (skips holds) or frames</td></tr>
+        <tr><td>Scope</td><td>current layer</td><td>Current layer, layers with onion skin enabled, or all</td></tr>
+        <tr><td>Style</td><td>as rendered</td><td>As rendered, or plain line for speed and clarity</td></tr>
+        <tr><td>In front / behind</td><td>behind</td><td>Draw ghosts under or over the current drawing</td></tr>
+      </table></div>
+      <p>Each ghost is rendered into its own off-screen layer at reduced dot count, then composited with its tint and opacity. With many ghosts showing, each one gets a smaller share of a fixed ghost dot budget, and ghosts are cached as images until their drawing changes, so 20 ghosts cost little more than 3 while drawing. Ghosts are never included in final renders. Onion skin also works for keyed strokes by evaluating the scene at the earlier frames, which shows motion arcs.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Playback and sound</summary>
+    <div class="d">
+      <ul>
+        <li>Play, play backwards, loop, ping-pong, play range between in and out marks.</li>
+        <li>Real-time mode drops frames to keep sync. Every-frame mode shows all frames at whatever speed is possible.</li>
+        <li>Preview cache: frames are cached as textures after first play for smooth looping of heavy scenes. The cache clears when something changes.</li>
+        <li>Audio layers: import WAV, MP3 or OGG, show a waveform, scrub with sound. Audio is included in video exports.</li>
+        <li>Frame display as frame number, seconds + frames, or timecode.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="drawon">
+  <p class="eyebrow">Animate</p>
+  <h2>Draw-on</h2>
+  <p class="lede">Select lines and have them draw themselves. Each line has a head that travels along it. Either the whole line is revealed behind the head, or only a segment of a set length follows it, like a comet. A shape curve makes the head fat and the tail thin.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 660 150" width="660" role="img" aria-label="Head and tail positions for a segment draw-on at three times">
+      <g>
+        <text x="10" y="16">head = 0.5</text>
+        <path class="s-rule" stroke-width="2" stroke-dasharray="3 4" d="M10 40H640"/>
+        <path class="s-ink" stroke-width="5" stroke-linecap="round" d="M136 40H325"/>
+        <circle class="f-red" cx="325" cy="40" r="6"/><circle class="f-blue" cx="136" cy="40" r="5"/>
+      </g>
+      <g transform="translate(0 46)">
+        <text x="10" y="16">head = 1.0, segment still fully visible</text>
+        <path class="s-rule" stroke-width="2" stroke-dasharray="3 4" d="M10 40H640"/>
+        <path class="s-ink" stroke-width="5" stroke-linecap="round" d="M451 40H640"/>
+        <circle class="f-red" cx="640" cy="40" r="6"/><circle class="f-blue" cx="451" cy="40" r="5"/>
+      </g>
+      <g transform="translate(0 92)">
+        <text x="10" y="16">head = 1.2, tail drawing off the end</text>
+        <path class="s-rule" stroke-width="2" stroke-dasharray="3 4" d="M10 40H640"/>
+        <path class="s-ink" stroke-width="5" stroke-linecap="round" d="M577 40H640"/>
+        <circle class="f-blue" cx="577" cy="40" r="5"/>
+      </g>
+    </svg>
+    <figcaption>Segment length 0.3. Red is the head, blue the tail. The tail is always a fixed distance behind the head, so the segment only leaves when the head is animated past 1.</figcaption>
+  </figure>
+  <ul class="gets">
+    <li><b>By speed or by time.</b> Give a speed and each line takes as long as its length needs, or give a duration.</li>
+    <li><b>Forward, reverse, eased.</b> Any easing curve, including overshoot.</li>
+    <li><b>Many lines at once.</b> All together, one after another, or overlapping with a stagger.</li>
+    <li><b>Editable afterwards.</b> The setup creates ordinary keys you can change one at a time or all together.</li>
+  </ul>
+  <details>
+    <summary>Head, tail and segment <small>exact definition</small></summary>
+    <div class="d">
+      <p>Each stroke has a <code>reveal</code> block. All distances are in normalised length unless the stroke is set to absolute units.</p>
+<pre><code>reveal: {
+  mode:      "whole" | "segment",
+  head:      0..(1 + segLength)   // keyframed
+  segLength: 0.3                  // segment mode only, keyframable, or in units
+  direction: "forward" | "reverse" | "fromCenter" | "toCenter",
+  shape:     Curve                // 0 = tail end, 1 = head. multiplies width
+  shapeLength: 0.3                // whole mode: how far behind the head the shape curve applies
+  shapeTargets: ["width", "opacity", "scatter", "density", "dotSize"]  // each with its own curve if wanted
+  tailFade:  0.02                 // soft edge at the ends, in normalised length
+}
+
+visibleStart = mode == "whole" ? 0 : max(0, head - segLength)
+visibleEnd   = min(1, head)
+a point at u is visible when visibleStart ≤ u ≤ visibleEnd
+k = saturate((u - (head - L)) / L)        // 0 at tail, 1 at head.  L = segLength or shapeLength
+width *= shape(k)</code></pre>
+      <ul>
+        <li><code>head = 1</code> shows the full segment at the end of the line. The tail position is always <code>head − segLength</code>, so it leaves the line only as <code>head</code> goes from 1 to <code>1 + segLength</code>.</li>
+        <li>In reverse, <code>u</code> is replaced by <code>1 − u</code> before the test. The stroke data is untouched.</li>
+        <li><code>fromCenter</code> runs two heads outward from a chosen point on the line.</li>
+        <li>Visibility is tested per dot and per ribbon vertex on the GPU. Ribbons add exact end vertices at the head and tail so the ends are clean and do not pop between tessellation steps.</li>
+        <li>In whole mode with a shape curve, the fat head tapers back over <code>shapeLength</code> and the rest of the revealed line stays at its normal width.</li>
+        <li>An optional <b>head sprite</b> or head Look can ride at the head position (a brush tip, a spark).</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>The Animate On dialog <small>setup for many lines</small></summary>
+    <div class="d">
+      <p>Select strokes, press Animate On. The dialog writes keys on each stroke's <code>reveal.head</code>, then closes. A live preview plays while settings change.</p>
+      <div class="tw"><table>
+        <tr><th>Setting</th><th>Options</th></tr>
+        <tr><td>Reveal</td><td>Whole line, or segment with a length (normalised or units)</td></tr>
+        <tr><td>Timing</td><td>Speed in units per second, fixed duration per line, fit all to the selected frame range, or <b>as drawn</b> (replays the original hand speed from the raw recording)</td></tr>
+        <tr><td>Order</td><td>All at once, one after another, or staggered with an overlap of N frames or N%</td></tr>
+        <tr><td>Sequence by</td><td>Order drawn, outliner order, left to right, top to bottom, near to far, distance from a picked point, random with a seed</td></tr>
+        <tr><td>Direction</td><td>Forward, reverse, alternate, from centre</td></tr>
+        <tr><td>Easing</td><td>Linear, ease in, ease out, ease in-out, custom curve</td></tr>
+        <tr><td>Start</td><td>At playhead, at range start, or at each stroke's drawing start</td></tr>
+        <tr><td>Exit</td><td>None, or draw off after a hold of N frames (whole mode adds a tail key, segment mode animates past 1)</td></tr>
+        <tr><td>Shape</td><td>Pick or draw the head-to-tail curve</td></tr>
+      </table></div>
+      <ul>
+        <li>The dialog remembers the last settings and saves presets.</li>
+        <li><b>Redo.</b> Run Animate On again on the same strokes at any time. The dialog opens with the settings last used on them. The default action is <b>Replace</b>: every key the previous run made on those strokes is wiped and new ones are written. It is one undo step. The alternatives are Add After (keeps existing keys and appends) and Cancel.</li>
+        <li>Each run is remembered as a setup record <code>{ strokes, settings, generated key ids }</code> stored on the project. Replace removes exactly the keys that record made. Keys the artist added or changed by hand since then are listed in the dialog with a choice to wipe them too (default) or keep them.</li>
+        <li><b>Clear Animate On</b> removes the generated keys and returns the strokes to fully visible.</li>
+        <li>As-drawn timing writes a curve for <code>head</code> that follows the recorded hand, including hesitations. It can be simplified afterwards.</li>
+        <li>Smear strokes are included in sequences like any other stroke, so the smudge happens in order.</li>
+        <li>Group reveal: a group can carry its own <code>head</code> that drives its children in sequence, which makes retiming a whole word or figure a two-key job.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="echo">
+  <p class="eyebrow">Animate</p>
+  <h2>Echoes and trails</h2>
+  <p class="lede">A line does not have to draw on only once. Break it into travelling dashes. Or repeat the whole line several times, each copy pushed a little further by a force, so it leaves a trail of itself. These are settings on the stroke, so the line is still one editable curve underneath.</p>
+  <ul class="gets">
+    <li><b>Dashes.</b> Many segments along one line with a length and a gap. Animate the offset and they march.</li>
+    <li><b>Echo copies.</b> Draw the line, apply a force, draw again, apply again, as many times as you ask for.</li>
+    <li><b>Time trails.</b> Copies that show where a moving line was a few frames ago, fading out.</li>
+    <li><b>Feedback.</b> A screen-level trail where each frame leaves a decaying, drifting ghost.</li>
+  </ul>
+  <details>
+    <summary>Dashes <small>repeating segments on one line</small></summary>
+    <div class="d">
+<pre><code>dash: {
+  enabled, length: 40, gap: 20,        // units, or normalised
+  offset: 0,                            // keyframe this to make dashes travel
+  speed: 0,                             // or set a constant speed in units per second instead of keys
+  count: null,                          // optional: fit exactly N dashes to the line
+  lengthCurve, gapCurve,                // vary along the line (0..1), e.g. dashes that shorten toward the end
+  shape: Curve,                         // tail-to-head shape inside each dash, same as draw-on shape
+  jitter: 0, seed                       // random variation of length and gap
+}
+s      = u * strokeLength - offset
+phase  = fract(s / (length + gap))
+on     = phase < length / (length + gap)
+k      = phase / (length / (length + gap))    // 0..1 inside a dash, drives shape()</code></pre>
+      <ul>
+        <li>Dashes combine with draw-on: the head and tail test is applied as well, so a dashed line can itself draw on, or a travelling segment can be dashed.</li>
+        <li>Evaluated on the GPU per dot and per ribbon fragment. Ribbons get soft or hard dash ends as a setting.</li>
+        <li>A dash can also be given by a pattern list (long, short, short) for Morse-like rhythms.</li>
+        <li>Texture mapping option: restart the ribbon texture at each dash, so every dash is a full brush mark.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Echo copies <small>draw, force, draw, force</small></summary>
+    <div class="d">
+      <p>An echo is a modifier on a stroke or group. It renders <code>count</code> copies. Copy <code>k</code> differs from the original in four ways, each optional.</p>
+<pre><code>echo: {
+  count: 8,
+  timeOffset: 4,          // frames. copy k is evaluated at (frame - k * timeOffset): later copies lag behind
+  forceSteps: 1,          // copy k has the chosen forces applied k * forceSteps times in a row
+  forces: [forceId...],   // which forces iterate. empty = all forces affecting the stroke
+  transform: { move, rotate, scale, pivot },   // applied k times, cumulative (spirals, stacks, zoom trails)
+  revealOffset: 0,        // copy k's head is offset by k * this along the line
+  over: {                 // curves over copy index (0 = original, 1 = last copy)
+    opacity, width, hue, brightness, scatter, density
+  },
+  order: "behind" | "inFront",
+  seedPerCopy: true       // give each copy its own grain
+}</code></pre>
+      <h4>What the three main recipes look like</h4>
+      <div class="tw"><table>
+        <tr><th>Recipe</th><th>Settings</th><th>Result</th></tr>
+        <tr><td>Repeat and push</td><td><code>timeOffset 6</code>, <code>forceSteps 1</code></td><td>The line draws on. Six frames later it draws on again, displaced once by the force. Then again, displaced twice. A sequence of versions fanning out along the force.</td></tr>
+        <tr><td>Motion trail</td><td><code>timeOffset 2</code>, <code>forceSteps 0</code>, opacity falling</td><td>A moving or force-driven line leaves fading copies of where it was.</td></tr>
+        <tr><td>Spiral stack</td><td><code>timeOffset 0</code>, transform rotate 10°, scale 0.92</td><td>A static rosette built from one line. Animate the rotate value to open it.</td></tr>
+      </table></div>
+      <h4>How force iteration is computed</h4>
+      <ul>
+        <li>Forces in this tool are displacements: a function from a position and a time to a new position. Applying one twice means feeding the result back in. Copy <code>k</code> is <code>D(D(…D(p)))</code>, <code>k × forceSteps</code> times.</li>
+        <li>This runs in the curve bake stage on the GPU. Copies are baked in order, each reading the previous copy's row of the curve texture, so the cost is one extra bake pass per copy.</li>
+        <li>Because nothing depends on the previous frame, scrubbing and rendering any frame out of order gives the same result.</li>
+        <li>For particle-level forces, the same iteration runs per dot with a loop limit of 16 steps in the vertex stage. Beyond that, the copies are computed in a compute pass and cached.</li>
+        <li>Copies share the project dot budget. The inspector shows the multiplied count. A density-over-copies curve can thin later copies.</li>
+      </ul>
+      <h4>Editing</h4>
+      <ul>
+        <li>Every echo number is keyframable, including <code>count</code> (fractional counts fade the last copy in).</li>
+        <li><b>Bake echoes to strokes</b> turns the copies into real strokes at the current frame, for hand editing.</li>
+        <li>Echoes can be stacked: an echo on a group whose strokes have their own echoes multiplies them. A limit of 256 total copies per stroke is enforced with a warning.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Feedback trails <small>image-based, for smoky persistence</small></summary>
+    <div class="d">
+      <p>A per-layer option that keeps the previous rendered frame, fades it, warps it slightly, and draws the new frame on top.</p>
+<pre><code>out(frame) = layer(frame) OVER warp(out(frame - 1)) * decay
+warp: zoom, rotate, shift, or displacement sampled from any scene force projected to screen</code></pre>
+      <ul>
+        <li>Cheap, and gives soft trails that copies cannot. It is image-based, so it depends on resolution and on playing from the start. Final renders always run it from the first frame of the range, plus optional pre-roll.</li>
+        <li>Settings: decay, blur, warp amounts, which forces feed the warp, tint per pass.</li>
+        <li>Forge already has feedback nodes (Video Feedback, Feedback Deform, Framebuffer). With the Forge link the same effect can be done there with more control. The built-in version exists so the look is available without Forge.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="keys">
+  <p class="eyebrow">Animate</p>
+  <h2>Dope sheet and curves</h2>
+  <p class="lede">Anything with a number can be keyed. Selected lines show up on the timeline with their keys as dots in the dope sheet and as curves in the curve view. Both views are full editors, built to the standard of Unity's and Maya's.</p>
+  <ul class="gets">
+    <li><b>Dope sheet.</b> Keys as dots on rows. Move, scale, copy and paste timing without thinking about values.</li>
+    <li><b>Curves.</b> Value over time with tangent handles. Shape eases exactly.</li>
+    <li><b>Summary keys.</b> The top row has one dot per keyed frame. Click it to select every key on that frame.</li>
+    <li><b>Snapping, copy and paste, ripple.</b> Everything expected of a working animation timeline.</li>
+  </ul>
+  <details>
+    <summary>What can be keyed</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Object</th><th>Properties</th></tr>
+        <tr><td>Stroke</td><td>Position, rotation, scale, pivot. Reveal head, segment length. Dash offset, length, gap. Echo values. Colour, opacity. Multiplier and offset for each channel curve. Shape key weights. Visibility.</td></tr>
+        <tr><td>Group, layer</td><td>Transform, opacity, visibility, group reveal head, Look override values.</td></tr>
+        <tr><td>Surface</td><td>Transform including non-uniform scale, radius and height parameters.</td></tr>
+        <tr><td>Look</td><td>Every numeric property: density, dot size, scatter, grain amount and speed, texture offset, tessellation multiplier, profile curves (as blend between saved curves).</td></tr>
+        <tr><td>Force</td><td>Transform, strength, radius, falloff, frequency, phase, speed, per-type values.</td></tr>
+        <tr><td>Camera</td><td>Transform, focal length or orthographic size, focus distance, aperture.</td></tr>
+        <tr><td>Scene</td><td>Background colour, fog values, depth colour values, feedback values.</td></tr>
+      </table></div>
+      <p>A track is <code>{ target: objectId, path: "reveal.head", keys: [...] }</code>. Vector properties are separate tracks per component, grouped in the display. Colours animate in a perceptual space (Oklab) so in-betweens stay clean.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Dope sheet <small>feature list</small></summary>
+    <div class="d">
+      <ul>
+        <li>Rows mirror the outliner: object, then property group, then property. Collapsible. Rows appear for selected objects, or pin objects to keep them showing.</li>
+        <li><b>Summary row</b> at the top, and a summary dot on every collapsed parent row. Selecting a summary dot selects all keys beneath it on that frame. Dragging it moves them all.</li>
+        <li>Click, Shift-click, Ctrl-click and box select keys. Select all keys on a row by clicking its name.</li>
+        <li>Drag to move in time. A selection box with side handles scales timing about either end or the playhead. Ripple mode pushes later keys along.</li>
+        <li>Snapping to whole frames (on by default), to other keys, to markers and to the playhead. Hold a modifier to snap or unsnap temporarily.</li>
+        <li>Copy, cut, paste at playhead, paste and replace range, paste reversed, paste onto other objects (matched by property name).</li>
+        <li>Duplicate keys by dragging with a modifier. Delete. Nudge by one frame with arrow keys.</li>
+        <li>Stagger tool: offset the selected keys of many objects by N frames each, in selection order. This is how a one-after-another sequence is retimed after setup.</li>
+        <li>Retime handles: double-click the ruler to place warp markers and stretch regions of time.</li>
+        <li>Key colour shows interpolation type. Hold keys draw as a bar until the next key.</li>
+        <li>Filter by property name, show only keyed, show only selected. Mute, lock and solo per row.</li>
+        <li>Frame-by-frame drawings appear in the dope sheet as blocks on their layer row, so cel timing and key timing line up.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Curve view <small>feature list</small></summary>
+    <div class="d">
+      <ul>
+        <li>Curves for the properties selected in the row list, colour coded (X red, Y green, Z blue).</li>
+        <li>Key interpolation: auto, auto clamped (no overshoot), smooth, flat, linear, stepped, free, and broken tangents. Weighted tangents with adjustable handle length.</li>
+        <li>Move keys in time and value, with axis lock on Shift. Box select with a transform box that scales value and time. Type exact frame and value.</li>
+        <li>Insert key on curve without changing its shape. Delete key. Add key at playhead on all shown curves.</li>
+        <li>Before and after behaviour: hold, loop, loop with offset, ping-pong, continue slope.</li>
+        <li>Frame all (A), frame selection (F), zoom time and value separately. Normalised view shows curves with very different ranges together.</li>
+        <li>Buffer curve: snapshot a curve, edit, compare and swap.</li>
+        <li>Ease presets applied to the selected span: ease in, ease out, in-out, overshoot, bounce, elastic, steps.</li>
+        <li>Curve tools: simplify, smooth, bake to every frame, add noise, scale about a pivot value, offset.</li>
+        <li>Same snapping, copy and paste as the dope sheet. Selection is shared between the two views.</li>
+        <li>Speed display: an optional overlay showing the slope, useful for draw-on velocity.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Keying workflow</summary>
+    <div class="d">
+      <ul>
+        <li><b>Key button</b> beside every inspector field. Empty when unkeyed, filled when there is a key on this frame, outlined when animated but between keys, tinted when the value was changed but not keyed.</li>
+        <li><b>Auto key.</b> When on, changing an already animated property sets a key. An option extends it to any property.</li>
+        <li><b>S</b> keys the transform of the selection. Shift+W, Shift+E, Shift+R key position, rotation and scale separately.</li>
+        <li>Manipulating an object on a frame between keys shows a motion path in the viewport for position tracks, with dots per frame.</li>
+        <li>Keys are stored at fractional frame times so retiming is lossless. Display snaps to frames.</li>
+        <li>Evaluation: cubic Hermite per segment for unweighted tangents, cubic Bézier solved in time for weighted ones. The same evaluator runs in the editor and in the Forge-embedded engine.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="outliner">
+  <p class="eyebrow">Animate</p>
+  <h2>Outliner and selection</h2>
+  <p class="lede">Every line is its own selectable object. The outliner lists them all in a tree, like Maya's, so a line can be found, named, grouped, hidden or selected without hunting for it on the canvas.</p>
+  <ul class="gets">
+    <li><b>Tree view.</b> Layers, drawings, surfaces, groups, strokes, forces and cameras.</li>
+    <li><b>Linked selection.</b> Select in the viewport, outliner or timeline and the other two follow.</li>
+    <li><b>Organise.</b> Drag to regroup or reparent. Rename, colour tag, hide, lock, solo.</li>
+    <li><b>Find.</b> Search by name. Select similar by Look, colour, surface or frame.</li>
+  </ul>
+  <details>
+    <summary>Hierarchy and selection details</summary>
+    <div class="d">
+<pre><code>Scene
+├─ Cameras        Render Camera (locked), Work Camera
+├─ Surfaces       Home Plane, Sphere 1, Cylinder 1 …        (spatial parents)
+├─ Layers
+│   └─ Layer "Rough"
+│       └─ Drawing @ frame 12 (hold 2)
+│           ├─ Group "hair"
+│           │   ├─ Stroke 0412    [surface: Home Plane] [look: Chalk]
+│           │   └─ Smear 0420
+│           └─ Stroke 0413
+├─ Forces         Swirl 1, Wave A, Wave B, Field "wind"
+└─ Looks          Chalk, Neon, Dry Brush                     (assets)</code></pre>
+      <ul>
+        <li>A stroke has two parents. Its <b>layer and drawing</b> decide when it is visible and its stacking order. Its <b>surface</b> decides where it is in space. The outliner can be switched between a By Layer tree and a By Surface tree.</li>
+        <li>Columns: visibility, lock, solo, colour tag, Look swatch, keyed marker.</li>
+        <li>By default the outliner shows the drawing at the current frame, expanded. A toggle shows all drawings.</li>
+        <li>Viewport picking uses an id pass: strokes are rendered with their id as colour into a small buffer around the cursor, with a tolerance in pixels. This works for particle Looks, where there is no solid shape to hit.</li>
+        <li>Box and lasso selection choose strokes that are touched or fully enclosed, as a setting.</li>
+        <li>Selected strokes show a highlight of their centre curve. The highlight never appears in renders.</li>
+        <li>Selection sets can be saved and recalled by name.</li>
+        <li>Isolate selection hides everything else temporarily.</li>
+        <li>Names are generated (<code>Stroke 0412</code>) and editable. Ids are permanent and separate from names.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="forces">
+  <p class="eyebrow">Animate</p>
+  <h2>Forces</h2>
+  <p class="lede">Forces are objects placed in the scene that push ink around. A gravity point pulls lines toward it. A swirl winds them up. Two overlapping waves make standing ripple patterns. Each force can act on the line itself, on the individual dots, or on both.</p>
+  <ul class="gets">
+    <li><b>Gravity point.</b> Pull or push, with an amount and a dropoff.</li>
+    <li><b>Vector field.</b> Paint flow directions with a brush, or load them from the red, green and blue of an image.</li>
+    <li><b>Swirl.</b> Orbiting motion around an axis, with spiral twist.</li>
+    <li><b>Noise.</b> Organic turbulence with amount, frequency and dropoff from a centre.</li>
+    <li><b>Wave.</b> Rings from a point using a sine of distance. Overlap several for cymatic patterns.</li>
+    <li><b>After or from the start.</b> A force can take hold once a line has drawn on, or the line can draw on already bent.</li>
+  </ul>
+  <details>
+    <summary>How forces work here <small>targets, timing, maths model</small></summary>
+    <div class="d">
+      <h4>Forces are displacements</h4>
+      <p>A force maps a position and a time to an offset: <code>Δp = F(p, t, params)</code>. The total offset on a point is the sum over all forces that affect it, each scaled by its falloff and its ramp. There is no stored velocity, so any frame can be evaluated directly. Scrubbing, onion skin, echoes and out-of-order rendering all depend on that. A separate simulated mode is described below for effects that need real momentum.</p>
+      <h4>Target</h4>
+      <div class="tw"><table>
+        <tr><th>Target</th><th>Evaluated at</th><th>Effect</th></tr>
+        <tr><td>Strokes</td><td>Baked curve samples, in the curve bake stage</td><td>The line bends as a whole. Ribbons and particles both follow. Width and cross-section stay intact.</td></tr>
+        <tr><td>Particles</td><td>Each dot's final position, in the vertex stage</td><td>The line stays put and its dots are carried off individually. The line dissolves, scatters or streams.</td></tr>
+        <tr><td>Both</td><td>Both stages</td><td>The line bends and its dots are also disturbed. Separate strength multipliers for each stage.</td></tr>
+      </table></div>
+      <p>The target is set per force, with an override per stroke, group or layer. The Dark project that was suggested as a reference turned out to apply its one drift force per particle only, so this three-way targeting is designed new for this tool.</p>
+      <h4>Timing against draw-on</h4>
+      <ul>
+        <li><b>From origin.</b> The force is fully applied at all times. The line draws on in its displaced shape.</li>
+        <li><b>After drawn.</b> Each place on the line has an age: the time since the draw-on head passed it. Force strength is multiplied by <code>ramp(age)</code>, a curve with a delay and a rise time. The line lands in its drawn position and then drifts, so the old end has moved further than the new end.</li>
+        <li><b>Age as travel.</b> For flow-type forces (field, swirl, noise), age can also set how far along the flow the point has travelled, giving a streaming effect.</li>
+        <li>Age is computed on the GPU from the head track, which is baked into a small lookup of head position over time for each stroke.</li>
+      </ul>
+      <h4>Common properties on every force</h4>
+      <div class="tw"><table>
+        <tr><th>Property</th><th>Notes</th></tr>
+        <tr><td>transform</td><td>Position, rotation, scale. Parentable to a surface or camera. Keyframable. Has a viewport gizmo.</td></tr>
+        <tr><td>strength</td><td>Signed. Negative reverses.</td></tr>
+        <tr><td>falloff shape</td><td>Sphere, infinite, plane slab, cylinder, box. Non-uniform scale makes ellipsoids.</td></tr>
+        <tr><td>radius, falloff curve</td><td>Curve from centre (0) to radius (1). Presets: none, linear, smooth, inverse square, shell.</td></tr>
+        <tr><td>core</td><td>Minimum distance used in inverse-distance maths so values near the centre stay finite. Magic Fingers uses 0.2 m for this.</td></tr>
+        <tr><td>target, timing</td><td>As above.</td></tr>
+        <tr><td>affects</td><td>All, or a list of layers, groups, strokes or Looks. Include or exclude.</td></tr>
+        <tr><td>channel link</td><td>Multiply strength by a stroke channel, for example scatter or a user channel, so the pen decides which parts of a line respond.</td></tr>
+        <tr><td>max offset</td><td>Clamp on displacement length.</td></tr>
+        <tr><td>space</td><td>World, or the affected stroke's surface (displacement stays on the surface).</td></tr>
+      </table></div>
+      <p>Up to 32 forces are active per frame in the first version, held in one uniform array. Forces are culled per stroke by bounding box.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Force catalogue <small>the requested forces with formulas</small></summary>
+    <div class="d">
+      <p>In each formula, <code>d</code> is the vector from the point to the force centre in the force's local space, <code>r = |d|</code>, and <code>w = falloff(r / radius)</code>.</p>
+      <div class="tw"><table>
+        <tr><th>Force</th><th>Displacement</th><th>Own settings</th></tr>
+        <tr><td>Gravity point</td><td><code>normalize(d) · strength · w</code>, with optional <code>1 / max(core, r)^power</code> term. Never overshoots the centre unless allowed.</td><td>power (0 = constant, 2 = physical), overshoot</td></tr>
+        <tr><td>Vector field</td><td>Trace the point through the field for a travel distance <code>strength · w · age</code> using a fixed number of steps (default 8).</td><td>field asset, steps, plane or volume</td></tr>
+        <tr><td>Swirl</td><td>Rotate the point around the axis by angle <code>strength · w · (1 + twist · r)</code>. Optional inward pull.</td><td>axis, twist, inward, angular speed over time</td></tr>
+        <tr><td>Noise</td><td><code>curlNoise(p · frequency + t · speed) · strength · w</code>. Curl noise keeps lines from bunching. Plain simplex is offered for a rougher look.</td><td>frequency, speed, octaves, roughness, type, seed</td></tr>
+        <tr><td>Wave</td><td><code>dir · strength · w · sin(2π (r / wavelength − t · speed) + phase)</code></td><td>wavelength, speed, phase, dir (radial, along surface normal, fixed axis, tangent), shape (point rings, line, plane)</td></tr>
+      </table></div>
+      <h4>Vector field details</h4>
+      <ul>
+        <li>A field is a 2D grid of vectors attached to a surface (default 256 × 256 over the home plane), stored as a float texture. 3D volume fields (64³) come later.</li>
+        <li><b>Field paint mode.</b> Brushes: comb (pushes vectors in the drag direction), swirl, pinch, bulge, smooth, erase, and set-to-value. Radius and strength follow pen pressure. The field shows as arrows or as animated streamlines.</li>
+        <li><b>Import from image.</b> Red is X, green is Y, blue is Z. A value of 0.5 means zero, so standard flow maps and normal maps load directly. Options: range, flip per axis, treat as 0-to-1 instead of signed, and use alpha as strength.</li>
+        <li>Fields are assets. They can be saved, reused, blended between two fields with a key, and scrolled or rotated over time.</li>
+        <li>Generate a field from strokes: selected strokes comb the field along their direction. Good for making ink follow a drawn path.</li>
+      </ul>
+      <h4>Waves and cymatics</h4>
+      <ul>
+        <li>Wave offsets add, so two or more wave sources interfere. Still points and moving bands appear where they cancel and reinforce.</li>
+        <li><code>speed = 0</code> gives standing rings, which is how Magic Fingers' Wave works. Non-zero speed gives travelling rings.</li>
+        <li>A <b>Cymatics</b> preset creates a plate force: a sum of standing modes <code>sin(nπx)·sin(mπy)</code> on a surface, with dials for <code>n</code> and <code>m</code>. Points are pushed toward the still lines, as sand does on a vibrating plate.</li>
+        <li>Wave direction along the surface normal turns flat drawings into relief when seen from the work camera.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>More forces <small>from Magic Fingers and other additions</small></summary>
+    <div class="d">
+      <p>The Magic Fingers force library was read for this plan. Its forces are written for a live simulation with velocities. Each is restated here as a displacement so it fits the timeline, and the simulated versions are kept for the simulated mode.</p>
+      <div class="tw"><table>
+        <tr><th>Force</th><th>What it does</th><th>Source</th></tr>
+        <tr><td>Tornado</td><td>Swirl around a column of set length, with twist increasing along the column</td><td>Magic Fingers <code>Tornado</code> (strength 1.1, twist 0.35)</td></tr>
+        <tr><td>Torus</td><td>Pulls ink onto a ring, with an animated ripple term around it</td><td>Magic Fingers <code>Torus</code></td></tr>
+        <tr><td>Shell</td><td>Ink settles onto a sphere surface: pulled in from outside, pushed out from inside, with a light shimmer</td><td>Magic Fingers <code>Sun</code></td></tr>
+        <tr><td>Line attract</td><td>Pull toward the nearest place on a segment or on another stroke</td><td>Magic Fingers <code>Line</code></td></tr>
+        <tr><td>Twist string</td><td>Ink gathers onto a ring around a line and spins around it</td><td>Magic Fingers <code>LineSwirl</code></td></tr>
+        <tr><td>Burst</td><td>A radial kick outward that decays with distance, triggered at a frame</td><td>Magic Fingers <code>Burst</code></td></tr>
+        <tr><td>Cone push</td><td>A directional shove inside a widening cone</td><td>Magic Fingers <code>PushCone</code></td></tr>
+        <tr><td>Recall</td><td>Dots return to their home on the line. As a keyed 0 to 1 value this un-does all other forces, so scattered ink reassembles.</td><td>Magic Fingers <code>Recall</code></td></tr>
+        <tr><td>Freeze</td><td>Holds displacement where it is inside a region</td><td>Magic Fingers <code>Freeze</code></td></tr>
+        <tr><td>Wind</td><td>Constant direction with gusts from low-frequency noise</td><td>New</td></tr>
+        <tr><td>Drift</td><td>Slow curl-noise wander gated by a focus sphere, so ink inside the sphere stays sharp and ink outside loosens</td><td>Dark <code>LooseDrift</code> and <code>LoosenessAt</code></td></tr>
+        <tr><td>Follow path</td><td>Ink flows along a chosen stroke</td><td>New</td></tr>
+        <tr><td>Attract to shape</td><td>Dots move toward positions sampled from another stroke group or an image, for morphing one drawing into another</td><td>Magic Fingers shape re-form</td></tr>
+        <tr><td>Bend, twist, taper</td><td>Classic deformers about an axis</td><td>New</td></tr>
+        <tr><td>Lattice</td><td>A cage of control points that warps everything inside it</td><td>New, later</td></tr>
+        <tr><td>Collide</td><td>Keeps ink outside or inside a surface shape</td><td>New, later</td></tr>
+        <tr><td>Audio</td><td>Any force strength can be driven by audio level or a frequency band, baked to keys for repeatable renders</td><td>Magic Fingers <code>AudioReact</code></td></tr>
+      </table></div>
+      <p class="callout">One thing found in Magic Fingers worth fixing on the way across: its <code>Curl4</code> noise assigns one scalar noise value to all three components, so the flow it produces always lies in one family of planes. This tool will use a true three-potential curl noise.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Simulated mode <small>for momentum, later phase</small></summary>
+    <div class="d">
+      <ul>
+        <li>Some looks need real physics: ink that keeps coasting, overshoots, orbits, and settles. For those, a layer can be switched to Simulated.</li>
+        <li>Dots (and optionally curve samples) get a velocity. Each frame: <code>v = v · damping + ΣF · dt</code>, <code>p += v · dt</code>, in a compute pass with fixed time steps, exactly as Magic Fingers does (global speed, mass, drag).</li>
+        <li>The result depends on history, so it is always run from the layer's start frame and cached per frame. Scrubbing reads the cache. Changing anything upstream clears it from that frame on.</li>
+        <li>A home spring pulls dots back toward their place on the line, with a keyable stiffness. At full stiffness the layer matches the unsimulated result.</li>
+        <li>Renders re-simulate from the start with fixed steps so results repeat exactly.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="space">
+  <p class="eyebrow">Space</p>
+  <h2>3D drawing surfaces</h2>
+  <p class="lede">The whole tool is 3D, but it starts as a flat page facing you. Orbit the camera and the page turns with it, so you are always drawing straight onto the view. Push the page deeper into the scene to draw behind things. Or swap the page for a sphere or a cylinder and draw around it.</p>
+  <figure class="fig">
+    <svg viewBox="0 0 660 190" width="660" role="img" aria-label="A camera with a drawing plane at two depths. The farther plane is larger so it fills the same view.">
+      <path class="s-rule" stroke-width="1.5" d="M60 95L620 15M60 95L620 175"/>
+      <path class="f-ink" d="M30 83h26v24H30zM56 90l14-8v26l-14-8z"/>
+      <path class="s-blue" stroke-width="3" d="M270 65V125"/>
+      <path class="s-red" stroke-width="3" d="M520 29.5V160.5"/>
+      <path class="s-ink" stroke-width="1" stroke-dasharray="3 3" d="M70 95H520"/>
+      <text x="236" y="146">home plane</text>
+      <text x="436" y="182">same plane pushed deeper</text>
+      <text x="20" y="128">camera</text>
+      <text x="282" y="60">drawing here…</text>
+      <text x="532" y="60">…looks the same size here</text>
+    </svg>
+    <figcaption>In perspective, the drawable area grows with distance so the pen can always reach everything in view. Moving a plane in depth scales it to match, unless you ask otherwise.</figcaption>
+  </figure>
+  <ul class="gets">
+    <li><b>Plane, sphere, cylinder.</b> Each can be moved, rotated and scaled unevenly: a sphere becomes an egg, a cylinder becomes a flattened tube at any angle.</li>
+    <li><b>Imported 3D objects.</b> Bring in a model and draw on it. It can be moved and animated like any other surface.</li>
+    <li><b>Lines belong to their surface.</b> Move, rotate or scale the surface and every line on it goes along.</li>
+    <li><b>Re-parent freely.</b> Hand a line to a different surface. It stays exactly where it is and is now carried by the new one.</li>
+    <li><b>Depth without size change.</b> Sliding a surface toward or away from the camera keeps the drawing the same size on screen by default.</li>
+  </ul>
+  <details>
+    <summary>The active surface and how pen positions are found</summary>
+    <div class="d">
+      <ul>
+        <li>There is always one <b>active surface</b>. New strokes are drawn on it and parented to it.</li>
+        <li>For each pen sample, a ray is cast from the camera through the pen position. The ray is transformed into the surface's local space with the inverse of the surface matrix, then intersected with the unit shape analytically. No mesh is involved. Non-uniform scale and arbitrary rotation come free from the matrix.</li>
+      </ul>
+      <div class="tw"><table>
+        <tr><th>Surface</th><th>Local shape</th><th>Intersection</th><th>Options</th></tr>
+        <tr><td>Plane</td><td><code>z = 0</code></td><td>Linear solve</td><td>Infinite by default. Optional border for display only.</td></tr>
+        <tr><td>Sphere</td><td><code>x² + y² + z² = 1</code></td><td>Quadratic</td><td>Draw on the outside (nearest hit) or the inside (far hit). Inside is for panoramas and domes.</td></tr>
+        <tr><td>Cylinder</td><td><code>x² + z² = 1</code>, <code>|y| ≤ h</code></td><td>Quadratic</td><td>Outside or inside. Infinite or capped. Presets for vertical and horizontal. Any angle by rotating.</td></tr>
+        <tr><td>Cone, torus</td><td></td><td>Quadratic, quartic</td><td>Later additions through the same interface.</td></tr>
+      </table></div>
+      <ul>
+        <li>The surface interface is <code>intersect(ray) → { point, normal, uv } | null</code>, <code>project(point) → point</code>, <code>frame(point) → { tangentU, tangentV, normal }</code>. New surface types only need these three.</li>
+        <li>If the ray misses (pen goes off the edge of a sphere), the stroke continues along the silhouette by using the closest point on the surface to the ray.</li>
+        <li>The surface normal at each sample is stored with the stroke as the <code>normal</code> used for cross-section and thickness directions.</li>
+        <li>Surfaces display as a faint grid or contour lines, with adjustable opacity, and never render.</li>
+        <li>Draw order on one surface: later strokes can be nudged along the normal by a tiny per-stroke offset so they layer cleanly without depth fighting.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Imported 3D objects as drawing surfaces</summary>
+    <div class="d">
+      <ul>
+        <li>Import a model (glTF or GLB first, then OBJ and FBX) and it becomes a surface like any other. Draw straight onto a head, a car, a landscape.</li>
+        <li>It appears in the outliner under Surfaces. It can be moved, rotated, scaled unevenly, parented into rigs, and keyed, with the same manipulator.</li>
+        <li><b>Pen hit.</b> A bounding volume hierarchy (BVH) is built over the triangles once on import, in a worker. Each pen ray is tested against it in the mesh's local space. A million-triangle model answers in well under a millisecond. Normals are interpolated across each triangle so strokes on smooth models are smooth.</li>
+        <li><b>Attachment.</b> Each stroke point is stored in the mesh's local space, as with other surfaces. For rigid, animated objects this is all that is needed.</li>
+        <li><b>Deforming meshes</b> (skinned characters, morph targets, imported animation). Each curve point is also bound to a triangle with barycentric weights and a height above it. When the mesh deforms, points follow their triangles. The binding is evaluated on the GPU at bake time.</li>
+        <li><b>Imported animation.</b> Node, skin and morph animation in the file plays on the project timeline, with offset, speed and loop settings.</li>
+        <li><b>Offset.</b> Strokes float a small, adjustable distance above the surface to avoid sinking into it.</li>
+        <li><b>Display.</b> Wireframe, flat shaded, or hidden. An option renders the mesh as an invisible blocker, so lines on the far side of the object are hidden. It can also be rendered visibly with a flat colour or its own texture.</li>
+        <li><b>Silhouette behaviour.</b> If the pen slides off the model, the stroke either stops, continues on the last hit depth, or drops to the surface behind, as a brush setting.</li>
+        <li>Lines can be re-parented between a mesh and any other surface with the same keep-in-place rule. Project Onto Surface works with meshes.</li>
+        <li>Meshes are stored in the project's <code>assets/</code> folder in their original format and referenced by id.</li>
+        <li>Later: draw in UV space so a drawing can be exported as a texture for the model.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>The camera-following page</summary>
+    <div class="d">
+      <ul>
+        <li>The default surface is the <b>Home Plane</b>: a plane facing the render camera at the project's reference distance, sized so one unit equals one pixel of the output frame.</li>
+        <li><b>Follow view</b> mode. When the camera is orbited while this mode is on, drawing uses a temporary plane that faces the current camera at the chosen depth. On the first pen stroke from a new view, a new plane surface is created there and becomes active. Strokes drawn earlier stay on their own planes. This is how a 3D drawing is built up from several viewpoints.</li>
+        <li><b>Fixed</b> mode. The active surface stays where it is regardless of the camera, for drawing on a ground plane or wall seen at an angle.</li>
+        <li><b>Depth.</b> A slider and a drag gesture set the page's distance from the camera. A numeric field takes exact values. The depth can snap to existing surfaces or to a picked stroke.</li>
+        <li><b>Pivot for follow.</b> The page keeps passing through a pivot point (default the scene origin, or the last stroke) so orbiting feels like turning a sheet of glass around the drawing.</li>
+        <li>In perspective the visible area of the page at depth <code>z</code> is <code>2 · z · tan(fov / 2)</code> tall. The page is unbounded, so there is always surface under the pen anywhere in the view. In orthographic the visible area does not change with depth.</li>
+        <li>Brush width has two modes: <b>screen</b> (the line looks the same width wherever the page is, so the stored width scales with depth) and <b>world</b> (a fixed width in units, so far lines look thinner).</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Surfaces as parents <small>transform, re-parent, depth compensation</small></summary>
+    <div class="d">
+      <h4>Storage</h4>
+      <p>Stroke points are stored as 3D coordinates in their surface's local space. World position is <code>surface.worldMatrix × stroke.matrix × point</code>. Transforming a surface changes one matrix and nothing else.</p>
+      <h4>Manipulating a surface</h4>
+      <ul>
+        <li>Select a surface in the viewport or outliner. The Maya-style manipulator appears: move, rotate, scale, with per-axis scale for non-uniform changes.</li>
+        <li>Sphere radius and cylinder radius and height are expressed through scale, with named handles on the gizmo.</li>
+        <li>All of it is keyframable, so a cylinder of drawings can spin and a sphere can breathe.</li>
+        <li>Surfaces can be parented to groups, to other surfaces and to cameras.</li>
+      </ul>
+      <h4>Re-parenting strokes</h4>
+      <ul>
+        <li>Drag strokes onto another surface in the outliner, or use Move To Surface. Points are converted with <code>p' = inverse(newSurface.world) × oldSurface.world × p</code>, so nothing moves on screen.</li>
+        <li>After that, the strokes follow the new surface's transform. They are not automatically on its shape.</li>
+        <li><b>Project onto surface</b> is a separate command that drops each point onto the new shape, along the surface normal or along the camera view.</li>
+        <li><b>Change surface type</b> on a surface with strokes offers two choices: keep strokes in place (re-parent only), or wrap them (map plane coordinates to sphere or cylinder coordinates so a flat drawing bends around).</li>
+      </ul>
+      <h4>Depth move with size compensation</h4>
+      <ul>
+        <li>The depth handle moves a surface along the camera's view ray through its pivot. By default the surface is scaled about the camera position by <code>newDistance / oldDistance</code> at the same time. On screen through that camera nothing changes. From any other view the surface has moved and grown.</li>
+        <li>A modifier key, or a toggle, turns compensation off for a plain move in depth.</li>
+        <li>Compensation uses the render camera by default, or the camera the surface was created from.</li>
+        <li>In orthographic there is nothing to compensate and the handle is a plain move.</li>
+        <li>Brush widths set to world mode scale with the surface, so line weight is preserved on screen as well.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Manipulators <small>Maya conventions</small></summary>
+    <div class="d">
+      <ul>
+        <li>One gizmo implementation is used for points, strokes, groups, surfaces, forces and cameras.</li>
+        <li>W move, E rotate, R scale, Q select only. Plus and minus change gizmo size.</li>
+        <li>Axis spaces: object, parent, world, view, surface. Cycle with a key or pick from a menu.</li>
+        <li>Handles: three axis arrows, three plane handles, a free centre handle, three rotation rings plus a view ring and free trackball, three scale boxes plus a uniform centre.</li>
+        <li>Hold D to edit the pivot. Hold V to snap to points, X to grid, C to curves.</li>
+        <li>Step snapping for move, rotate (15° default) and scale with a modifier.</li>
+        <li>The inspector shows translate, rotate and scale fields for typed entry, with freeze transforms and reset.</li>
+        <li>Middle-drag anywhere moves along the active axis without having to hit the handle, as in Maya.</li>
+        <li>Rotation is stored as Euler angles with a selectable order for clean curves, converted to quaternions internally.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="cameras">
+  <p class="eyebrow">Space</p>
+  <h2>Cameras</h2>
+  <p class="lede">There are two cameras. The render camera is the shot, and it is locked so it cannot be bumped. The work camera is for flying around to inspect and build. You normally see only the render camera. Split the view to see both, or maximise either one.</p>
+  <ul class="gets">
+    <li><b>Locked render camera.</b> A padlock must be opened before it will move. The view frame turns red while it is unlocked.</li>
+    <li><b>Work camera.</b> Orbit, pan and zoom freely. Press F to frame the selected line.</li>
+    <li><b>Camera rigs.</b> Parent the camera under a group and rotate the group, with as many nested groups as you need. Add a look-at target and it keeps aiming at a subject while it travels.</li>
+    <li><b>Perspective or orthographic.</b> Per camera, switchable at any time.</li>
+    <li><b>View zoom is separate.</b> Zoom, pan, rotate and flip the picture to draw comfortably without touching the camera.</li>
+  </ul>
+  <details>
+    <summary>Camera rigs and hierarchy</summary>
+    <div class="d">
+      <ul>
+        <li>A <b>group</b> is an empty transform node. Groups nest to any depth. Cameras, surfaces, strokes, forces and other groups can all be children. Each level has its own position, rotation, scale and pivot, and each can be keyed.</li>
+        <li>World matrix is the product down the chain: <code>world = parent.world × local</code>. Evaluated once per frame in hierarchy order.</li>
+        <li>Parenting is done by dragging in the outliner or with P (parent) and Shift+P (unparent), with a keep-world-position option on by default.</li>
+        <li>Example rig for an orbiting shot: <code>Orbit Group (rotate Y keyed) → Boom Group (tilt, height) → Dolly Group (distance) → Render Camera</code>. Three simple curves instead of one tangled path.</li>
+      </ul>
+      <h4>Constraints</h4>
+      <div class="tw"><table>
+        <tr><th>Constraint</th><th>Does</th></tr>
+        <tr><td>Look at</td><td>The camera (or any node) aims at a target node or stroke, with an up vector or up object, an offset, and a 0 to 1 weight. Solved after the hierarchy, so the camera can ride a spinning group while staying aimed.</td></tr>
+        <tr><td>Follow path</td><td>A node travels along a chosen stroke by a 0 to 1 value, optionally banking and facing along the path. Any drawn line can be a camera track.</td></tr>
+        <tr><td>Parent (weighted)</td><td>Follow another node with a weight, so a camera can be handed from one rig to another by keying weights.</td></tr>
+        <tr><td>Position / rotation only</td><td>Follow just one part of another node's transform.</td></tr>
+      </table></div>
+      <ul>
+        <li>Rig presets: orbit rig, crane, dolly with look-at, handheld (adds noise curves to rotation with a seed).</li>
+        <li>Rig nodes draw as small locators in the work camera view with lines to their children. The camera's path over the frame range can be shown as a motion trail.</li>
+        <li>Bake rig: collapses the hierarchy and constraints into plain keys on the camera for export.</li>
+        <li>Surfaces with Follow View stay attached to their camera through the rig, so a page can travel with a moving camera.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Render camera</summary>
+    <div class="d">
+      <ul>
+        <li>Locked by default. While locked, navigation input in its view moves the <b>view transform</b> only (2D zoom, pan, rotate, flip), which is how a painter moves a canvas.</li>
+        <li>Unlocking requires clicking the padlock and it relocks on file load. An option relocks automatically after 30 seconds without camera edits.</li>
+        <li>Properties: perspective or orthographic, focal length with sensor size (default 35 mm full-frame equivalent), or field of view. Orthographic height. Near and far clip. Focus distance and aperture for depth effects.</li>
+        <li>The resolution gate is drawn as a frame with the outside dimmed. Overscan setting shows area beyond the frame for drawing off-screen.</li>
+        <li>Multiple render cameras are allowed. Camera cut markers on the timeline choose which is active for which frames.</li>
+        <li>Camera shake and 2D post moves (pan, zoom, rotate of the final image) are available as a separate layer so the 3D camera can stay simple.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Work camera and viewport layouts</summary>
+    <div class="d">
+      <ul>
+        <li>Navigation: Alt + left drag orbit, Alt + middle drag pan, Alt + right drag or wheel dolly. Pen equivalents through pen buttons or on-screen nav handles. Two-finger touch gestures.</li>
+        <li><b>F</b> frames the selection (strokes, points, surface, force). <b>A</b> frames everything. The orbit centre moves to the framed target.</li>
+        <li>Shows what the render camera cannot: the render camera's frustum, surfaces, force gizmos with their radii, rig nodes, vector field arrows, the active page.</li>
+        <li>Quick views: front, back, left, right, top, bottom, and Match Render Camera.</li>
+        <li>Bookmarks save and recall work camera positions.</li>
+        <li>Drawing works in the work camera view too, onto the active surface.</li>
+      </ul>
+      <h4>Layouts</h4>
+      <div class="tw"><table>
+        <tr><th>Layout</th><th>Shows</th><th>How</th></tr>
+        <tr><td>Render only</td><td>Render camera, full size</td><td>Default on launch</td></tr>
+        <tr><td>Split</td><td>Both, side by side or stacked, with a draggable divider</td><td>Button or shortcut</td></tr>
+        <tr><td>Work only</td><td>Work camera, full size</td><td>Tap Space over a view to maximise it, tap again to restore</td></tr>
+      </table></div>
+      <p>Each view has its own display options: Looks at full quality or plain lines, guides, onion skin, gizmos, and background. Both views render from one scene state. In split layout, the inactive view updates at a reduced rate while drawing to protect pen latency.</p>
+    </div>
+  </details>
+</section>
+
+<section id="depth">
+  <p class="eyebrow">Space</p>
+  <h2>Depth effects</h2>
+  <p class="lede">Once drawings sit at different distances, distance can change how they look. Far lines can fade into fog or shift colour. Particle lines can go out of focus by spreading their dots, which gives a soft, grainy depth of field that belongs to the drawing.</p>
+  <ul class="gets">
+    <li><b>Fog.</b> Colour and amount by distance, with a curve.</li>
+    <li><b>Depth colour.</b> Hue, saturation, brightness and contrast shifts along a near-to-far gradient.</li>
+    <li><b>Particle focus.</b> Dots expand away from their line the further the line is from the focus distance.</li>
+    <li><b>Focus sphere.</b> Keep a region sharp and let everything outside it loosen and drift.</li>
+  </ul>
+  <details>
+    <summary>Particle depth of field <small>the method from the Dark project, adapted</small></summary>
+    <div class="d">
+      <p>The Dark project's particle system was read for this plan. Its depth of field does not blur and does not enlarge dots. It moves each dot by animated noise, with an amount that grows with distance from a focal plane. That method is adopted here. Dark's formula, from <code>DepthParticles.compute</code>:</p>
+<pre><code>dist       = abs(dot(P - focusPoint, focusNormal))              // distance from the focal plane
+dofT       = max(0, (dist - nearRange) / (farRange - nearRange)) // not clamped above 1
+falloff    = lerp(minJiggle, 1, saturate(dofT)²) + max(0, dofT - 1)   // keeps growing past the far range
+pixelScale = viewDepth / refDistance                              // keeps the spread constant in pixels
+amp        = min(amount * falloff, maxSpread)
+P_out      = P + noise3(seed, phase) * amp * pixelScale</code></pre>
+      <h4>Adaptations for this tool</h4>
+      <ul>
+        <li>The focal plane is the render camera's focus distance by default, with <code>focusNormal</code> the camera's forward axis. A focus target object can be picked instead, and its distance keyed for focus pulls.</li>
+        <li><b>Aperture</b> is the artist-facing name for <code>amount</code>. <b>Focus range</b> is the in-focus band (<code>nearRange</code>). <b>Falloff</b> is <code>farRange</code>.</li>
+        <li>Spread direction: sphere (Dark's behaviour), or disc facing the camera for a more lens-like result. Optional bokeh shape by warping the disc (ring, hexagon).</li>
+        <li>Noise phase follows the Look's grain mode. Hold gives a fixed soft cloud. Boil or flow gives living, grainy blur. Dark animates it continuously.</li>
+        <li><b>Conserve ink</b> lowers each dot's opacity as the spread area grows, so out-of-focus lines get fainter and wider, as real defocus does. Off by default to match Dark, where dots keep full brightness.</li>
+        <li>Optional dot size growth with defocus, off by default.</li>
+        <li>Separate near and far amounts, so foreground blur can be heavier than background blur.</li>
+        <li>Per-Look multiplier and per-layer on/off, so chosen lines can ignore focus.</li>
+        <li>Ribbon and plain styles cannot scatter. They get an approximation: edge softening and opacity falloff by the same <code>falloff</code> value, or true image blur through Forge.</li>
+      </ul>
+      <h4>Also taken from Dark</h4>
+      <ul>
+        <li><b>Vignette as one control.</b> Toward the frame edge: more spread, fewer dots, dimmer. One slider.</li>
+        <li><b>Minimum dot size in pixels</b> so distant dots do not drop out.</li>
+        <li><b>Focus sphere looseness.</b> Inside a radius everything is held sharp. Outside, dots gain extra jitter and curl-noise drift, eased in with a smooth edge. A single keyable Looseness value drives it, which Dark uses for scene transitions.</li>
+      </ul>
+      <p class="callout">Dark has no fog or depth colour on its particles, and no line or stroke system. Those parts below are designed from scratch for this tool.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Fog and depth colour</summary>
+    <div class="d">
+      <ul>
+        <li>Distance is measured from the render camera, either along the view axis (flat fog layers) or radially. A second mode measures height in world Y for ground fog.</li>
+        <li>A <b>depth ramp</b> maps distance between <code>near</code> and <code>far</code> to 0 to 1 through a curve. Everything below reads that one value <code>z</code>.</li>
+        <li><b>Fog:</b> <code>colour = lerp(colour, fogColour, fogAmount(z))</code> and, for renders with alpha, optionally <code>alpha *= 1 − fade(z)</code> so far lines fade to transparent instead of to a colour.</li>
+        <li><b>Depth colour:</b> a gradient over <code>z</code> used as tint, plus curves over <code>z</code> for hue shift, saturation, brightness, contrast and opacity.</li>
+        <li><b>Depth width and density:</b> curves over <code>z</code> that thin lines or drop dots with distance.</li>
+        <li>Applied per dot and per ribbon vertex in the shader, so it works with transparency and needs no depth buffer.</li>
+        <li>All values keyable. Per-layer and per-Look opt out.</li>
+        <li>A depth pass can be rendered alongside the picture for use in Forge, which already has depth-driven nodes.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="export">
+  <p class="eyebrow">Output</p>
+  <h2>Rendering to files</h2>
+  <p class="lede">Render the shot to a numbered PNG sequence with transparency, or a JPG sequence, then turn it into a video. Final renders run frame by frame at full quality, however long each frame takes, so the result is the same every time.</p>
+  <ul class="gets">
+    <li><b>PNG with alpha.</b> Transparent background for compositing.</li>
+    <li><b>JPG.</b> Smaller files with the background colour baked in.</li>
+    <li><b>Video.</b> H.264 and H.265 for sharing, ProRes 4444 when transparency must survive.</li>
+    <li><b>Quality extras.</b> Higher dot counts, anti-aliasing and motion blur for final output only.</li>
+  </ul>
+  <details>
+    <summary>Render settings</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Setting</th><th>Options</th></tr>
+        <tr><td>Range</td><td>All, in/out marks, custom, current frame. Step (every Nth frame).</td></tr>
+        <tr><td>Resolution</td><td>Project size, presets (HD, UHD, square, vertical), percentage, custom. Up to the GPU texture limit, with tiled rendering beyond it.</td></tr>
+        <tr><td>Format</td><td>PNG 8-bit RGBA, PNG 16-bit RGBA, JPG with quality, WebP. EXR later.</td></tr>
+        <tr><td>Alpha</td><td>Straight (default for PNG) or premultiplied. Background on or off.</td></tr>
+        <tr><td>Quality</td><td>Dot density multiplier, supersampling 1× to 4×, ribbon tessellation multiplier.</td></tr>
+        <tr><td>Accumulation passes</td><td>1 to 4096 passes per frame, each with its own repeatable seed. Multiplies the effective dot count. See <a href="#particles">Particle lines</a>.</td></tr>
+        <tr><td>Motion blur</td><td>Off, or N sub-frames averaged across a shutter angle. Works on dots, ribbons, cameras and forces alike.</td></tr>
+        <tr><td>Passes</td><td>Beauty, alpha matte, depth, stroke id, per-layer split.</td></tr>
+        <tr><td>Naming</td><td><code>{project}_{camera}_{pass}.{frame:05}.png</code>, editable template.</td></tr>
+        <tr><td>Colour</td><td>sRGB output. Rendering is done in linear light. Display P3 as an option.</td></tr>
+      </table></div>
+      <h4>How a frame is rendered</h4>
+      <ul>
+        <li>The scene is evaluated at an exact time, <code>frame / fps</code>, never from the wall clock. All randomness is hashed from ids and frame number. Simulated layers and feedback layers are stepped from their start frame.</li>
+        <li>Rendering goes to an off-screen float target (RGBA16F), is resolved, converted, and read back.</li>
+        <li>A render queue holds several jobs (ranges, cameras, sizes). Progress, time remaining, pause and cancel. Failed frames can be re-rendered alone.</li>
+        <li>Playblast: a quick viewport-quality video for timing checks.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Writing files and making video <small>what is reused from Forge</small></summary>
+    <div class="d">
+      <p>Forge's render path was read for this plan. Its approach is sound and is reused: step time deterministically, capture each frame, write numbered PNGs, then encode with ffmpeg.</p>
+      <div class="tw"><table>
+        <tr><th>Piece</th><th>Forge today</th><th>This tool</th></tr>
+        <tr><td>Frame stepping</td><td><code>SequenceNode._render</code> sets <code>RT.time = t0 + i/fps</code> and evaluates</td><td>Same pattern in the engine's <code>renderFrame(time)</code></td></tr>
+        <tr><td>PNG frames</td><td>8-bit RGBA via <code>readPixels</code> and <code>toBlob</code>, posted to <code>/api/sequence/frame</code>, saved as <code>frame_%05d.png</code></td><td>Same, plus 16-bit PNG encoded in a worker</td></tr>
+        <tr><td>JPG frames</td><td>Not present</td><td>Added: <code>toBlob("image/jpeg", quality)</code> over the background</td></tr>
+        <tr><td>Video with ffmpeg</td><td><code>video.build_command()</code>: libx264, libx265 10-bit, ProRes 422 HQ, ProRes 4444 (<code>yuva444p10le</code>, the only one that keeps alpha), BT.709 tags, odd sizes padded</td><td>Reuse the same command builder and quality presets</td></tr>
+        <tr><td>Video in the browser</td><td><code>videoexport.js</code>: WebCodecs <code>VideoEncoder</code> (H.264, VP9 or AV1 fallback) with <code>mp4-muxer</code></td><td>Same, for when no local helper is running</td></tr>
+        <tr><td>Audio</td><td>Rendered offline to WAV and muxed</td><td>Same</td></tr>
+      </table></div>
+      <h4>Where files go</h4>
+      <ul>
+        <li><b>With the local helper</b> (the Forge server, or this tool's own small server): frames are posted to it and written to the project's <code>renders/</code> folder. ffmpeg runs there. This is the full-featured path and the only one that can make ProRes.</li>
+        <li><b>Browser only:</b> the File System Access API writes frames directly into a folder the artist picks (Chrome and Edge). Video is made with WebCodecs. Without that API, frames are delivered as a zip.</li>
+        <li><b>Desktop shell</b> (if adopted, see Architecture): direct file writes and a bundled ffmpeg.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="forge">
+  <p class="eyebrow">Output</p>
+  <h2>Forge link</h2>
+  <p class="lede">Forge already has the post-processing: blur, colour grade, feedback, fluid, kaleidoscope, depth effects and more. This tool does not rebuild those. Its picture is fed into Forge live as a node, so Forge effects can be laid over the drawing while it is still editable, with no pre-render.</p>
+  <ul class="gets">
+    <li><b>Live.</b> Edit a line here and the Forge graph updates.</li>
+    <li><b>With alpha and depth.</b> Forge receives colour, transparency and a depth image.</li>
+    <li><b>Frame accurate.</b> When Forge renders a sequence it asks for exact frames, so output matches.</li>
+    <li><b>Both ways.</b> Forge images can come back as dot sprites, ribbon textures and vector fields.</li>
+  </ul>
+  <details>
+    <summary>Why it should not be a single Forge node, and what to do instead</summary>
+    <div class="d">
+      <p>Agreed that the full tool is too large to live inside one node. The editor needs its own window, panels and timeline. But the <b>renderer</b> can be a node. The plan is to split the tool into two parts from the first day.</p>
+      <div class="flow">
+        <div><b>Engine</b>Document model, animation evaluator, curve bake, GPU renderers. No interface. Takes a document and a time, returns images.</div>
+        <div><b>Editor</b>All panels, tools, gizmos and timeline. Edits the document and asks the engine to draw.</div>
+        <div><b>Forge node</b>Loads the engine only. Renders the document at Forge's current time into textures.</div>
+      </div>
+      <h4>What Forge is, as found</h4>
+      <ul>
+        <li>A node graph on LiteGraph with a raw WebGL2 engine, plain ES modules and no build step, served by a Python FastAPI server on port 8191.</li>
+        <li>Images travel between nodes as <code>IMAGE</code> handles <code>{ tex, width, height, version }</code> on RGBA16F textures. Depth is an ordinary <code>IMAGE</code> conventionally named <code>depth</code>.</li>
+        <li>It has no external live input today (no WebSocket, shared texture, or broadcast path). It does have <code>engine.texFromCanvas(canvas)</code>, which uploads any canvas as RGBA each frame, and custom nodes can be registered with <code>LG.registerNodeType</code>.</li>
+        <li>It has one clock, <code>RT.time</code>, and deterministic sequence rendering. It has no keyframe timeline.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>The node <small>input/particle_drawing</small></summary>
+    <div class="d">
+<pre><code>// registered in Forge as "input/particle_drawing"
+properties: { project: "path or id", camera: "Render Camera", size: "follow project",
+              timeMode: "forge clock" | "own timeline" | "number pin", quality: 1 }
+inputs:     time? (number), any exposed project parameters as number pins
+outputs:    color (IMAGE, premultiplied RGBA), depth (IMAGE), id? (IMAGE)
+
+evaluate(RT) {
+  const t = this.timeFor(RT)                 // exact time, never "latest frame"
+  if (t !== this.lastT || doc.version !== this.lastV) {
+    engine.renderFrame(doc, t, { passes: ["color", "depth"] })   // draws into its own canvases
+    this.color.tex = RT.engine.texFromCanvas(engine.colorCanvas) ; this.color.version++
+    this.depth.tex = RT.engine.texFromCanvas(engine.depthCanvas) ; this.depth.version++
+  }
+}</code></pre>
+      <ul>
+        <li>The engine ships as one ES module file that Forge can import with no build step.</li>
+        <li>The engine draws with its own graphics context into off-screen canvases. Forge copies them in. Textures cannot be shared directly between two contexts in a browser, and one copy per frame at 1080p is cheap.</li>
+        <li><code>canvas</code> upload gives 8 bits per channel. If banding shows in depth, depth is packed across two channels. A 16-bit path through <code>ImageBitmap</code> or pixel readback is the fallback.</li>
+        <li>Because <code>evaluate</code> renders on demand at <code>RT.time</code>, Forge's Sequence → Video node gets exact, repeatable frames.</li>
+        <li><b>Live editing:</b> the editor and Forge run in two tabs on the same origin. The editor sends document changes over a <code>BroadcastChannel</code> (small change messages, not images). The node applies them to its copy of the document and re-renders. A lighter alternative for the first version is a Reload button that re-reads the saved file.</li>
+        <li><b>Exposed parameters.</b> Any property can be marked as exposed in the editor. It appears on the Forge node as a number pin, so a Forge Curve, slider or Audio Reactive node can drive force strength, draw-on head and so on.</li>
+        <li><b>Time modes.</b> Follow Forge's clock, run the project's own timeline looped, or take time from a pin for scrubbing and remapping.</li>
+      </ul>
+      <h4>Back the other way</h4>
+      <ul>
+        <li>A Forge output can be saved into the project as a sprite, ribbon texture, background, or vector field (Forge has a Vector Field Visualizer and noise, fluid and flow nodes that produce RGB fields).</li>
+        <li>Later: a live Forge image as a vector field or sprite source, through the same canvas copy in the opposite direction.</li>
+      </ul>
+      <h4>Combining the two tools over time</h4>
+      <ul>
+        <li>Step 1: the node above. Post effects in Forge, drawing here.</li>
+        <li>Step 2: a Post tab in this tool's Render workspace that embeds a Forge graph and shows its Viewer output, so the artist never leaves.</li>
+        <li>Step 3: selected Forge shader nodes offered as per-layer effects inside this tool, loaded from Forge's shader manifests (<code>.frag</code> plus <code>.js</code>), since those are plain data.</li>
+        <li>Forge's existing <code>input/drawing</code> node is a simple pen node. This engine could replace its insides later so Forge gains vector strokes and Looks.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="format">
+  <p class="eyebrow">Output</p>
+  <h2>File format</h2>
+  <p class="lede">A project saves as one file that is really a zip. Inside is a readable description of everything, plus compact data files for the heavy point data and the images used. Nothing is locked in: the description is plain JSON with a published schema, so converting to other formats is straightforward.</p>
+  <details>
+    <summary>Package layout and schema</summary>
+    <div class="d">
+<pre><code>myshot.pdraw            (zip, stored uncompressed for fast save; can also be an open folder)
+├─ project.json         everything except bulk arrays. human-readable, versioned
+├─ buffers/
+│   ├─ strokes-0001.bin little-endian typed arrays: positions, raw samples, channel keys
+│   └─ fields-0001.bin  vector field grids
+├─ assets/              sprites, textures, reference images, audio (original files)
+├─ thumbs/              preview.png, per-drawing thumbnails
+└─ history/             optional undo journal</code></pre>
+<pre><code>{
+  "format": "particle-drawing", "version": "1.0",
+  "settings": { "fps": 24, "frames": 240, "width": 1920, "height": 1080, "background": [1,1,1,1],
+                "unitsPerPixelAtHome": 1 },
+  "nodes": [                                   // one flat list. hierarchy by parent id
+    { "id": "n1", "type": "camera", "name": "Render Camera", "parent": "g3", "locked": true,
+      "transform": { "t": [0,0,2000], "r": [0,0,0], "s": [1,1,1], "order": "XYZ" },
+      "projection": "perspective", "focalLength": 35, "focusDistance": 2000, "aperture": 0 },
+    { "id": "s1", "type": "surface", "shape": "plane", "name": "Home Plane", "transform": {…} },
+    { "id": "g3", "type": "group", "name": "Orbit Group", "transform": {…},
+      "constraints": [ { "type": "lookAt", "target": "k12", "weight": 1 } ] },
+    { "id": "f1", "type": "force", "kind": "wave", "target": "both", "timing": "afterDrawn",
+      "strength": 12, "radius": 600, "wavelength": 80, "speed": 0, … }
+  ],
+  "layers": [ { "id": "L1", "name": "Rough", "drawings": [ { "start": 12, "length": 2, "strokes": ["k12","k13"] } ] } ],
+  "strokes": [
+    { "id": "k12", "kind": "ink", "surface": "s1", "look": "lk1", "color": [0.1,0.1,0.12,1], "seed": 88213,
+      "curve": { "type": "bezier", "closed": false, "count": 14,
+                 "points": { "buffer": 0, "offset": 0, "stride": 36 } },         // anchor, in, out as xyz
+      "raw":   { "buffer": 0, "offset": 504, "count": 612, "layout": "x y z pressure tiltX tiltY twist t" },
+      "channels": { "width": { "keys": [[0,2.1],[0.4,9.5],[1,1.2]], "interp": "bezier" }, "hue": {…} },
+      "reveal": { "mode": "segment", "segLength": 0.3, "direction": "forward", "shape": "crv7" },
+      "dash": null, "echo": { "count": 8, "timeOffset": 6, "forceSteps": 1 } }
+  ],
+  "looks":  [ { "id": "lk1", "name": "Chalk", "styles": [ { "type": "particles", "density": 0.8, "profileA": "crv1", "profileB": "crv2", "sprite": "a3", "grain": { "mode": "boil", "hold": 2 } } ] } ],
+  "curves": [ { "id": "crv1", "keys": [[0,0,0,0],[0.5,1,0,0],[1,0,0,0]] } ],     // shared curve assets: t, v, inTan, outTan
+  "tracks": [ { "target": "k12", "path": "reveal.head", "keys": [ { "t": 24, "v": 0, "out": "auto" }, { "t": 60, "v": 1.3, "in": "flat" } ] } ],
+  "fields": [ … ], "assets": [ { "id": "a3", "file": "assets/dot_soft.png" } ],
+  "buffers": [ { "file": "buffers/strokes-0001.bin", "byteLength": 1048576 } ]
+}</code></pre>
+      <ul>
+        <li>The layout follows glTF's idea: JSON for structure, binary buffers for arrays, referenced by offset. Many tools and people already understand it.</li>
+        <li>Every object has a permanent id. Names are free text.</li>
+        <li><code>version</code> uses major.minor. A migration function exists for each step. Unknown fields are kept on load and written back on save, so older builds do not destroy newer data.</li>
+        <li>A JSON Schema file is published with the tool and used to validate on load.</li>
+        <li>Small projects can save as a single <code>.json</code> with arrays inline, for diffing and hand editing.</li>
+        <li>Brushes, Looks, fields and rigs export as small standalone preset files in the same notation.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Conversions planned</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Format</th><th>Direction</th><th>What carries</th></tr>
+        <tr><td>SVG</td><td>Out, in</td><td>Strokes projected through a camera as paths with variable width outlined. Import paths as strokes on the active surface.</td></tr>
+        <tr><td>USD (BasisCurves)</td><td>Out</td><td>The closest match: Bézier and NURBS curves with per-point widths and colours, hierarchy, cameras, animation as time samples.</td></tr>
+        <tr><td>glTF / GLB</td><td>Out</td><td>Ribbons as meshes with textures, cameras, node animation.</td></tr>
+        <tr><td>Blender Grease Pencil</td><td>Out, in</td><td>Through a small Blender import script reading the JSON: strokes with pressure, layers, frames.</td></tr>
+        <tr><td>Alembic curves</td><td>Out</td><td>Through the Blender or USD route, for Maya and Houdini.</td></tr>
+        <tr><td>After Effects</td><td>Out</td><td>Camera and nulls as a script. Shape paths with trim-path keys for draw-on.</td></tr>
+        <tr><td>CSV / plain JSON</td><td>Out</td><td>Baked polylines with all channels per sample, per frame if wanted. For custom pipelines.</td></tr>
+        <tr><td>Image sequences</td><td>In</td><td>Reference layers. Not vectorised.</td></tr>
+      </table></div>
+    </div>
+  </details>
+</section>
+
+<section id="arch">
+  <p class="eyebrow">Build</p>
+  <h2>Architecture</h2>
+  <p class="lede">Recommendation: build it for the web, in TypeScript on WebGPU, with an optional thin desktop wrapper. That gives enough graphics power for millions of dots, keeps the Forge link simple because Forge is also a web app, and means the artist opens a link to use it.</p>
+  <details open>
+    <summary>Web or Rust <small>the platform decision</small></summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th></th><th>Web (TypeScript + WebGPU)</th><th>Native (Rust + wgpu)</th></tr>
+        <tr><td>Particle rendering</td><td>WebGPU has compute shaders and instancing. The GPU does the heavy work either way, so speed is close to native.</td><td>Same GPU features through wgpu. Slightly more headroom and control.</td></tr>
+        <tr><td>Pen feel</td><td>Good in Chrome and Edge with coalesced and predicted events. A frame or so more latency than native at worst.</td><td>Best possible. Direct tablet APIs.</td></tr>
+        <tr><td>Interface</td><td>Dope sheet, curve editor, outliner, docking panels are ordinary web interface work, with mature libraries.</td><td>The largest cost. Every panel is built by hand in an immediate-mode toolkit. Months of extra work.</td></tr>
+        <tr><td>Forge link</td><td>Direct. Same language, same page, canvas copy.</td><td>Needs a bridge (shared memory or streaming). Much harder.</td></tr>
+        <tr><td>Files and video</td><td>Limited in a plain browser. Solved by the local helper or a desktop wrapper.</td><td>Unrestricted.</td></tr>
+        <tr><td>Reach</td><td>Any machine with a current browser. Nothing to install.</td><td>Per-platform builds.</td></tr>
+      </table></div>
+      <p><b>Decision proposed:</b> web. The work that decides performance here runs on the GPU, where the web gives up very little. The interface is the larger half of the project and is far faster to build for the web. Rust is kept available in two places where it pays:</p>
+      <ul>
+        <li><b>Rust compiled to WebAssembly</b> for CPU-heavy pieces if profiling shows a need: curve fitting, resampling, BVH building, PNG encoding. These are written behind plain interfaces so they can be swapped without touching anything else.</li>
+        <li><b>A Tauri desktop wrapper</b> (a small Rust shell around the same web app) for direct file access, a bundled ffmpeg, and tablet driver quirks. Adopted only if the browser version proves limiting.</li>
+      </ul>
+      <p>The spike in the first build phase tests the two real risks, pen latency and dot throughput, before anything else is built. If either fails its target, the decision is revisited then, with little lost.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Stack and module layout</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Concern</th><th>Choice</th><th>Why</th></tr>
+        <tr><td>Language, build</td><td>TypeScript, Vite</td><td>Types for a large document model. Fast reloads.</td></tr>
+        <tr><td>Graphics</td><td>WebGPU, shaders in WGSL, written directly against the API with a thin in-house layer</td><td>The renderers are custom (curve textures, instanced dots, ribbon expansion, compute bake). A scene-graph library would be in the way. A small maths library (gl-matrix or similar) covers matrices.</td></tr>
+        <tr><td>Fallback</td><td>WebGL2 path with reduced features (no compute: curve bake and force iteration on CPU, lower dot budget)</td><td>Safari and older machines. Built after the WebGPU path, sharing shader logic where possible.</td></tr>
+        <tr><td>Interface</td><td>React with a small external store (Zustand), canvas-drawn timeline and curve editors</td><td>Panels are standard interface work. The timeline views draw thousands of keys and need their own canvas rendering.</td></tr>
+        <tr><td>Docking</td><td>A docking layout library (Dockview or FlexLayout)</td><td>Saves weeks.</td></tr>
+        <tr><td>Workers</td><td>Curve fit, resample, BVH, file encode and decode, PNG encode</td><td>Keeps the pen thread free.</td></tr>
+        <tr><td>Storage</td><td>OPFS for autosave, File System Access API for projects, zip via fflate</td><td></td></tr>
+        <tr><td>Mesh import</td><td>glTF loader, three-mesh-bvh-style BVH (own or adapted)</td><td></td></tr>
+        <tr><td>Tests</td><td>Vitest for model and maths, image-comparison tests for renderers, Playwright for interface flows</td><td></td></tr>
+      </table></div>
+<pre><code>packages/
+  core/      document model, ids, commands (undo), schema, migrations, serialisation      (no DOM, no GPU)
+  curves/    bezier, nurbs, fitting, resampling, arc-length, channel curves, keyframe evaluator
+  engine/    scene evaluation at time t, curve bake, forces, renderers, passes, renderFrame()   (GPU, no interface)
+  editor/    panels, tools, gizmos, timeline, input handling
+  io/        file package, import and export converters, sequence and video writers
+  forge-node/  the LiteGraph node wrapping engine/, built to a single ES module
+  server/    optional local helper: file writes and ffmpeg (can be Forge's FastAPI server with two added routes)</code></pre>
+      <p><code>core</code>, <code>curves</code> and <code>engine</code> never import from <code>editor</code>. That rule is what makes the Forge node, headless rendering and tests possible.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Render pipeline <small>from document to pixels</small></summary>
+    <div class="d">
+      <div class="flow">
+        <div><b>1 Evaluate</b>Keyframes, constraints and hierarchy at time t. Produces matrices and property values.</div>
+        <div><b>2 Bake curves</b>Each visible stroke to K samples: position, tangent, side, normal, channels, age. Float textures.</div>
+        <div><b>3 Deform</b>Smears, stroke-level forces and echo iterations on the baked samples. Compute pass.</div>
+        <div><b>4 Draw</b>Dots and ribbons expand in the vertex stage from the baked textures. Particle-level forces, grain, depth spread.</div>
+        <div><b>5 Composite</b>Layers, blend modes, onion skin, feedback, background.</div>
+        <div><b>6 Output</b>Screen, picking buffer, render target for files, or Forge.</div>
+      </div>
+      <h4>Curve bake</h4>
+      <ul>
+        <li>One row of a texture atlas per stroke (or several rows for long strokes). Sample count per stroke is chosen from its length and curvature, between 8 and 1024.</li>
+        <li>Samples are spaced by arc length, so <code>u</code> maps linearly to texture coordinate and the vertex stage needs one filtered lookup.</li>
+        <li>Frames use rotation-minimising transport along the curve, seeded from the surface normal, so the side vector never flips.</li>
+        <li>Static strokes are baked once and cached. Only strokes whose curve, channels, transform inputs or forces changed are re-baked. Rigid transforms are applied as a matrix in the vertex stage and need no re-bake.</li>
+        <li>Channel curves are baked into the same rows. Lookup tables for profiles, response curves and falloffs share one small atlas.</li>
+      </ul>
+      <h4>Budgets</h4>
+      <div class="tw"><table>
+        <tr><th>Item</th><th>Target</th></tr>
+        <tr><td>Pen to pixel</td><td>Under 20 ms at 60 Hz</td></tr>
+        <tr><td>Interactive frame</td><td>16 ms with 2 million dots, 5,000 strokes, at 1080p</td></tr>
+        <tr><td>Strokes per project</td><td>100,000 stored, 10,000 visible at once</td></tr>
+        <tr><td>Pen-up processing</td><td>Under 50 ms in a worker, never blocking</td></tr>
+        <tr><td>Open a 50 MB project</td><td>Under 2 seconds</td></tr>
+        <tr><td>Offline frame at 4K, 8 million dots, 8 motion blur samples</td><td>Under 2 seconds</td></tr>
+      </table></div>
+    </div>
+  </details>
+  <details>
+    <summary>Document model and editing rules</summary>
+    <div class="d">
+      <ul>
+        <li>One document object, plain data, matching the file schema. The interface reads it through selectors. Nothing else holds state that matters.</li>
+        <li>All changes go through commands. A command lists the ids it touched, which drives undo, autosave, cache invalidation and change messages to the Forge node.</li>
+        <li>Properties are addressed by path string (<code>"reveal.head"</code>). The same paths are used by the inspector, by animation tracks, by exposed Forge pins, and by presets.</li>
+        <li>A property registry describes every property once: type, range, default, unit, whether keyable, interface widget. The inspector, the timeline row list and the file schema are generated from it.</li>
+        <li>Evaluation is a pure function of document and time. No hidden state, except for layers marked simulated or feedback, which declare their start frame and are cached.</li>
+        <li>Determinism test in continuous integration: render frame 50 directly and render frames 0 to 50 in order, then compare.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section id="roadmap">
+  <p class="eyebrow">Build</p>
+  <h2>Build order</h2>
+  <p class="lede">Each phase ends with something an artist can use and comment on. The riskiest technical questions are answered first.</p>
+  <ol class="steps">
+    <li><div><b>Proof of feel</b><p>A blank page, one brush, pressure to width, particle Look with cross-section curve and grain. Measures pen latency and dot throughput on the artist's machine. Decides web against native for good.</p></div></li>
+    <li><div><b>Drawing tool</b><p>Stroke storage with raw recording, curve fit, dynamics grid with response curves, colour, eraser, undo, save and load, view zoom, rotate and flip. Ribbon and plain Looks. Look shelf.</p></div></li>
+    <li><div><b>Frame-by-frame animation</b><p>Layers, drawings, holds, Frames tab, onion skin, playback, flip keys. PNG and JPG sequence render and video. At this point it is a usable, simple TVPaint-style tool with a new kind of line.</p></div></li>
+    <li><div><b>Curve editing</b><p>Point selection, manipulator, resample and reduce, Bézier and NURBS switch, per-line channel curve editing, outliner, groups, symmetry effects.</p></div></li>
+    <li><div><b>Keys and draw-on</b><p>Property keying, dope sheet, curve view, Animate On dialog with redo, segment reveal with shape curve, dashes.</p></div></li>
+    <li><div><b>3D space</b><p>Work camera, split views, camera lock, surfaces (plane, sphere, cylinder), follow-view page, depth move with compensation, re-parenting, groups and camera rigs with look-at.</p></div></li>
+    <li><div><b>Forces and echoes</b><p>Gravity, swirl, noise, wave, vector field with paint mode and image import. Targets and timing. Echo copies. Then the extended catalogue.</p></div></li>
+    <li><div><b>Smear and depth</b><p>Smear brush with pick-up and animated replay. Fog, depth colour, particle depth of field, focus sphere.</p></div></li>
+    <li><div><b>Forge link</b><p>Engine packaged as a module, the Forge node with colour and depth outputs, exposed parameters, live update between tabs.</p></div></li>
+    <li><div><b>Meshes and finish</b><p>Imported 3D objects as surfaces, deforming-mesh binding, simulated mode, feedback trails, exports to SVG, USD and Blender, WebGL2 fallback, keymap editor, preset library.</p></div></li>
+  </ol>
+  <details>
+    <summary>What each phase must prove before the next begins</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Phase</th><th>Exit test</th></tr>
+        <tr><td>1</td><td>Artist draws for ten minutes and reports no lag. 2 million dots hold 60 frames per second. Raw pen data confirmed complete at tablet rate.</td></tr>
+        <tr><td>2</td><td>A drawing saved, closed and reopened is pixel identical. Changing the dynamics grid after drawing updates old strokes.</td></tr>
+        <tr><td>3</td><td>A 48-frame cycle drawn, flipped, and rendered to PNG with alpha that composites cleanly in another program.</td></tr>
+        <tr><td>4</td><td>A 2,000-point stroke reduced to 20 points stays within 1 pixel of the original, with pressure intact.</td></tr>
+        <tr><td>5</td><td>Fifty lines sequenced one after another, then retimed in the dope sheet, then redone with different settings in under a minute.</td></tr>
+        <tr><td>6</td><td>A drawing built from three camera angles on three planes, then a rigged orbit rendered around it.</td></tr>
+        <tr><td>7</td><td>Two waves producing a stable interference pattern that scrubs backward identically. An eight-copy echo at full frame rate.</td></tr>
+        <tr><td>8</td><td>A smear recorded, then played back by animating its head, matching what was seen when it was drawn.</td></tr>
+        <tr><td>9</td><td>A Forge Sequence → Video render through the node matches this tool's own render frame for frame.</td></tr>
+        <tr><td>10</td><td>Strokes drawn on an animated character stay attached through its motion.</td></tr>
+      </table></div>
+    </div>
+  </details>
+</section>
+
+<section id="extras">
+  <p class="eyebrow">Build</p>
+  <h2>Things not yet asked for</h2>
+  <p class="lede">These were not in the brief but are likely to be wanted once the tool is in use. Each is placed in a phase above or marked later. Strike any that are not wanted.</p>
+  <details open>
+    <summary>Additions already folded into this plan</summary>
+    <div class="d">
+      <ul>
+        <li>Raw pen recording kept forever, so dynamics and resampling are reversible.</li>
+        <li>Boil mode for grain: noise that changes every N frames, as a hand-drawn line shot on twos does.</li>
+        <li>Loop mode for grain and forces, for seamless cycles.</li>
+        <li>As-drawn timing for draw-on, replaying the real speed of the hand.</li>
+        <li>View rotate, zoom and flip that never touch the camera.</li>
+        <li>Stabiliser, pressure calibration, eraser-end support, palm rejection.</li>
+        <li>Eraser modes that cut vectors cleanly.</li>
+        <li>Reference image and video layers for rotoscoping. Audio layers with scrubbing.</li>
+        <li>Motion blur by sub-frame accumulation.</li>
+        <li>Render passes: depth, matte, per layer.</li>
+        <li>Picking by id buffer so particle lines are easy to select.</li>
+        <li>Soft selection and sculpt brushes for strokes.</li>
+        <li>Stroke channel link on forces, so the pen decides which parts respond.</li>
+        <li>Recall force, which reassembles scattered ink.</li>
+        <li>Look-at and follow-path constraints. Any stroke as a camera track.</li>
+        <li>Exposed parameters as Forge pins.</li>
+        <li>Autosave, crash recovery, incremental versions, undo history panel.</li>
+      </ul>
+    </div>
+  </details>
+  <details>
+    <summary>Candidates for later</summary>
+    <div class="d">
+      <div class="tw"><table>
+        <tr><th>Idea</th><th>Why it might matter</th></tr>
+        <tr><td>Fills</td><td>Closed strokes filled with colour, texture or scattered dots. Character work usually needs areas as well as lines.</td></tr>
+        <tr><td>Inbetweening</td><td>Interpolate between two drawings stroke by stroke. Vectors make this possible where pixels do not.</td></tr>
+        <tr><td>Stroke instancing</td><td>Linked copies of a group that update together, for repeated elements and crowds.</td></tr>
+        <tr><td>Paper and grain texture</td><td>A texture that modulates dot density or ribbon alpha in screen or surface space, for tooth.</td></tr>
+        <tr><td>Masks and mattes</td><td>One layer reveals or hides another.</td></tr>
+        <tr><td>Text</td><td>Type converted to strokes, so titles can draw on and take forces.</td></tr>
+        <tr><td>Trace image to strokes</td><td>Vectorise a scanned drawing into editable strokes.</td></tr>
+        <tr><td>Audio-driven keys</td><td>Bake sound level into any property curve.</td></tr>
+        <tr><td>Expressions and links</td><td>Drive one property from another with a small formula.</td></tr>
+        <tr><td>Stereo and 360 output</td><td>Drawing inside a sphere already works. Rendering an equirectangular or stereo pair makes it a VR piece.</td></tr>
+        <tr><td>VR drawing</td><td>The same document drawn into from a headset, joining up with Magic Fingers.</td></tr>
+        <tr><td>Collaboration</td><td>Two people in one project. The command-based model leaves room for it.</td></tr>
+        <tr><td>iPad</td><td>Safari supports WebGPU and Pencil pressure. Needs a touch-first layout pass.</td></tr>
+        <tr><td>Scripting</td><td>A small console that runs commands on the document, for batch work and generative setups.</td></tr>
+        <tr><td>Light and shading on ribbons</td><td>Normal-mapped ribbons lit by scene lights.</td></tr>
+        <tr><td>Wide-gamut and EXR</td><td>For pipelines that grade later.</td></tr>
+      </table></div>
+    </div>
+  </details>
+</section>
+
+<section id="questions">
+  <p class="eyebrow">Build</p>
+  <h2>Open questions</h2>
+  <p class="lede">The plan makes a default choice for each of these so that building can start. Each is cheap to change now and costly to change later.</p>
+  <div class="tw"><table>
+    <tr><th>Question</th><th>Default assumed</th><th>Needs an answer by</th></tr>
+    <tr><td>Which tablet and computer does the artist use?</td><td>Windows, Wacom, Chrome or Edge, desktop GPU</td><td>Phase 1</td></tr>
+    <tr><td>Is frame-by-frame redrawing or keyed draw-on the main way of working?</td><td>Both, with frame-by-frame built first</td><td>Phase 3</td></tr>
+    <tr><td>Bézier or NURBS as the default for new strokes?</td><td>Bézier with automatic handles</td><td>Phase 4</td></tr>
+    <tr><td>Should the TVPaint-style keymap be the default everywhere, or only in the Draw workspace?</td><td>Draw workspace only, Maya keys elsewhere</td><td>Phase 2</td></tr>
+    <tr><td>When the camera orbits, should a new page be made automatically on the first stroke?</td><td>Yes, with Follow View on</td><td>Phase 6</td></tr>
+    <tr><td>Are stateless forces enough, or is simulated momentum needed early?</td><td>Stateless first, simulated in the last phase</td><td>Phase 7</td></tr>
+    <tr><td>Is a second machine or browser tab acceptable for Forge, or must it be one window?</td><td>Two tabs first, embedded later</td><td>Phase 9</td></tr>
+    <tr><td>Is installing a small local helper acceptable for file output and ProRes?</td><td>Yes, reusing the Forge server</td><td>Phase 3</td></tr>
+    <tr><td>What onion skin count should a new project start with?</td><td>3 back, 0 ahead, adjustable to 10 each way</td><td>Phase 3</td></tr>
+    <tr><td>What is the tool called?</td><td>Particle Drawing, from the project folder</td><td>Any time</td></tr>
+  </table></div>
+  <p class="cap">Sources read for this plan: the Magic Fingers force library and brushes, the Dark depth-particle system, and the Forge design document and code. Where this plan says a reference project does something, that was checked in its files. Where a reference did not contain what was expected, the section says so.</p>
+</section>
+</main>
+</div>
+
+<script>
+(function(){
+  // drop-downs: open or close all
+  var btn=document.getElementById('allbtn'),open=false;
+  btn.addEventListener('click',function(){open=!open;
+    document.querySelectorAll('details').forEach(function(d){d.open=open});
+    btn.textContent=open?'Close every drop-down':'Open every drop-down'});
+  // contents rail highlight
+  var links=[].slice.call(document.querySelectorAll('nav a.l'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){
+      links.forEach(function(l){l.classList.toggle('on',l.getAttribute('href')==='#'+e.target.id)})}})},{rootMargin:'-10% 0px -80% 0px'});
+    document.querySelectorAll('main section').forEach(function(s){io.observe(s)});
+  }
+
+  // hero sketch: strokes kept as points, drawn as seeded dots along segments
+  var cv=document.getElementById('demo'),cx=cv.getContext('2d'),strokes=[],cur=null,dist='centre',boil=false,frame=0,W=0,H=0,dpr=1,raf=0;
+  function hash(n){n=(n^61)^(n>>>16);n=n+(n<<3);n^=n>>>4;n=Math.imul(n,0x27d4eb2d);n^=n>>>15;return (n>>>0)/4294967296}
+  function across(r,i){
+    if(dist==='even')return 2*r-1;
+    if(dist==='edges')return Math.sin(Math.PI*(r-.5));
+    return (r+hash(i*7+3)+hash(i*13+5))*2/3-1;
+  }
+  function ink(){var s=getComputedStyle(document.documentElement);return [s.getPropertyValue('--ink').trim(),s.getPropertyValue('--blue').trim()]}
+  function size(){dpr=Math.min(2,window.devicePixelRatio||1);var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);draw()}
+  function seedStroke(){
+    var pts=[],n=140;
+    for(var i=0;i<=n;i++){var t=i/n,x=W*(.08+.84*t),y=H*.5+Math.sin(t*Math.PI*2.2)*H*.26*(1-.3*t)+Math.sin(t*19)*4;
+      pts.push({x:x,y:y,w:5+26*Math.pow(Math.sin(t*Math.PI),1.4)})}
+    return {pts:pts,seed:11,col:0};
+  }
+  function draw(){
+    cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);var cols=ink(),ph=boil?Math.floor(frame/5)*977:0;
+    strokes.forEach(function(s){
+      cx.fillStyle=cols[s.col];var p=s.pts,id=s.seed*7919+ph;
+      for(var k=1;k<p.length;k++){
+        var a=p[k-1],b=p[k],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);if(L<.01)continue;
+        var nx=-dy/L,ny=dx/L,wm=(a.w+b.w)/2,n=Math.ceil(L*wm*.55);
+        for(var j=0;j<n;j++){
+          var i=id+k*131+j*17,t=(j+hash(i))/n,v=across(hash(i+1),i),w=(a.w+(b.w-a.w)*t)/2;
+          var jx=(hash(i+2)-.5)*1.6,jy=(hash(i+4)-.5)*1.6;
+          cx.fillRect(a.x+dx*t+nx*v*w+jx,a.y+dy*t+ny*v*w+jy,1.15,1.15);
+        }
+      }
+    });
+  }
+  function loop(){frame++;if(boil){if(frame%5===0)draw();raf=requestAnimationFrame(loop)}else raf=0}
+  function pos(e){var r=cv.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+  cv.addEventListener('pointerdown',function(e){cv.setPointerCapture(e.pointerId);var p=pos(e);
+    cur={pts:[{x:p.x,y:p.y,w:6}],seed:strokes.length*3+29,col:strokes.length%2,lt:e.timeStamp};strokes.push(cur);e.preventDefault()});
+  cv.addEventListener('pointermove',function(e){if(!cur)return;var p=pos(e),l=cur.pts[cur.pts.length-1],d=Math.hypot(p.x-l.x,p.y-l.y);if(d<2.5)return;
+    var w;if(e.pointerType==='pen'&&e.pressure>0)w=3+34*e.pressure;
+    else{var sp=d/Math.max(1,e.timeStamp-cur.lt);w=Math.max(4,30-sp*14)}
+    cur.lt=e.timeStamp;cur.pts.push({x:p.x,y:p.y,w:l.w+(w-l.w)*.3});draw()});
+  function up(){cur=null}
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  function seg(id,fn){var box=document.getElementById(id);box.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+    box.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});fn(b.dataset.v)})}
+  seg('segDist',function(v){dist=v;draw()});
+  seg('segBoil',function(v){boil=v==='boil';if(boil&&!raf)raf=requestAnimationFrame(loop);draw()});
+  document.getElementById('demoClear').addEventListener('click',function(){strokes=[];draw()});
+  window.addEventListener('resize',function(){var first=strokes.length===1&&strokes[0].seed===11;size();if(first){strokes=[seedStroke()];draw()}});
+  if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+  size();strokes=[seedStroke()];draw();
+})();
+</script>
