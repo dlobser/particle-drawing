@@ -274,6 +274,8 @@ class WebGpuEngine implements Engine {
   private forcedBakes = new Set<Id>();
   private forceAllBakes = false;
   private autoBakes = new Map<string, Id[]>();
+  /** An automatic bake has strokes waiting to be folded in (redraw when the view becomes idle). */
+  private autoPending = false;
   private lastMotion = -1e9;
   private lastActivity = 0;
   private lastCam = { key: '', frame: NaN };
@@ -947,6 +949,7 @@ class WebGpuEngine implements Engine {
     if (!isCanvas) return out;
     const budget = Number(readParam(scene.settings as unknown as Record<string, unknown>, 'settings', 'render.autoBakeBudget') ?? 2e6);
     const over = this.stats.dots > budget;
+    this.autoPending = false;
     doc.layers.forEach((layer) => {
       if (layer.autoBake !== true || layer.visible === false) return;
       const drawing = drawingAt(layer, scene.frame);
@@ -958,7 +961,7 @@ class WebGpuEngine implements Engine {
       if (!strokes || ((idle || over) && (strokes.length !== all.length || strokes.some((s, i) => s !== all[i])))) {
         strokes = [...all];
         this.autoBakes.set(key, strokes);
-      }
+      } else if (strokes.length !== all.length || strokes.some((s, i) => s !== all[i])) this.autoPending = true;
       if (strokes.length) {
         out.push({ id: `auto:${key}`, name: `Auto: ${layer.name}`, layer: layer.id, kind: 'view', scope: 'drawing', strokes, frames: [drawing.start, drawing.start + drawing.length - 1], resolution: 1 });
       }
@@ -1029,7 +1032,7 @@ class WebGpuEngine implements Engine {
     if (isCanvas) {
       this.bakeStates = states;
       this.bakeImages.retain(new Set(records.map((r) => r.id).concat(readBakes(doc).map((r) => r.id))));
-      if (waiting || this.autoBakes.size) this.scheduleRedraw(Math.max(50, this.lastActivity + idleMs - now + 20));
+      if (waiting || this.autoPending) this.scheduleRedraw(Math.max(50, this.lastActivity + idleMs - now + 20));
     }
     return { exclude, draws };
   }

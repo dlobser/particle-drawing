@@ -190,3 +190,28 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **(Echo) Copies are scene strokes, not instance matrices**, because each copy has its own time, forces and
   channel multipliers; matrices alone could not express that. Copies re-bake every frame.
 - **(Feedback) Built as a standalone pass**, not wired: per-layer targets are not in the engine yet.
+- **(Render) Draw groups replace per-style-per-layer draws**: items in global order (stroke, then Look stack,
+  then copies) merge into one instanced draw while layer, style type and blend stay the same. Stacked Looks
+  interleave correctly; a scene of plain strokes still costs one draw per style per layer.
+- **(Render) Layers composite through a target only when needed** (opacity < 1, blend, erase styles);
+  otherwise they draw straight into the frame (pass-through), which keeps the common case free.
+- **(Render) Accumulation is per layer, pass-outer**: each pass renders every layer into a scratch
+  rgba16float target (normal blending inside the pass) and adds it to that layer's accumulator; layers
+  composite once at the end. With spread shutter each pass re-evaluates the scene at its sub-frame time.
+  Canvas renders accumulate only in progressive mode; final renders (`final: true`) use the passes.
+- **(Render) passSeed = 0 for a plain single pass** so turning accumulation off gives exactly the old look;
+  with N > 1 every pass, including the first, uses hash(projectSeed ^ accSeed, k).
+- **(Render) Ribbon V mirror = flip (V -> 1 - V)**; three-slice cap lengths are fractions of the tile length;
+  head-locked puts U = 1 at the draw-on head. Ribbons read draw-on/dash per fragment and clip their stations to
+  the forward/reverse reveal range so caps sit on the head; from/to-centre reveals clip per pixel only.
+- **(Render) Ribbon stations are computed in a compute pass** (view space, one per station) so each of the 54
+  vertices of a piece reads a few precomputed stations instead of re-sampling the curve.
+- **(Render) Bake images are GPU-only** (not saved): records live in `doc.bakes`, images re-render on demand
+  after load. View bakes are rendered in frame space through the render camera so 2D pan/zoom/rotate do not
+  invalidate them; the frame enters the key only when the content varies with time.
+- **(Render) Auto bake is engine state** (per layer + drawing, not a document record), folding strokes after
+  `render.autoBakeIdle` seconds without edits, or immediately over `render.autoBakeBudget` dots.
+- **(Render) Level of detail detection lives in the engine** (canvas camera change on the same frame, or
+  non-structural stroke/node invalidations), so no editor code has to report "moving".
+- **(Render) Onion ghosts keep their own cache** (not the bake image cache): their key already depends on
+  view, epoch and bake versions; merging was not needed for correctness.

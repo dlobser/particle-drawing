@@ -252,9 +252,16 @@ Stroke, Animate, Render, Help, then any new menu names.
 
 ### 6. Render styles (`src/engine/styles/*.style.ts`)
 
-A style turns baked curve data + look params into draws. The engine calls `prepare(items)` once per
-frame (items in draw order, already filtered to Looks containing this style type) and
-`encode(pass, frameBindGroup, layerIndex)` once per layer.
+A style turns baked curve data + look params into draws. The engine calls `prepare(items, frame)` once per
+prepared picture (items in global draw order, already filtered to this style type; `frame.vp/size` give the
+camera), optional `compute(encoder, frameBindGroup)` before any render pass, then
+`encodeGroup(pass, frameBindGroup, group, format)` for each of its draw groups. **Draw groups**
+(`passes/drawList.ts`): per layer, strokes in order; per stroke the Look's styles in stack order (each over
+all copies); consecutive items with the same layer, style type and blend share `item.group` = one draw. Use
+`runsByGroup(items, counts)` to map groups to instance ranges, and `PipelineSet` (`gpu/records.ts`)
+because a group may be drawn into the canvas format, the rgba16float layer / pass targets or a bake
+texture. `prepare` can run several times per frame (onion ghosts, bakes, shutter passes), each followed
+by its own submit.
 
 ```ts
 // src/engine/styles/ribbon.style.ts  (+ src/core/properties/ribbonStyle.props.ts, owner 'style:ribbon')
@@ -264,22 +271,29 @@ class RibbonRenderer implements StyleRenderer {
   constructor(private gpu: GpuShared) { /* build pipeline: layout [gpu.frameLayout, own group 1],
      shader = gpu.commonWgsl + your code; group(1) binding(0) is your StrokeRec array */ }
   prepare(items: StyleItem[]) { /* write StrokeRec per item (gpu/records.ts), upload params */ }
-  encode(pass: GPURenderPassEncoder, frame: GPUBindGroup, layer: number) { /* draw runs */ }
+  encodeGroup(pass: GPURenderPassEncoder, frame: GPUBindGroup, group: number, format: GPUTextureFormat) { /* one draw */ }
   instanceCount() { return 0; }
   destroy() {}
 }
 registerRenderStyle({ id: 'ribbon', label: 'Ribbon', order: 30, createRenderer: (g) => new RibbonRenderer(g) });
 ```
 
-Shared GPU data (group 0, see `shaders/common.wgsl.ts`): `F` frame uniform (view, proj with the 2D
-view folded in, viewport, pxScale = canvas px per unit at w = 1, time, frame, fps, passSeed),
+Shared GPU data (group 0, see `shaders/common.wgsl.ts`; visible to compute too): `F` frame uniform (view, proj
+with the 2D view and the accumulation jitter folded in, viewport, pxScale = canvas px per unit at w = 1,
+time, frame, fps, passSeed, alphaScale (every style multiplies opacity by it), dotScale and dotAlpha
+(particles: accumulation dot size, level-of-detail compensation)); use `recPassSeed(rec)` (0 for records
+with `StrokeRec.flags` bit 1 = outside the accumulation scope),
 `samples` (all baked strokes, 6 x vec4 per sample, layout in `bake/layout.ts`), `luts` (256-entry
 tables; `gpu.lutIndex(curveId)` gives the inverse-CDF table of a profile), `sprites` texture array
 (`gpu.spriteLayer(ref)`). Helpers: `findRecord(instance)` (binary search over `StrokeRec.first`),
 `sampleAt(rec, fractionalIndex)`, `lut()`, `rand4()`, `vnoise3()`, `quadCorner()`. Output must be
-premultiplied alpha; `blendState(mode)` gives normal/add/screen/multiply.
+premultiplied alpha; `blendState(mode)` gives normal/add/screen/multiply/erase. `gpu.lutValueIndex(id)` gives
+a plain value table of a curve (per-dot curves), `gpu.ribbonTexture(ref)` / `ribbonTextures()` the ribbon
+texture array (mipmapped, linear + nearest samplers). `StyleItem` also carries `stroke` (evaluated),
+`bakedData` (CPU samples), `bakeVersion` (cache key), `lodScale` (dot count multiplier) and `flags`.
 
-Look at `line.style.ts` (small) and `particles.style.ts` (full) as templates.
+Look at `line.style.ts` (small), `particles.style.ts` (full) and `ribbon.style.ts` (compute + CPU
+tessellation cached per bake version; uses `StrokeRec.pad2/pad3` as station offset/count) as templates.
 
 ### 7. Stroke modifiers / deformers (`src/engine/modifiers/*.mod.ts`)
 
@@ -343,16 +357,48 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   message and the rest of the app keeps working.
 * `engine.setDocument(doc)`, `engine.invalidate(ids, structural)`; `connectEngineToStore(engine,
   store)` wires both to a DocStore.
-* `engine.renderFrame(frame, { camera?, view?, target?, passSeed?, clearColor? })`. `target` renders
-  into a texture (same format as `engine.format`) for exports and tests.
+* `engine.renderFrame(frame, { camera?, view?, target?, passSeed?, clearColor?, ghosts?, final?, accumulation?,
+  lod?, useBakes? })`. `target` renders into a texture (same format as `engine.format`). `final: true` = a
+  file render: full dot count x `settings.render.quality`, the project's accumulation passes
+  (`accumulation: { passes, combine, shutter, spreadShutter, ... }` overrides), no ghosts, bakes only with
+  `settings.render.useBakes`. An explicit `passSeed` without `accumulation` = exactly one pass with that seed
+  (callers that average passes themselves). `engine.renderToPixels(frame, w, h, opts)` renders offscreen and
+  reads back tight RGBA8 (row padding handled by `gpu/readback.ts`; use it for every readback).
+* **Layers** draw directly into the frame unless opacity < 1, blend != normal or they contain erase
+  styles: then into an rgba16float target composited with opacity and blend (`passes/composite.ts`).
+* **Accumulation** (`accumulate/settings.ts`, spec formulas): pass k uses `passSeed(k) = hash(projectSeed ^
+  accSeed, k)` (boil folds floor(frame/hold) in the shader), Halton sub-pixel jitter, sub-frame time
+  `t + shutter*k/N` (motion blur), alphaScale 1/N (density + compensation). Every layer accumulates on its
+  own float target (RGBA32F additive with float32-blendable, else RGBA16F running average), then layers
+  composite once. Scope: `look.accumulation.enabled`, `layer.accumulate`; `look.accumulation.seed` re-rolls a
+  Look. Canvas renders accumulate only with `settings.accumulation.viewport` (progressive, more passes per
+  idle redraw up to `viewportLimit`).
+* **Interactive level of detail**: while the canvas camera/view changes on the same frame, or strokes/nodes
+  are edited non-structurally (manipulators), particles draw `settings.render.lod` of their dots with
+  opacity compensation; a timer redraws at full count ~220 ms after the last change.
+* **Bakes** (`bakeimage/`): records in `doc.bakes` (plain data, undoable, `editor/bake/bakeCommands.ts`);
+  images are GPU-only rgba16float, keyed by a hash of covered strokes (bake versions, keyed bake inputs,
+  model matrices, reveal/dash, Look epoch, accumulation settings) + camera (view bakes) + frame (only when
+  something varies with time). A valid image replaces its strokes at the layer's place; stale ones draw
+  live and re-render when the view is idle (`settings.render.autoBakeIdle`) or on `engine.requestBake()`.
+  View bakes cover the project frame plus 12.5% margin through the render camera (pan/zoom of the 2D view
+  stay valid); surface bakes are orthographic cards on the stroke's plane. `layer.autoBake`: the engine folds
+  a drawing's strokes into an automatic bake after pen-up idle or when dots exceed `render.autoBakeBudget`.
+  Picking always uses the strokes. `engine.bakeStatus()` lists bakes with valid/stale state.
+* **Look resolution**: stroke `look`, then its group node's `look` (up the parents), then `layer.look`, then
+  `settings.defaultLook`; `stroke.lookOverrides = { 'styles.0.density': 2 }` overrides single style params.
+* Keyed strokes re-bake only when a keyed bake input changes (`bake/bakeKey.ts`): transform, reveal and
+  dash animate through the model matrix and the parameter block.
 * Bake: samples evenly spaced by arc length (about 2 units apart, 8..1024 per stroke), rotation-
   minimising frames seeded from the surface normal, every channel evaluated, colour with hue/sat/
   brightness channels applied. One shared storage buffer (`SampleArena`); only dirty ranges upload.
 * Particles: dot count `N = density x length x mean width x mean density channel` (capped by
   `maxDots`), stratified `s = (i + r.x) x spacing`, cross-section `mix(invCdfA(r.y), invCdfB(r.y),
   profileMix)`, grain hold/flow/boil/loop, size/opacity/hue/value jitter, min on-screen size with
-  ink-preserving fade, built-in soft/hard/square sprites or PNG assets. One instanced draw per run of
-  same-blend strokes per layer.
+  ink-preserving fade, built-in soft/hard/square sprites or PNG assets (256 px, mipmapped; grid atlas cells
+  random or flipbook), size-across-width curve, facing camera or flat on surface, rotation fixed/random/
+  aligned (+offset), stretch along/across, hue/sat/brightness ranges, gradient across width, conserve ink,
+  noise space line/world. 4-vertex triangle strip per dot, one instanced draw per draw group.
 * Live stroke (`engine.live.begin/append/end`): pen points are resampled incrementally into their own
   arena range; only the changed tail uploads. Dots use a fixed spacing while drawing so they do not
   shift as the stroke grows.
