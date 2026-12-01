@@ -40,6 +40,7 @@ import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
 import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
 import { orderStrokesForView } from './scene/depth';
+import { depthImageFromCandidates, type DepthImage } from './depthfx/depthImage';
 import { curvedSurface, reframeOnSurface } from './scene/surfaceFrames';
 import { renderStyles, type FrameInfo, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
 import { getOnionSource, ghostItems, OnionGhosts, planGhosts, type GhostEntry, type OnionStyle } from './onion';
@@ -81,6 +82,8 @@ export interface RenderOptions {
   lod?: number | false;
   /** Composite valid bakes in place of their strokes. Default: canvas renders yes, target renders no. */
   useBakes?: boolean;
+  /** Also produce a linear depth image (view-axis distance in units, Infinity = empty) of the frame's strokes. */
+  depthImage?: (img: DepthImage) => void;
 }
 
 export interface FrameStats {
@@ -445,6 +448,8 @@ class WebGpuEngine implements Engine {
     const content = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: lod * quality, live: !final, exclude: bakeRes.exclude });
     content.bakeDraws = bakeRes.draws;
     this.pickCands = content.pick;
+    // depth output pass (engine/depthfx/depthImage.ts): linear depth of this frame's strokes
+    if (opts.depthImage) opts.depthImage(depthImageFromCandidates(content.pick, fv.vp, fv.size));
 
     const outView = opts.target?.view ?? this.context.getCurrentTexture().createView();
     const clear = opts.clearColor ?? [0.16, 0.16, 0.18, 1];
