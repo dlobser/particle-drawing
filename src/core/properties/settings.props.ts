@@ -1,0 +1,10 @@
+import { registerProperties } from './registry';
+
+registerProperties([
+  { owner: 'settings', path: 'fps', label: 'Frame rate', type: 'number', default: 24, min: 1, max: 240, keyable: false, group: 'Project' },
+  { owner: 'settings', path: 'frames', label: 'Frames', type: 'int', default: 240, min: 1, keyable: false, group: 'Project' },
+  { owner: 'settings', path: 'width', label: 'Width', type: 'int', default: 1920, min: 16, max: 16384, unit: 'px', keyable: false, group: 'Project' },
+  { owner: 'settings', path: 'height', label: 'Height', type: 'int', default: 1080, min: 16, max: 16384, unit: 'px', keyable: false, group: 'Project' },
+  { owner: 'settings', path: 'background', label: 'Background', type: 'color', default: [1, 1, 1, 1], keyable: true, group: 'Project' },
+  { owner: 'settings', path: 'seed', label: 'Project seed', type: 'int', default: 1, min: 0, keyable: true, group: 'Project' },
+]);
