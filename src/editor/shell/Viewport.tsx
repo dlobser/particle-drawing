@@ -16,6 +16,7 @@ import { consumeRenderRequest, docStore, getEngine, playbackDriver, requestRende
 import { tools, type ToolContext } from '../tools';
 import { navKeys } from './navigation';
 import { touchNav } from '../drawing/touchNav';
+import { drawDrawingOverlays } from '../drawing/overlays';
 
 export function Viewport() {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -161,6 +162,7 @@ export function Viewport() {
       const e = getEngine();
       const frame = getFrame();
       drawPaneOverlay('render', g, frame.fv, frame.scene);
+      drawDrawingOverlays(g, frame.fv); // reference + guides, never rendered (drawing/overlays.ts)
       if (e) {
         g.strokeStyle = 'rgba(40,150,255,0.9)';
         g.lineWidth = Math.max(1, window.devicePixelRatio || 1);
