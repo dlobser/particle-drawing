@@ -35,3 +35,17 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 16. **Pen-up processing runs on the main thread** (fit + channel curves); it is a few ms for normal
     strokes. Moving it to a worker is a later optimisation.
 17. **Commit trailer** follows docs/BUILD_BRIEF.md ("Claude Fable 5.2").
+18. **Frames: drawing on a held frame starts a new drawing** (the hold is cut there; the new drawing
+    holds to the old end), like Grease Pencil auto-key. Preference "Draw on a held frame: adds to the held
+    drawing" restores TVPaint-style drawing into the hold. Drawing on a blank frame makes a drawing that
+    holds until the next one (or the project end). Persistent layers always draw into their one drawing.
+19. **Hold edits ripple**: longer/shorter, new/duplicate/blank on a drawing's first frame push later
+    drawings on that layer. Move and paste overwrite (covered drawings are removed, partly covered trimmed).
+    Cell ranges act on every drawing that shows in the range.
+20. **Timeline edits are snapshot commands** (frames/timelineCommand.ts): layers, drawings and the stroke
+    list are restored in place, so objects captured by other commands stay valid across undo/redo.
+21. **Onion skin settings are editor preferences** (localStorage), not document data; markers, in/out
+    (`settings.rangeIn/rangeOut/markers`) and audio layers (`settings.audio`, sound in `doc.assets`) are
+    document data. Layer opacity/blend are stored and editable but not yet applied by the renderer.
+22. **Onion ghosts re-render** when their strokes re-bake, the view/size changes, or a look/curve/node/
+    asset/settings id is invalidated; persistent layers always step by frames (motion arcs).
