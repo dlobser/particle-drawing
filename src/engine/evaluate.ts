@@ -183,5 +183,13 @@ export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
   const camera = camId ? { node: nodes.get(camId) as CameraNode, world: hierarchy.worldOf(camId) } : undefined;
 
   const strokeParentWorld = (s: Stroke) => hierarchy.strokeParentWorld(s);
-  return { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()), strokeParentWorld };
+  const scene: EvaluatedScene = { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()), strokeParentWorld };
+  for (const expand of sceneExpanders) expand(scene, doc);
+  return scene;
 }
+
+/**
+ * Scene expanders run at the end of evaluateScene and may append evaluated strokes (echo copies:
+ * engine/modifiers/echo.mod.ts). Registered by the modules themselves; must stay pure.
+ */
+export const sceneExpanders: ((scene: EvaluatedScene, doc: PDDocument) => void)[] = [];

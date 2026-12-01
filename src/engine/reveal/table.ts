@@ -2,26 +2,61 @@
 import type { Stroke } from '../../core/types';
 import { STROKE_PARAM_FLOATS, hasStrokeParams, packStrokeParams, writeDefaultParams } from './params';
 
+/**
+ * Extensions that write their own vec4s of a stroke's block (forces: 24-27, echo: 28-31) or reserve
+ * whole slots for shared tables (the force table). `needsSlot` gives a stroke a slot even when it has
+ * no reveal/dash; `pack` runs after the reveal/dash packing.
+ */
+export interface ParamExtension {
+  id: string;
+  needsSlot(stroke: Stroke): boolean;
+  pack(table: StrokeParamTable, slot: number, stroke: Stroke): void;
+}
+export const paramExtensions: ParamExtension[] = [];
+export function registerParamExtension(e: ParamExtension): void {
+  const i = paramExtensions.findIndex((x) => x.id === e.id);
+  if (i >= 0) paramExtensions[i] = e;
+  else paramExtensions.push(e);
+}
+
 export class StrokeParamTable {
   data = new Float32Array(STROKE_PARAM_FLOATS * 64);
   private used = 1;
+  /** Increments on begin() (extensions reserve shared slots once per generation). */
+  generation = 0;
 
   /** Start a frame (slot 0 is the defaults). */
   begin() {
     this.used = 1;
+    this.generation++;
     writeDefaultParams(this.data, 0);
   }
 
-  /** Pack an evaluated stroke; returns its slot (0 when it has nothing to say). */
-  add(stroke: Stroke, length: number, seconds: number): number {
-    if (!hasStrokeParams(stroke)) return 0;
-    const slot = this.used++;
-    if (this.used * STROKE_PARAM_FLOATS > this.data.length) {
+  private grow() {
+    while (this.used * STROKE_PARAM_FLOATS > this.data.length) {
       const next = new Float32Array(this.data.length * 2);
       next.set(this.data);
       this.data = next;
     }
+  }
+
+  /** Reserve n whole slots (zeroed) for shared data; returns the first slot. */
+  reserve(n: number): number {
+    const first = this.used;
+    this.used += n;
+    this.grow();
+    this.data.fill(0, first * STROKE_PARAM_FLOATS, this.used * STROKE_PARAM_FLOATS);
+    return first;
+  }
+
+  /** Pack an evaluated stroke; returns its slot (0 when it has nothing to say). */
+  add(stroke: Stroke, length: number, seconds: number): number {
+    const ext = paramExtensions.filter((e) => e.needsSlot(stroke));
+    if (!hasStrokeParams(stroke) && !ext.length) return 0;
+    const slot = this.used++;
+    this.grow();
     packStrokeParams(this.data, slot, stroke, length, seconds);
+    for (const e of ext) e.pack(this, slot, stroke);
     return slot;
   }
 

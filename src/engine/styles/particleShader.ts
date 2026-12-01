@@ -104,6 +104,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   ctx.side = S.side;
   ctx.normal = S.normal;
   ctx.pslot = rec.pslot;
+  ctx.model = rec.model;
   ${modifierApply}
 
   var viewPos = F.view * (rec.model * vec4f(p, 1.0));

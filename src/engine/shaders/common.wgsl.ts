@@ -53,6 +53,8 @@ struct DotContext {
   normal: vec3f,
   /** strokeParams slot of this stroke (per-stroke parameter block). */
   pslot: u32,
+  /** Model matrix of this instance (surface-local -> world; forces work in world space). */
+  model: mat4x4f,
 };
 
 @group(0) @binding(0) var<uniform> F: Frame;

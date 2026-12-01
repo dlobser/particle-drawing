@@ -301,7 +301,9 @@ class WebGpuEngine implements Engine {
         });
       }
       // copies pick as their source stroke (clicking a symmetry copy selects the original)
-      for (const model of models) pickCands.push({ id: es.stroke.id, data: entry.baked.data, count: entry.baked.count, model });
+      // echo copies (modifiers/echo.mod.ts) pick as their source stroke too
+      const pickId = (es.stroke.__echo as { source?: Id } | undefined)?.source ?? es.stroke.id;
+      for (const model of models) pickCands.push({ id: pickId, data: entry.baked.data, count: entry.baked.count, model });
     }
     this.addLiveItems(items, scene);
     this.pickCands = pickCands;
