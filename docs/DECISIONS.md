@@ -98,3 +98,18 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   as `W(group) x W(lca)^-1 x W(surface)` so a surface inside the group is not moved twice. Joining or leaving a
   group keeps world position by writing `stroke.transform`. Scene gestures nest (a gesture opened by a caller is
   joined, not split).
+- **(Integration) Symmetry per-copy params without shader changes**: draw-on delay and the fractional-count
+  fade use a per-copy parameter slot (engine copy loop). The fade rides the reveal shape table (opacity
+  target), so a stroke with its own reveal shape does not fade its last copy. **For the rendering agent:**
+  per-copy hue shift (`CopyMatrix.hueShift`, degrees, already computed) needs a per-instance hue rotation:
+  add `hueShift` to `StyleItem`/`StrokeRec` (one f32) and rotate the dot/vertex colour hue (OKLab LCh) before
+  premultiplying; the engine copy loop would pass `copy.hueShift`. Reflected copies should also flip the
+  side vector (handedness) for one-sided profiles.
+- **(Integration) Forces vs symmetry order** is per effect (`effect.forces`, default 'before'). **For the
+  forces agent:** 'before' = evaluate forces in the original stroke's space (displace baked samples or use
+  the stroke model, not the copy model) so copies stay symmetrical; 'after' = evaluate per instance at the
+  copy's world position (the WGSL hook sees the instance model; a CPU displace would need one bake per copy).
+  `forcesAfterSymmetry(stroke, nodeLookup)` in `engine/modifiers/symmetry.mod.ts` tells which.
+- **(Integration) Fractional radial count**: ceil(count) copies spaced 360/count (the ring closes as the count
+  grows), last copy opacity = fractional part. Radial "one wedge" is a Symmetrize option (cut before the
+  effect is added), centred on the frame's +Y.

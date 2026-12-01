@@ -24,6 +24,7 @@ import { LutAtlas } from './gpu/luts';
 import { GrowableBuffer } from './gpu/records';
 import { SpriteAtlas } from './gpu/sprites';
 import { modifiers } from './modifiers';
+import { copyNeedsParams, copyParamStroke, type CopyMatrix } from './modifiers/symmetry.mod';
 import { BackgroundPass } from './passes/background';
 import { pickStrokeAt, projectBaked, type PickCandidate } from './pick';
 import { COMMON_WGSL } from './shaders/common.wgsl';
@@ -67,6 +68,16 @@ export interface LiveStrokeParams {
   seed: number;
   /** Width used to fix the live dot spacing (usually the brush base width). */
   baseWidth: number;
+}
+
+/**
+ * Extra instances of the live (pen) stroke, e.g. live symmetry copies drawn under the pen. Matrices
+ * are applied after the live stroke's model, like modifier copies. Set by the editor (symmetry/live.ts).
+ */
+export type LiveCopiesProvider = (scene: EvaluatedScene, model: mat4, params: LiveStrokeParams) => Float32Array[];
+let liveCopiesProvider: LiveCopiesProvider | null = null;
+export function setLiveCopiesProvider(fn: LiveCopiesProvider | null): void {
+  liveCopiesProvider = fn;
 }
 
 export interface LiveStrokeApi {
@@ -269,7 +280,12 @@ class WebGpuEngine implements Engine {
       for (let ci = 0; ci < models.length; ci++) {
         const model = models[ci];
         // per-copy variation (symmetry): own grain seed per copy when asked
-        const seedOffset = ci > 0 ? ((entry.baked.copies[ci - 1] as { seedOffset?: number }).seedOffset ?? 0) : 0;
+        const copy = ci > 0 ? (entry.baked.copies[ci - 1] as CopyMatrix) : undefined;
+        const seedOffset = copy?.seedOffset ?? 0;
+        // per-copy draw-on delay / fade (symmetry): the copy gets its own parameter slot
+        const slot = copyNeedsParams(copy)
+          ? this.strokeParams.add(copyParamStroke(es.stroke, copy!, doc, time), entry.baked.length, time / Math.max(1, scene.settings.fps))
+          : paramSlot;
         this.addStyleItems(items, look, {
           strokeId: es.stroke.id,
           seed: (es.stroke.seed + seedOffset) >>> 0,
@@ -280,7 +296,7 @@ class WebGpuEngine implements Engine {
           meanWidth: entry.baked.meanWidth,
           meanDensity: entry.baked.meanDensity,
           model: model as Float32Array,
-          paramSlot,
+          paramSlot: slot,
         });
       }
       // copies pick as their source stroke (clicking a symmetry copy selects the original)
@@ -361,22 +377,26 @@ class WebGpuEngine implements Engine {
     let width = 0;
     for (let i = 0; i < needed; i++) width += b.data[i * SAMPLE_FLOATS + 3];
     const layerIndex = Math.max(0, this.doc.layers.findIndex((l) => l.id === live.params.layerId));
-    const model = scene.worldMatrices.get(live.params.surfaceId) ?? mat4.create();
+    const model = (scene.worldMatrices.get(live.params.surfaceId) as mat4 | undefined) ?? mat4.create();
+    const liveCopies = liveCopiesProvider ? liveCopiesProvider(scene, model, live.params) : [];
+    const liveModels = [model, ...liveCopies.map((c) => mat4.multiply(mat4.create(), model, c as mat4))];
     const look = scene.looks.get(live.params.lookId) ?? scene.looks.get(this.doc.settings.defaultLook);
     const density = look?.styles.find((s) => s.type === 'particles');
     const d = density ? readParam<number>(density, 'style:particles', 'density') : 1;
-    this.addStyleItems(items, look, {
-      strokeId: '__live__',
-      seed: live.params.seed,
-      layerIndex,
-      sampleOffset: live.offset,
-      sampleCount: needed,
-      length: b.length,
-      meanWidth: width / needed,
-      meanDensity: 1,
-      model: model as Float32Array,
-      liveDotSpacing: 1 / Math.max(1e-6, d * Math.max(0.1, live.params.baseWidth)),
-    });
+    for (const m of liveModels) {
+      this.addStyleItems(items, look, {
+        strokeId: '__live__',
+        seed: live.params.seed,
+        layerIndex,
+        sampleOffset: live.offset,
+        sampleCount: needed,
+        length: b.length,
+        meanWidth: width / needed,
+        meanDensity: 1,
+        model: m as Float32Array,
+        liveDotSpacing: 1 / Math.max(1e-6, d * Math.max(0.1, live.params.baseWidth)),
+      });
+    }
   }
 
   private createLiveApi(): LiveStrokeApi {

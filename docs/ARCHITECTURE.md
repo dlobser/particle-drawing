@@ -491,7 +491,13 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   (frame node = `symmetryFrame` node, default the stroke's surface). Copies are recomputed every frame
   by the bake cache (no re-bake when a frame moves), are picked as their source stroke, and may carry
   `seedOffset` / `hueShift` / `delay` on the matrix object (`CopyMatrix`; engine applies the seed).
-  Live symmetry (`symmetry/live.ts`) gives new pen strokes the current stack inside the brush gesture.
+  Live symmetry (`symmetry/live.ts`) gives new pen strokes the current stack inside the brush gesture, and
+  draws the copies under the pen while drawing through `setLiveCopiesProvider` (`engine/engine.ts`: extra
+  instance matrices for the live stroke). Fractional radial counts (`radialSteps`, keyable) make ceil(count)
+  copies spaced 360/count with the last one fading (`CopyMatrix.fade`). Copies with `delay` or `fade` get
+  their own parameter slot (`copyParamStroke`: reveal keys evaluated `delay` frames earlier; fade = constant
+  reveal shape on opacity). Effects carry `forces: 'before' | 'after'` (`forcesAfterSymmetry(stroke, nodes)`):
+  forces code reads it (see DECISIONS). Symmetrize option `wedge` keeps one radial wedge (`wedgePlanes`).
 * **Outliner**: by layer / by surface tree (`outliner/model.ts`). Object fields: `name`, `tag` (colour),
   `locked`, `visible`. Document fields: `selectionSets: [{ name, ids }]`, `isolation: { hidden }`,
   `solo: { layer, hidden }` (restored by toggling off).

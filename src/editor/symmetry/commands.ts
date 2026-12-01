@@ -36,7 +36,7 @@ export function symmetrize(effect: SymmetryEffect, o: SymmetrizeOptions) {
   const newSel: Id[] = [];
   for (const id of selectedStrokeIds()) {
     const s = strokeOf(id)!;
-    if (effect.type === 'mirror' && (o.side !== 'all' || o.weld)) {
+    if ((effect.type === 'mirror' && (o.side !== 'all' || o.weld)) || (effect.type === 'radial' && o.wedge)) {
       const { model, frame } = frames(s, effect);
       const r = symmetrizeStroke(s, effect, model, frame, o);
       if (!r.strokes.length) continue;

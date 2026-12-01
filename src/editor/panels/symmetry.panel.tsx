@@ -39,7 +39,7 @@ function EffectEditor(p: { e: SymmetryEffect; onChange(e: SymmetryEffect): void;
       ) : (
         <>
           <Row label="Count">
-            <Num value={e.count ?? 6} min={2} max={128} integer onChange={(v) => set({ count: Math.round(v) })} />
+            <Num value={e.count ?? 6} min={1} max={128} step={0.1} title="Fractional counts fade the last copy in (keyable)" onChange={(v) => set({ count: Math.round(v * 1000) / 1000 })} />
           </Row>
           <Row label="Axis">
             <Select
@@ -90,8 +90,11 @@ function EffectEditor(p: { e: SymmetryEffect; onChange(e: SymmetryEffect): void;
       <Row label="Hue shift">
         <Num value={e.variation?.hueShift ?? 0} unit="°" onChange={(v) => set({ variation: { ...e.variation, hueShift: v } })} />
       </Row>
-      <Row label="Draw-on delay">
+      <Row label="Draw-on delay" title="Each copy draws on this many frames after the previous one (needs Animate On / draw-on keys)">
         <Num value={e.variation?.delay ?? 0} min={0} unit="fr" onChange={(v) => set({ variation: { ...e.variation, delay: v } })} />
+      </Row>
+      <Row label="Forces" title="Before: forces act on the original and the result is mirrored (stays symmetrical). After: each copy responds to forces where it sits.">
+        <Select value={e.forces ?? 'before'} options={[['before', 'Before symmetry'], ['after', 'After symmetry']]} onChange={(v) => set({ forces: v })} />
       </Row>
     </div>
   );
@@ -187,7 +190,11 @@ function SymmetryPanel() {
             <Num value={sym.options.weldTolerance} min={0} unit="u" onChange={(v) => ui.set({ symmetrize: { ...sym, options: { ...sym.options, weldTolerance: v } } })} />
           </Row>
         </>
-      ) : null}
+      ) : (
+        <Row label="Wedge" title="Keep only the part of each stroke inside one wedge (centred on the frame's up direction) before repeating it">
+          <Check value={!!sym.options.wedge} label="One wedge only" onChange={(v) => ui.set({ symmetrize: { ...sym, options: { ...sym.options, wedge: v } } })} />
+        </Row>
+      )}
       <div className="pd-buttons" style={{ flexWrap: 'wrap', marginTop: 6 }}>
         <Btn disabled={!strokes.length && !groups.length} onClick={() => symmetrize(clone(sym.effect), sym.options)}>Symmetrize</Btn>
         <Btn disabled={!strokes.some((s) => (s.symmetry as unknown[] | undefined)?.length)} onClick={makeReal}>Make real</Btn>

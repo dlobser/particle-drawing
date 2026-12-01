@@ -8,7 +8,7 @@ import { anchorCount, getAnchor } from '../../curves/bezier';
 import type { Vec3 } from '../../curves/vec3';
 import { bakeStroke } from '../../engine/bake/bakeStroke';
 import { SAMPLE_FLOATS } from '../../engine/bake/layout';
-import { symmetryCopies, type SymmetryEffect } from '../../engine/modifiers/symmetry.mod';
+import { radialSteps, symmetryCopies, type SymmetryEffect } from '../../engine/modifiers/symmetry.mod';
 import { cutStroke, joinStrokes, reverseStroke, strokePath, transformStroke, withPath } from '../edit/ops';
 
 export type SourceSide = 'all' | 'positive' | 'negative';
@@ -21,9 +21,33 @@ export interface SymmetrizeOptions {
   weldTolerance: number;
   /** smooth: end tangent made parallel to the plane before welding; sharp: as drawn. */
   join: 'smooth' | 'sharp';
+  /** Radial: keep only the part of each stroke inside one wedge before repeating it. */
+  wedge?: boolean;
 }
 
-export const defaultSymmetrizeOptions = (): SymmetrizeOptions => ({ side: 'all', weld: true, weldTolerance: 6, join: 'smooth' });
+export const defaultSymmetrizeOptions = (): SymmetrizeOptions => ({ side: 'all', weld: true, weldTolerance: 6, join: 'smooth', wedge: false });
+
+/**
+ * The two boundary planes (frame space, through the frame origin) of the wedge a radial effect
+ * repeats: centred on the frame's +Y (or +X when the axis is Y), one angle step wide.
+ * Returns [normal, keepPositive] pairs; the wedge is the intersection of the kept half-spaces.
+ */
+export function wedgePlanes(e: SymmetryEffect): { n: Vec3; keepPositive: boolean }[] {
+  if (e.type !== 'radial') return [];
+  const { step } = radialSteps(e);
+  if (!(step > 0) || step >= Math.PI * 2 - 1e-9) return [];
+  const a = vec3.normalize(vec3.create(), (Array.isArray(e.axis) ? e.axis : e.axis === 'x' ? [1, 0, 0] : e.axis === 'y' ? [0, 1, 0] : [0, 0, 1]) as vec3);
+  const ref = Math.abs(a[1]) > 0.9 ? vec3.fromValues(1, 0, 0) : vec3.fromValues(0, 1, 0);
+  // centre direction: ref projected perpendicular to the axis
+  const u0 = vec3.normalize(vec3.create(), vec3.scaleAndAdd(vec3.create(), ref, a, -vec3.dot(ref, a)));
+  const rot = (ang: number) => vec3.transformMat4(vec3.create(), u0, mat4.fromRotation(mat4.create(), ang, a));
+  const b1 = rot(-step / 2), b2 = rot(step / 2);
+  const n1 = vec3.cross(vec3.create(), a, b1), n2 = vec3.cross(vec3.create(), a, b2);
+  return [
+    { n: [n1[0], n1[1], n1[2]], keepPositive: true },
+    { n: [n2[0], n2[1], n2[2]], keepPositive: false },
+  ];
+}
 
 /** Mirror planes of an effect in frame space (normal through the frame origin). */
 export function mirrorPlanes(e: SymmetryEffect): [number, number, number][] {
@@ -128,6 +152,13 @@ export function symmetrizeStroke(
   const planes = mirrorPlanes(effect);
   let pieces: Stroke[] = [s];
   const welded = new Set<Id>();
+  if (effect.type === 'radial' && o.wedge) {
+    for (const w of wedgePlanes(effect)) {
+      const pl = localPlane(w.n, model, frameWorld);
+      pieces = pieces.flatMap((p) => cutToSide(p, pl, w.keepPositive));
+    }
+    return { strokes: pieces, welded };
+  }
   if (!planes.length) return { strokes: pieces, welded };
   if (o.side !== 'all') {
     for (const nf of planes) {

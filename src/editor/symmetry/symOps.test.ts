@@ -48,3 +48,19 @@ describe('symmetrize', () => {
     expect(getAnchor({ closed: false, points: real[0].curve.points }, 0)[1]).toBeCloseTo(60, 6);
   });
 });
+
+describe('radial wedge', () => {
+  it('wedge planes keep only the wedge around +Y', async () => {
+    const { wedgePlanes } = await import('./symOps');
+    const planes = wedgePlanes({ type: 'radial', count: 4 });
+    expect(planes.length).toBe(2);
+    const inside = (p: number[]) => planes.every((w) => {
+      const d = w.n[0] * p[0] + w.n[1] * p[1] + w.n[2] * p[2];
+      return w.keepPositive ? d >= 0 : d <= 0;
+    });
+    expect(inside([0, 10, 0])).toBe(true);
+    expect(inside([3, 10, 0])).toBe(true);
+    expect(inside([10, 1, 0])).toBe(false);
+    expect(inside([0, -10, 0])).toBe(false);
+  });
+});
