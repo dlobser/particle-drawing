@@ -10,6 +10,7 @@
  * Ctrl+Alt+V paste reversed, Ctrl+D duplicate, Ctrl+A select all, F frame selection, Home frame all,
  * M toggle a local snap marker at the playhead (project markers from the Frames panel also snap).
  */
+import { useSharedKeyAxis } from '../frames/timeView';
 import { useEffect, useRef, useState } from 'react';
 import './keys.css';
 import type { Track } from '../../core';
@@ -52,7 +53,7 @@ export function DopeSheet() {
   const rulerRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 400, h: 200 });
-  const [axis, setAxis] = useState<TimeAxis>({ start: -2, ppf: 8 });
+  const [axis, setAxis] = useSharedKeyAxis();
   const [scroll, setScroll] = useState(0);
   const [stagger, setStagger] = useState(4);
   const drag = useRef<Drag | null>(null);

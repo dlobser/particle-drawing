@@ -43,6 +43,24 @@ export interface EvaluatedScene {
   strokeParentWorld(stroke: Stroke): mat4;
 }
 
+/** A value shown in place of the evaluated one (an edited-but-not-keyed property). */
+export interface EvalOverride {
+  target: Id;
+  /** Property path relative to the target, as in tracks. */
+  path: string;
+  value: unknown;
+}
+
+/**
+ * Overrides applied after tracks, only at `frame` (the editor's pending, not-yet-keyed edits, so they
+ * show in the viewport immediately). Never set by file renders; other frames are unaffected.
+ */
+export type EvalOverridesProvider = () => { frame: number; list: readonly EvalOverride[] } | null;
+let overridesProvider: EvalOverridesProvider | null = null;
+export function setEvaluationOverrides(fn: EvalOverridesProvider | null): void {
+  overridesProvider = fn;
+}
+
 /** Apply tracks: returns a map id -> keyed copy, and keyed settings. */
 function applyTracks(doc: PDDocument, time: number) {
   const copies = new Map<Id, Record<string, unknown>>();
@@ -64,6 +82,21 @@ function applyTracks(doc: PDDocument, time: number) {
     if (!copy) copies.set(track.target, (copy = clone(original)));
     // Paths are relative to the target object (look style paths included), so set on the copy.
     setByPath(copy, track.path, value);
+  }
+  const ov = overridesProvider?.();
+  if (ov && ov.list.length && Math.abs(ov.frame - time) < 1e-6) {
+    for (const o of ov.list) {
+      if (o.target === SETTINGS_ID) {
+        if (settings === doc.settings) settings = clone(doc.settings);
+        setByPath(settings, o.path, clone(o.value));
+        continue;
+      }
+      const original = findById(doc, o.target);
+      if (!original) continue;
+      let copy = copies.get(o.target);
+      if (!copy) copies.set(o.target, (copy = clone(original)));
+      setByPath(copy, o.path, clone(o.value));
+    }
   }
   return { copies, settings };
 }

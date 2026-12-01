@@ -1,0 +1,69 @@
+/**
+ * The Timeline panel (spec "workspace"): three tabs - Frames, Dope sheet, Curves - sharing one time
+ * ruler, playhead and zoom/scroll (frames/timeView.ts). The active tab is remembered per workspace
+ * (Draw opens on Frames, Animate on the Dope sheet).
+ */
+import { create } from 'zustand';
+import { CurveView } from '../keys/CurveView';
+import { DopeSheet } from '../keys/DopeSheet';
+import { useEditor } from '../state/editorStore';
+import type { WorkspaceId } from '../state/workspaces';
+import { FramesPanel } from './FramesPanel';
+
+export type TimelineTab = 'frames' | 'dopesheet' | 'curves';
+
+const TABS: { id: TimelineTab; label: string; title: string }[] = [
+  { id: 'frames', label: 'Frames', title: 'Layers, drawings, holds, onion skin, audio' },
+  { id: 'dopesheet', label: 'Dope sheet', title: 'Keys of the selection (and pinned objects)' },
+  { id: 'curves', label: 'Curves', title: 'Animation curves of the selected keys / properties' },
+];
+
+const KEY = 'pd.timeline.tabs.v1';
+const DEFAULTS: Record<WorkspaceId, TimelineTab> = { draw: 'frames', edit: 'dopesheet', animate: 'dopesheet', render: 'frames' };
+
+function load(): Record<WorkspaceId, TimelineTab> {
+  try {
+    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Record<WorkspaceId, TimelineTab>>) };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+export const useTimelineTabs = create<{ tabs: Record<WorkspaceId, TimelineTab> }>()(() => ({ tabs: typeof localStorage !== 'undefined' ? load() : { ...DEFAULTS } }));
+
+export function setTimelineTab(tab: TimelineTab, ws: WorkspaceId = useEditor.getState().workspace): void {
+  const tabs = { ...useTimelineTabs.getState().tabs, [ws]: tab };
+  useTimelineTabs.setState({ tabs });
+  try {
+    localStorage.setItem(KEY, JSON.stringify(tabs));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function TimelinePanel() {
+  const ws = useEditor((s) => s.workspace);
+  const tab = useTimelineTabs((s) => s.tabs[ws]) ?? DEFAULTS[ws];
+  const Body = tab === 'dopesheet' ? DopeSheet : tab === 'curves' ? CurveView : FramesPanel;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+      <div className="pd-tabs" role="tablist" style={{ borderBottom: '1px solid var(--pd-border)', paddingTop: 2 }}>
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={t.id === tab}
+            className={`pd-tab ${t.id === tab ? 'pd-tab-active' : ''}`}
+            title={t.title}
+            onClick={() => setTimelineTab(t.id, ws)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' }}>
+        <Body />
+      </div>
+    </div>
+  );
+}

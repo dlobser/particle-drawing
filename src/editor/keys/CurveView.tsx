@@ -8,6 +8,7 @@
  * Double-click a curve inserts a key without changing its shape. Wheel zooms both axes,
  * Shift+wheel time only, Ctrl+wheel value only; middle-drag pans. A frame all, F frame selection.
  */
+import { useSharedKeyAxis } from '../frames/timeView';
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '../../core';
 import { evaluateTrackObject, EXTRAPOLATIONS, keySlope, type Extrapolation, type Keyframe, type TrackLike } from '../../curves/keyframes';
@@ -60,7 +61,7 @@ export function CurveView() {
   const rulerRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 400, h: 200 });
-  const [axis, setAxis] = useState<TimeAxis>({ start: -2, ppf: 8 });
+  const [axis, setAxis] = useSharedKeyAxis();
   const [vax, setVax] = useState<VAxis>({ top: 1.2, ppv: 100 });
   const [param, setParam] = useState(0.02);
   const drag = useRef<Drag | null>(null);

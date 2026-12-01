@@ -11,6 +11,7 @@
  */
 import { getByPath, newId, resolveProperty, type Command, type Id, type PDDocument, type PropertyDef, type Track } from '../../core';
 import { evaluateTrackObject, type KeyValue, type TrackLike } from '../../curves/keyframes';
+import { setEvaluationOverrides, type EvalOverride } from '../../engine/evaluate';
 import type { EditPhase } from '../widgets/NumberField';
 import { editProperty } from '../state/edit';
 import { useEditor } from '../state/editorStore';
@@ -156,6 +157,18 @@ export function editKeyable(target: Id, path: string, def: PropertyDef | undefin
   ks.set({ pending });
   requestRender();
 }
+
+// pending edits show in the viewport at the frame they were made (engine evaluation overrides)
+setEvaluationOverrides(() => {
+  const pending = useKeys.getState().pending;
+  if (!pending.size) return null;
+  const list: EvalOverride[] = [];
+  for (const [k, value] of pending) {
+    const i = k.indexOf('|');
+    list.push({ target: k.slice(0, i), path: k.slice(i + 1), value });
+  }
+  return { frame: useEditor.getState().frame, list };
+});
 
 // pending edits are dropped when the frame changes
 let lastFrame = useEditor.getState().frame;

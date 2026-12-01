@@ -3,6 +3,7 @@
  * time ruler with markers and in/out marks, playhead, playback and onion-skin controls, audio rows
  * with waveforms. The cell area and ruler are canvas-drawn.
  */
+import { rulerMarkers } from './timeView';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Layer } from '../../core';
 import { LAYER_COLOR_TAGS } from '../../core/properties/frames.props';
@@ -471,7 +472,7 @@ export function FramesPanel() {
       const { g, w } = sizeCanvas(ruler, RULER_H);
       drawRuler(g, {
         width: w, height: RULER_H, axis: a, frames: s.frames, fps: s.fps, current: st.frame, startNumber: (s.startNumber as number) ?? 0,
-        display: fr.timeDisplay, rangeIn: rIn, rangeOut: rOut, markers: ops.markers(d),
+        display: fr.timeDisplay, rangeIn: rIn, rangeOut: rOut, markers: rulerMarkers(d),
       });
     }
     const H = Math.max(ROW_H, list.length * ROW_H);

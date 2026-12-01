@@ -2,6 +2,9 @@
  * Time axis shared by the dope sheet and the curve view (frames on x). Reads the playhead from the
  * editor store (`useEditor.frame`), like the Frames panel does.
  */
+import { drawSharedRuler } from '../frames/timeView';
+import { docStore } from '../state/session';
+
 export interface TimeAxis {
   /** Frame at x = 0. */
   start: number;
@@ -69,32 +72,9 @@ export function drawFrameGrid(g: CanvasRenderingContext2D, a: TimeAxis, w: numbe
   }
 }
 
-/** Ruler with frame numbers and the playhead handle. */
-export function drawRuler(g: CanvasRenderingContext2D, a: TimeAxis, w: number, h: number, frame: number, c: CssColors) {
-  g.fillStyle = c.bg;
-  g.fillRect(0, 0, w, h);
-  const step = niceStep(50 / a.ppf);
-  const minor = niceStep(8 / a.ppf);
-  g.strokeStyle = c.muted;
-  g.fillStyle = c.muted;
-  g.font = '10px system-ui, sans-serif';
-  g.textBaseline = 'top';
-  for (let f = Math.floor(a.start / minor) * minor; frameToX(a, f) < w; f += minor) {
-    const x = Math.round(frameToX(a, f)) + 0.5;
-    const major = Math.abs(f / step - Math.round(f / step)) < 1e-6;
-    g.beginPath();
-    g.moveTo(x, h);
-    g.lineTo(x, major ? h - 9 : h - 4);
-    g.stroke();
-    if (major) g.fillText(String(Math.round(f)), x + 2, 2);
-  }
-  const px = frameToX(a, frame);
-  g.fillStyle = c.accent;
-  g.fillRect(px - 12, 0, 24, 13);
-  g.fillStyle = '#000';
-  g.textAlign = 'center';
-  g.fillText(String(Math.round(frame * 100) / 100), px, 1);
-  g.textAlign = 'left';
+/** Ruler with frame numbers and the playhead: the one timeline ruler (frames/timeView.ts). */
+export function drawRuler(g: CanvasRenderingContext2D, a: TimeAxis, w: number, h: number, frame: number, _c: CssColors) {
+  drawSharedRuler(g, docStore.doc, a, w, h, frame);
 }
 
 export function drawPlayhead(g: CanvasRenderingContext2D, a: TimeAxis, h: number, frame: number, c: CssColors) {
