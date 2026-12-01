@@ -39,7 +39,7 @@ class ParticleRenderer implements StyleRenderer {
       code: particleShader(gpu.commonWgsl, gpu.modifierWgsl.code, gpu.modifierWgsl.apply),
     });
     const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.layout] });
-    this.pipelines = new PipelineSet(device, 'particles', pipelineLayout, module);
+    this.pipelines = new PipelineSet(device, 'particles', pipelineLayout, module, { topology: 'triangle-strip' });
   }
 
   prepare(items: StyleItem[], frame?: FrameInfo): void {
@@ -110,7 +110,7 @@ class ParticleRenderer implements StyleRenderer {
     pass.setPipeline(this.pipelines.get(format, run.blend));
     pass.setBindGroup(0, frameBindGroup);
     pass.setBindGroup(1, this.bindGroup);
-    pass.draw(6, run.count, 0, run.first);
+    pass.draw(4, run.count, 0, run.first);
   }
 
   instanceCount() {

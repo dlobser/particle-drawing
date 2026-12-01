@@ -146,7 +146,8 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   // rotation: fixed angle, random per dot, or aligned to the line (+ offset); stretch along / across
   var angle = P.rotAngle;
   if (P.rotMode == 1u) { angle += (r3.y - 0.5) * P.rotRange; }
-  let corner = quadCorner(vi);
+  // 4-vertex triangle strip per dot (each instance restarts the strip)
+  let corner = vec2f(f32(vi & 1u) * 2.0 - 1.0, f32(vi >> 1u) * 2.0 - 1.0);
   let local = corner * vec2f(P.stretchAlong, P.stretchAcross) * size * 0.5;
   if (P.facing == 1u) {
     // flat on the drawing surface: axes in the surface plane (normal = S.normal)
