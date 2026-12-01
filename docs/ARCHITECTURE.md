@@ -380,3 +380,22 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
 * The editor's shared instance bound to the selection is `selectionGizmo`
   (`src/editor/gizmo/selectionGizmo.ts`, settings in `useGizmoSettings`). Tools: Q select only,
   W move, E rotate, R scale, Y universal (`src/editor/tools/transform.tool.ts`).
+
+## Frames, playback, onion skin — `src/editor/frames/`, `src/engine/onion/`
+* Timeline edits: pure functions in `frames/timeline.ts` (holds, new/duplicate/blank/delete drawing,
+  move/copy/paste cells, ones/twos, reverse, retime, merge/duplicate/move layers), made undoable with
+  `timelineCommand(label, (doc) => ..., mergeKey?)` (`frames/timelineCommand.ts`; same mergeKey inside
+  a gesture = one undo step). Editor-level wrappers (current frame, active layer, cell selection) are in
+  `frames/ops.ts`. New strokes: `ensureDrawingForStroke(layerId, frame)` (the brush calls it).
+* Layer fields (`frames.props.ts`): `locked`, `blend`, `colorTag`, `onion` (scope "layers with onion on"),
+  `persistent` (one drawing covering the project, for keyed strokes). Settings: `startNumber`,
+  `rangeIn`/`rangeOut` (in/out marks, optional), `markers: [{ frame, label, color?, length? }]`,
+  `audio: [{ id, name, asset, offset, volume, muted? }]` (sound file in `doc.assets` as a data URL).
+* Current frame and play/pause stay in `useEditor` (`frame`, `playing`) for every timeline view.
+  `frames/playback.ts` drives playback (sets `playbackDriver.external` so the viewport does not advance
+  frames itself); options (loop/ping-pong/once, in-out range, real-time vs every frame, direction) are
+  in `useFrames` (`frames/framesState.ts`). Reusable canvas ruler/playhead: `frames/ruler.ts`.
+* Onion skin: `setOnionSource(fn)` (`engine/onion`) tells the engine what to ghost; `planGhosts()` is
+  pure (steps, falloff, per-step override/toggle, tint, scope, step by drawings/frames). The engine
+  renders each ghost into a cached texture at reduced dot count and composites it behind or in front.
+  `renderFrame` never draws ghosts into a `target`; pass `ghosts: false` for any other file render.

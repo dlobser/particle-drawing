@@ -22,6 +22,14 @@ const ROW_H = 24;
 const RULER_H = 22;
 const EDGE_PX = 5;
 
+function capture(el: HTMLElement, id: number) {
+  try {
+    el.setPointerCapture(id);
+  } catch {
+    /* synthetic or already-released pointer */
+  }
+}
+
 const tagCss = (l: Layer) => LAYER_COLOR_TAGS.find((t) => t.value === l.colorTag)?.css ?? '#7f8794';
 
 type Row = { kind: 'layer'; layer: Layer } | { kind: 'audio'; track: AudioTrack };
@@ -345,7 +353,7 @@ function OpacityScrub({ layerId, value }: { layerId: string; value: number }) {
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => {
         e.stopPropagation();
-        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        capture(e.target as HTMLElement, e.pointerId);
         drag.current = { x: e.clientX, v: value };
         docStore.beginGesture('Layer opacity');
       }}
@@ -593,7 +601,7 @@ export function FramesPanel() {
   // ruler: scrub / markers
   const onRulerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const c = e.currentTarget;
-    c.setPointerCapture(e.pointerId);
+    capture(c, e.pointerId);
     const [x] = local(e, c);
     const f = clampFrame(xToFrame(axis(), x));
     if (e.shiftKey && ops.markers().some((m) => m.frame === f)) return ops.removeMarkerOp(f);
@@ -626,7 +634,7 @@ export function FramesPanel() {
     if (e.button !== 0) return;
     const c = e.currentTarget;
     c.focus();
-    c.setPointerCapture(e.pointerId);
+    capture(c, e.pointerId);
     const { x, ri, row, f } = hit(e);
     if (!row) return;
     if (row.kind === 'audio') {
