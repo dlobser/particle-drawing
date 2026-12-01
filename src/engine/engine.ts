@@ -29,6 +29,7 @@ import { pickStrokeAt, projectBaked, type PickCandidate } from './pick';
 import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
 import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
+import { orderStrokesForView } from './scene/depth';
 import { renderStyles, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
 import { getOnionSource, ghostItems, OnionGhosts, planGhosts, type GhostEntry, type OnionStyle } from './onion';
 
@@ -252,7 +253,13 @@ class WebGpuEngine implements Engine {
     const pickCands: PickCandidate[] = [];
     const defaultLook = scene.looks.get(doc.settings.defaultLook);
     this.strokeParams.begin();
-    for (const es of scene.strokes) {
+    // draw order: per-layer stroke order, or back-to-front for layers set to sort by depth (scene/depth.ts)
+    const ordered = orderStrokesForView(scene.strokes, fv.camera, (es) => {
+      const b = this.cache.get(es, ctx).baked;
+      const o = Math.floor(b.count / 2) * SAMPLE_FLOATS;
+      return [b.data[o], b.data[o + 1], b.data[o + 2]];
+    });
+    for (const es of ordered) {
       const entry = this.cache.get(es, ctx);
       const paramSlot = this.strokeParams.add(es.stroke, entry.baked.length, time / Math.max(1, scene.settings.fps));
       const look = scene.looks.get(es.stroke.look) ?? defaultLook;

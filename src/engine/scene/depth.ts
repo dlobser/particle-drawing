@@ -97,3 +97,30 @@ export function depthSortKey(centreWorld: Vec3, cam: DepthMoveCamera, orderIndex
   const fwd = normalize([-cam.world[8], -cam.world[9], -cam.world[10]]);
   return dot(sub(centreWorld, c), fwd) - orderIndex * NORMAL_OFFSET_STEP;
 }
+
+/**
+ * Draw order for a view. There is no depth buffer: every layer draws painter-style. Layers with
+ * `depthSort: 'depth'` have their strokes sorted back to front by depthSortKey (stable, ties keep
+ * stroke order thanks to the per-stroke normal offset); other layers keep stroke order.
+ * `centreOf` returns a stroke's local-space centre (e.g. its middle baked sample).
+ */
+export function orderStrokesForView<T extends { layer: object; layerIndex: number; model: ArrayLike<number> }>(
+  strokes: readonly T[], cam: DepthMoveCamera, centreOf: (s: T) => Vec3,
+): T[] {
+  const sorted = (s: T) => (s.layer as { depthSort?: unknown }).depthSort === 'depth';
+  if (!strokes.some(sorted)) return strokes as T[];
+  const out: T[] = [];
+  let i = 0;
+  while (i < strokes.length) {
+    let j = i;
+    while (j < strokes.length && strokes[j].layerIndex === strokes[i].layerIndex) j++;
+    const run = strokes.slice(i, j);
+    if (sorted(strokes[i])) {
+      const keyed = run.map((s, k) => ({ s, k, d: depthSortKey(transformPoint(s.model, centreOf(s)), cam, k) }));
+      keyed.sort((a, b) => b.d - a.d || a.k - b.k);
+      for (const x of keyed) out.push(x.s);
+    } else out.push(...run);
+    i = j;
+  }
+  return out;
+}

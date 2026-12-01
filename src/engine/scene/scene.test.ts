@@ -206,3 +206,19 @@ describe('depth and re-parenting', () => {
     expect(m4().length).toBe(16);
   });
 });
+
+describe('depth ordering', () => {
+  const cam = { world: composeTransform(T([0, 0, 1000])), projection: 'perspective' as const };
+  const mk = (id: string, z: number, layerIndex = 0, depthSort = 'depth') => ({ id, layer: { depthSort }, layerIndex, model: composeTransform(T([0, 0, z])) });
+  it('sorts back to front in depth layers and keeps order elsewhere', async () => {
+    const { orderStrokesForView } = await import('./depth');
+    const list = [mk('near', 100), mk('far', -500), mk('mid', 0), mk('a', 300, 1, 'order'), mk('b', -300, 1, 'order')];
+    const out = orderStrokesForView(list, cam, () => [0, 0, 0]).map((s) => s.id);
+    expect(out).toEqual(['far', 'mid', 'near', 'a', 'b']);
+  });
+  it('strokes on one surface at one depth keep draw order (normal offset)', async () => {
+    const { orderStrokesForView } = await import('./depth');
+    const list = [mk('first', 0), mk('second', 0), mk('third', 0)];
+    expect(orderStrokesForView(list, cam, () => [0, 0, 0]).map((s) => s.id)).toEqual(['first', 'second', 'third']);
+  });
+});
