@@ -1,12 +1,14 @@
 /**
  * Bake cache: one entry per stroke id. A stroke is re-baked only when it was invalidated (a command
- * touched it), when it is animated by tracks, or when a time-dependent modifier applies to it.
+ * touched it), when a keyed bake input changed (bake/bakeKey.ts; keyed transform, reveal and dash never
+ * re-bake), or when a time-dependent modifier applies to it.
  * Baked samples live in the SampleArena (uploaded to one GPU storage buffer).
  */
 import type { Id } from '../../core/types';
 import type { EvaluatedStroke } from '../evaluate';
 import { modifiers, type ModifierContext } from '../modifiers';
 import { SampleArena } from './arena';
+import { bakeAffectingTrackPaths, bakeFingerprint } from './bakeKey';
 import { bakeStroke } from './bakeStroke';
 import type { BakedStroke } from './layout';
 
@@ -18,6 +20,8 @@ export interface BakeEntry {
   capacity: number;
   /** Increments each re-bake (styles can cache derived data on it). */
   version: number;
+  /** Evaluated keyed bake inputs at the last bake (bake/bakeKey.ts); '' when nothing keyed feeds it. */
+  fingerprint: string;
 }
 
 export class BakeCache {
@@ -55,7 +59,9 @@ export class BakeCache {
     const mods = modifiers.all().filter((m) => m.appliesTo(es.stroke, ctx));
     const timeDep = mods.some((m) => (typeof m.timeDependent === 'function' ? m.timeDependent(es.stroke, ctx) : !!m.timeDependent));
     let e = this.entries.get(id);
-    if (e && !this.dirty.has(id) && !es.animated && !timeDep) {
+    // animated strokes re-bake only when a keyed bake input changed (transform / reveal / dash never do)
+    const fingerprint = es.animated ? bakeFingerprint(es.stroke, bakeAffectingTrackPaths(ctx.doc, ctx.scene).get(id)) : '';
+    if (e && !this.dirty.has(id) && !timeDep && e.fingerprint === fingerprint) {
       // copies are cheap matrices: refresh every frame so moving/keying a frame node needs no re-bake
       if (e.baked.copies.length || mods.some((m) => m.copies)) e.baked.copies = mods.flatMap((m) => m.copies?.(es.stroke, ctx) ?? []);
       return e;
@@ -70,10 +76,11 @@ export class BakeCache {
     if (!e || e.capacity < baked.count) {
       if (e) this.arena.release(e.offset, e.capacity);
       const capacity = Math.max(baked.count, Math.ceil(baked.count * 1.25));
-      e = { id, baked, offset: this.arena.alloc(capacity), capacity, version: 0 };
+      e = { id, baked, offset: this.arena.alloc(capacity), capacity, version: 0, fingerprint };
       this.entries.set(id, e);
     }
     e.baked = baked;
+    e.fingerprint = fingerprint;
     e.version++;
     this.arena.write(e.offset, baked.data);
     return e;
