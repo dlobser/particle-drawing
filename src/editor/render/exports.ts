@@ -95,7 +95,8 @@ export function exportPreset(kind: PresetKind) {
     data = look;
     name = look.name;
   } else if (kind === 'brush') {
-    data = { name: 'Brush', ...useEditor.getState().brush };
+    const brush = useEditor.getState().brush as unknown as Record<string, unknown>;
+    data = { ...brush, name: brush.name ?? 'Brush' };
     name = 'brush';
   } else if (kind === 'field') {
     if (!doc.fields.length) throw new Error('The project has no fields');
