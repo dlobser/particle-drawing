@@ -9,6 +9,7 @@ import { findById, type Id, type Stroke } from '../../core';
 import { Btn, Select } from '../edit/ui';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
+import { moveStrokesToSurface } from '../viewport3d/sceneCommands';
 import {
   cycleTag, deleteSelectionSet, groupSelection, isolated, moveToDrawing, recallSelectionSet, rename, reparent, saveSelectionSet,
   selectionSets, setGroup, toggleIsolate, toggleLayerVisible, toggleLock, toggleSolo, toggleVisible,
@@ -85,6 +86,7 @@ export function Outliner() {
         moveToDrawing(id, target.layerId, target.drawingId);
         setGroup([id], null);
       } else if (isStroke && target.kind === 'folder' && target.key === 'f:groups') setGroup([id], null);
+      else if (isStroke && target.kind === 'node' && target.id) moveStrokesToSurface([id], target.id);
       else if (isNode && (target.kind === 'group' || target.kind === 'node') && target.id && target.id !== id) reparent(id, target.id);
       else if (isNode && target.kind === 'folder') reparent(id, null);
     }

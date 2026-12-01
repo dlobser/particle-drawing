@@ -43,7 +43,8 @@ export function findTransformable(id: Id): Transformable | null {
 /** Parent world matrix of a node or stroke in the current evaluated scene. */
 export function parentWorldOf(t: Transformable): M4 {
   const scene = currentScene();
-  const pid = t.kind === 'node' ? t.obj.parent : t.obj.surface;
+  if (t.kind === 'stroke') return scene.strokeParentWorld(t.obj) as M4;
+  const pid = t.obj.parent;
   return pid ? ((scene.worldMatrices.get(pid) as M4 | undefined) ?? m4()) : m4();
 }
 

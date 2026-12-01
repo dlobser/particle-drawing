@@ -16,7 +16,7 @@ const nodeOf = (id: Id) => docStore.doc.nodes.find((n) => n.id === id);
 
 function frames(s: Stroke, e: SymmetryEffect) {
   const { scene, models } = sceneNow();
-  const surface = scene.worldMatrices.get(s.surface) ?? mat4.create();
+  const surface = scene.strokeParentWorld(s) ?? mat4.create();
   const model = models.get(s.id) ?? surface;
   const frame = (e.frame && scene.worldMatrices.get(e.frame)) || surface;
   return { model, surface, frame };

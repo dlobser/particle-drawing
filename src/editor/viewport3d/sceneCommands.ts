@@ -13,7 +13,7 @@ import { evaluateScene } from '../../engine/evaluate';
 import { cameraCuts, type CameraCut } from '../../engine/scene/cameras';
 import { depthMoveWorld, depthOf, localFromWorld, reparentMatrix, transformPointArray } from '../../engine/scene/depth';
 import { eulerNearest } from '../../engine/scene/euler';
-import { constraintsOf, wouldCycle, type ConstraintSet } from '../../engine/scene/hierarchy';
+import { constraintsOf, strokeParentMatrix, wouldCycle, type ConstraintSet } from '../../engine/scene/hierarchy';
 import { intersectSurface, shapeFor, wrapPoint, type SurfaceParams } from '../../engine/scene/surfaces';
 import {
   composeTransform, decomposeTRS, getTranslation, m4, m4inv, m4mul, matrixToTransform, normalize, sub, transformNormal, transformPoint, type M4,
@@ -30,6 +30,12 @@ const strokeById = (id: Id) => doc().strokes.find((s) => s.id === id);
 const worldOf = (id: Id | null | undefined): M4 => (id ? ((currentScene().worldMatrices.get(id) as M4 | undefined) ?? m4()) : m4());
 
 function gesture<T>(label: string, fn: () => T): T {
+  // nested inside a caller's gesture: join it (one undo step for the caller's whole operation)
+  if (docStore.history.inGesture) {
+    const r = fn();
+    requestRender();
+    return r;
+  }
   docStore.beginGesture(label);
   try {
     const r = fn();
@@ -42,10 +48,43 @@ function gesture<T>(label: string, fn: () => T): T {
   }
 }
 
+/** World a stroke's points live in: surface world carried by its group (engine/scene/hierarchy.ts). */
+function strokeParent(s: Stroke): M4 {
+  return currentScene().strokeParentWorld(s) as M4;
+}
+
 /** Strokes' model matrix (parent world x own transform). */
 function strokeModel(s: Stroke): M4 {
   const own = s.transform as Transform | undefined;
-  return own ? m4mul(worldOf(s.surface), composeTransform(own)) : worldOf(s.surface);
+  return own ? m4mul(strokeParent(s), composeTransform(own)) : strokeParent(s);
+}
+
+/**
+ * Put strokes into a group (null = no group). keepWorld (default): the stroke's own transform is
+ * recomputed so nothing moves on screen; afterwards the stroke follows the group's transform and keys.
+ */
+export function setStrokeGroup(strokeIds: Id[], groupId: Id | null, keepWorld = true, inGesture = false): void {
+  const scene = currentScene();
+  const run = () => {
+    for (const id of strokeIds) {
+      const s = strokeById(id);
+      if (!s || (s.group ?? null) === groupId) continue;
+      const oldModel = strokeModel(s);
+      docStore.execute(setProperty(id, 'group', groupId ?? undefined, groupId ? 'Group' : 'Ungroup'));
+      if (!keepWorld) continue;
+      const newParent = strokeParentMatrix(scene.nodes, { ...s, group: groupId ?? undefined } as Stroke, (n) => worldOf(n));
+      const local = m4mul(m4inv(newParent), oldModel);
+      const own = s.transform as Transform | undefined;
+      docStore.execute(setProperty(id, 'transform', isIdentity(local) && !own ? undefined : matrixToTransform(local, own), groupId ? 'Group' : 'Ungroup'));
+    }
+  };
+  if (inGesture) run();
+  else gesture(groupId ? 'Group' : 'Ungroup', run);
+}
+
+function isIdentity(m: ArrayLike<number>): boolean {
+  for (let i = 0; i < 16; i++) if (Math.abs(m[i] - (i % 5 === 0 ? 1 : 0)) > 1e-9) return false;
+  return true;
 }
 
 // ------------------------------------------------------------------ creation
@@ -113,7 +152,10 @@ export function setParent(ids: Id[], parentId: Id | null, keepWorld = true): voi
         continue;
       }
       const s = strokeById(id);
-      if (s && parentId) moveStrokeTo(s, parentId);
+      if (!s) continue;
+      // strokes: a group carries them (stroke.group); any other node becomes their surface
+      if (!parentId || nodeById(parentId)?.type === 'group') setStrokeGroup([id], parentId, keepWorld, true);
+      else moveStrokeTo(s, parentId);
     }
   });
 }
@@ -123,8 +165,8 @@ function moveStrokeTo(s: Stroke, newParent: Id) {
   if (s.surface === newParent) return;
   const own = s.transform as Transform | undefined;
   const ownM = own ? composeTransform(own) : m4();
-  const oldModel = m4mul(worldOf(s.surface), ownM);
-  const newModel = m4mul(worldOf(newParent), ownM);
+  const oldModel = m4mul(strokeParent(s), ownM);
+  const newModel = m4mul(strokeParentMatrix(currentScene().nodes, { ...s, surface: newParent } as Stroke, (n) => worldOf(n)), ownM);
   const m = reparentMatrix(oldModel, newModel);
   const curve = { ...s.curve, points: round(transformPointArray(s.curve.points, m)) };
   docStore.execute(setProperty(s.id, 'curve', curve, 'Move to surface'));

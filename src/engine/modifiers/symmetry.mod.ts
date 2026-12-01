@@ -174,7 +174,7 @@ function modelFor(stroke: Stroke, ctx: ModifierContext): { model: mat4; surface:
     modelIndex.set(ctx.scene, idx);
   }
   const es = { model: idx.get(stroke.id) };
-  const surface = ctx.scene.worldMatrices.get(stroke.surface) ?? mat4.create();
+  const surface = ctx.scene.strokeParentWorld ? ctx.scene.strokeParentWorld(stroke) : (ctx.scene.worldMatrices.get(stroke.surface) ?? mat4.create());
   return { model: es?.model ?? surface, surface };
 }
 

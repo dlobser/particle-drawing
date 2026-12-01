@@ -17,7 +17,7 @@ import { cubicDerivative, cubicPoint, segmentControls, segmentCount } from '../.
 import type { Id, SceneNode, Stroke, Vec3 } from '../../core/types';
 import { eulerToMat3, mul3, type Mat3 } from './euler';
 import {
-  add, blendMatrices, composeTransform, cross, decomposeTRS, dot, fromTRS, getTranslation, lookRotation, m4, m4mul, normalize, scale, sub,
+  add, blendMatrices, composeTransform, cross, decomposeTRS, dot, fromTRS, getTranslation, lookRotation, m4, m4inv, m4mul, normalize, scale, sub,
   transformDir, transformPoint, type M4,
 } from './xform';
 
@@ -92,8 +92,13 @@ export interface HierarchyInput {
 export interface Hierarchy {
   /** World matrix of a node (identity for unknown ids). */
   worldOf(id: Id): M4;
-  /** Model matrix of a stroke: parent node world x stroke.transform. */
+  /** Model matrix of a stroke: strokeParentWorld x stroke.transform. */
   strokeModel(stroke: Stroke): M4;
+  /**
+   * The world a stroke's (surface-local) points live in: its surface's world, carried by its group
+   * (`stroke.group`) when it has one. See `strokeParentMatrix`.
+   */
+  strokeParentWorld(stroke: Stroke): M4;
   /** World point and tangent on a stroke at arc fraction u. */
   strokePoint(id: Id, u: number): { p: Vec3; tangent: Vec3 } | null;
   worlds: Map<Id, M4>;
@@ -105,8 +110,10 @@ export function evaluateHierarchy(input: HierarchyInput): Hierarchy {
   const visiting = new Set<Id>();
   const tables = new Map<Id, ArcLengthTable>();
 
+  const strokeParentWorld = (s: Stroke): M4 => strokeParentMatrix(nodes, s, worldOf);
+
   const strokeModel = (s: Stroke): M4 => {
-    const parent = nodes.has(s.surface) ? worldOf(s.surface) : m4();
+    const parent = strokeParentWorld(s);
     const own = s.transform as SceneNode['transform'] | undefined;
     return own ? m4mul(parent, composeTransform(own)) : parent;
   };
@@ -231,7 +238,31 @@ export function evaluateHierarchy(input: HierarchyInput): Hierarchy {
   }
 
   for (const id of nodes.keys()) worldOf(id);
-  return { worldOf, strokeModel, strokePoint, worlds };
+  return { worldOf, strokeModel, strokeParentWorld, strokePoint, worlds };
+}
+
+/**
+ * One parent concept for strokes. A stroke's points are stored in its surface's local space
+ * (`stroke.surface`) and it may also belong to a group (`stroke.group`). Both are scene nodes; the
+ * group carries the stroke like a parent:
+ *
+ *   parent = W(group) x inverse(W(A)) x W(surface)      A = lowest common ancestor of group and surface
+ *
+ * so a surface inside the group is moved once (A = group -> W(surface)), a group inside the surface
+ * adds its relative transform (A = surface -> W(group)), and unrelated nodes compose
+ * (A = world -> W(group) x W(surface)). Groups at rest (identity) change nothing.
+ */
+export function strokeParentMatrix(nodes: Map<Id, SceneNode>, s: Stroke, worldOf: (id: Id) => M4): M4 {
+  const surf = s.surface && nodes.has(s.surface) ? s.surface : null;
+  const g = typeof s.group === 'string' && nodes.has(s.group) ? (s.group as Id) : null;
+  const Ws = surf ? worldOf(surf) : m4();
+  if (!g || g === surf) return Ws;
+  const sChain = new Set<Id>(surf ? [surf, ...ancestors(nodes, surf)] : []);
+  const A = [g, ...ancestors(nodes, g)].find((id) => sChain.has(id)) ?? null;
+  if (A === g) return Ws;
+  const Wg = worldOf(g);
+  if (!A) return m4mul(Wg, Ws);
+  return m4mul(Wg, m4mul(m4inv(worldOf(A)), Ws));
 }
 
 const lerp3 = (a: Vec3, b: Vec3, w: number): Vec3 => add(a, scale(sub(b, a), w));

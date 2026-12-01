@@ -30,7 +30,7 @@ export function sceneNow(): { scene: EvaluatedScene; models: Map<Id, mat4> } {
 export function modelOf(stroke: Stroke): mat4 {
   const m = sceneNow().models.get(stroke.id);
   if (m) return m;
-  const surf = sceneNow().scene.worldMatrices.get(stroke.surface);
+  const surf = sceneNow().scene.strokeParentWorld(stroke);
   return surf ?? mat4.create();
 }
 

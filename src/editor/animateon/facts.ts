@@ -46,7 +46,7 @@ export function gatherFacts(doc: PDDocument, ids: Id[], frame: number): StrokeFa
       cx += pts[i]; cy += pts[i + 1]; cz += pts[i + 2]; n++;
     }
     if (n) { cx /= n; cy /= n; cz /= n; }
-    const m = scene.worldMatrices.get(s.surface);
+    const m = scene.strokeParentWorld(s);
     const w = m
       ? [m[0] * cx + m[4] * cy + m[8] * cz + m[12], m[1] * cx + m[5] * cy + m[9] * cz + m[13], m[2] * cx + m[6] * cy + m[10] * cz + m[14]]
       : [cx, cy, cz];

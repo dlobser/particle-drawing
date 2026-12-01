@@ -5,6 +5,7 @@ import {
 import { setFieldOn } from '../edit/commands';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
+import { setParent, setStrokeGroup } from '../viewport3d/sceneCommands';
 import { strokesInGroup, wouldCycle } from './model';
 
 export const TAG_COLORS = ['', '#e8473f', '#f39c32', '#f2d03b', '#5fcf3a', '#39b8d4', '#3f7ff0', '#a55ee0'];
@@ -85,16 +86,16 @@ export function docField(field: string, value: unknown): Command {
   );
 }
 
-/** Move strokes into a group (null = out of any group). */
+/** Move strokes into a group (null = out of any group), keeping them where they are on screen. */
 export function setGroup(strokeIds: Id[], groupId: Id | null) {
   const ids = strokeIds.filter((id) => docStore.doc.strokes.some((s) => s.id === id));
-  if (ids.length) docStore.execute(setFieldOn(ids, 'group', groupId ?? undefined, groupId ? 'Group' : 'Ungroup'));
+  if (ids.length) setStrokeGroup(ids, groupId, true);
 }
 
-/** Reparent a node (cycles refused). */
+/** Reparent a node keeping its world position (cycles refused). */
 export function reparent(nodeId: Id, parent: Id | null) {
   if (wouldCycle(docStore.doc, nodeId, parent)) return;
-  docStore.execute(setFieldOn([nodeId], 'parent', parent, 'Reparent'));
+  setParent([nodeId], parent, true);
 }
 
 /** Move a stroke to another drawing (end of its list). */
@@ -127,10 +128,13 @@ export function groupSelection(name = 'Group') {
   const firstStroke = strokes.length ? findById<Stroke>(docStore.doc, strokes[0]) : undefined;
   const parent = (firstStroke?.group as Id | undefined) ?? null;
   const g = createNode<SceneNode>('group', { name, parent });
-  const cmds: Command[] = [addItem('nodes', g, undefined, 'Group')];
-  if (strokes.length) cmds.push(setFieldOn(strokes, 'group', g.id, 'Group'));
-  for (const id of groups) if (!wouldCycle(docStore.doc, id, g.id)) cmds.push(setFieldOn([id], 'parent', g.id, 'Group'));
-  docStore.execute(new CompositeCommand('Group', cmds));
+  docStore.beginGesture('Group');
+  docStore.execute(addItem('nodes', g, undefined, 'Group'));
+  // keep world: strokes coming from other groups (or none) do not move when they join
+  if (strokes.length) setStrokeGroup(strokes, g.id, true, true);
+  const nodes = groups.filter((id) => !wouldCycle(docStore.doc, id, g.id));
+  if (nodes.length) setParent(nodes, g.id, true);
+  docStore.endGesture();
   useEditor.getState().setSelection([g.id]);
   return g.id;
 }

@@ -94,4 +94,7 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   Make real bakes only the stroke's own stack (group stacks stay live) into a new group.
 - **(Outliner) Solo and isolate are undoable document edits** that remember what they hid
   (`doc.solo`, `doc.isolation`) rather than editor-only state, so the engine needs no changes.
-
+- **(Integration) One parent concept for strokes**: points stay surface-local; `stroke.group` carries the stroke
+  as `W(group) x W(lca)^-1 x W(surface)` so a surface inside the group is not moved twice. Joining or leaving a
+  group keeps world position by writing `stroke.transform`. Scene gestures nest (a gesture opened by a caller is
+  joined, not split).

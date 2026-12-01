@@ -50,7 +50,7 @@ export const pointGizmo = new Gizmo({
     const t = identityTransform();
     t.t = useEditState.getState().pivot ?? c;
     const first = selectedStrokes()[0];
-    const surf = first ? sceneNow().scene.worldMatrices.get(first.surface) : undefined;
+    const surf = first ? sceneNow().scene.strokeParentWorld(first) : undefined;
     return { transform: t, surfaceWorld: surf };
   },
   begin(label) {

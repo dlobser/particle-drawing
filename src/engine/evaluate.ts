@@ -36,6 +36,11 @@ export interface EvaluatedScene {
   camera?: { node: CameraNode; world: mat4 };
   /** Ids whose evaluated value came from tracks. */
   animatedIds: Set<Id>;
+  /**
+   * World matrix a stroke's surface-local points live in (surface world, carried by its group;
+   * `scene/hierarchy.ts` strokeParentMatrix). Use this instead of `worldMatrices.get(stroke.surface)`.
+   */
+  strokeParentWorld(stroke: Stroke): mat4;
 }
 
 /** Apply tracks: returns a map id -> keyed copy, and keyed settings. */
@@ -99,5 +104,6 @@ export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
   const camId = activeRenderCameraId(doc.nodes, settings, frame);
   const camera = camId ? { node: nodes.get(camId) as CameraNode, world: hierarchy.worldOf(camId) } : undefined;
 
-  return { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()) };
+  const strokeParentWorld = (s: Stroke) => hierarchy.strokeParentWorld(s);
+  return { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()), strokeParentWorld };
 }

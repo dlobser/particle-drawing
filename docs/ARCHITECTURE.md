@@ -480,7 +480,12 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
 * **Line Curves strip** (bottom panel): one CurveEditor lane per channel, freehand redraw, smooth/scale/
   offset/flip/invert, copy/paste, multi-stroke edit, re-run dynamics.
 * **Groups.** Strokes join a group node through `stroke.group` (node id); groups nest by `node.parent`.
-  Group transforms do not move strokes yet (groups organise and carry symmetry).
+  One parent concept: a stroke's points stay in its surface's local space and the group carries it,
+  `parent = W(group) x inverse(W(lca(group, surface))) x W(surface)` (`strokeParentMatrix` in
+  `engine/scene/hierarchy.ts`; `EvaluatedScene.strokeParentWorld(stroke)` - use it instead of
+  `worldMatrices.get(stroke.surface)`). Group transforms and keys therefore move their strokes; the gizmo
+  works on groups like any node. Regroup / reparent keep world position (`setStrokeGroup`, `setParent`
+  in `viewport3d/sceneCommands.ts`, used by the outliner drag and Ctrl+Shift+G).
 * **Symmetry.** `stroke.symmetry` / `groupNode.symmetry` = effect stack (`engine/modifiers/symmetry.mod.ts`
   documents the shape). The modifier turns the stroke stack, then group stacks, into instance matrices
   (frame node = `symmetryFrame` node, default the stroke's surface). Copies are recomputed every frame
