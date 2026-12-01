@@ -53,7 +53,7 @@ describe('symmetry effects', () => {
     const nodes = {
       g1: { id: 'g1', type: 'group', parent: 'g2', symmetry: [{ type: 'radial', count: 3 }] },
       g2: { id: 'g2', type: 'group', parent: null, symmetry: [{ type: 'mirror', across: 'y' }] },
-    } as Record<string, never>;
+    } as unknown as Record<string, never>;
     const st = symmetryStack(s, (id) => nodes[id]);
     expect(st.map((e) => e.type)).toEqual(['mirror', 'radial', 'mirror']);
     expect(copyCount(st)).toBe(12);
