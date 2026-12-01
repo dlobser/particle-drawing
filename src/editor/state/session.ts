@@ -5,6 +5,7 @@
 import { createDocument, DocStore, findHomePlane, findById, drawingAt, type Id, type Look, type PDDocument } from '../../core';
 import type { Engine } from '../../engine';
 import { useEditor } from './editorStore';
+import { useView3d } from '../viewport3d/view3dStore';
 
 export const docStore = new DocStore(createDocument());
 
@@ -72,7 +73,10 @@ export function activeDrawing() {
   return drawing ? { layer, drawing } : { layer, drawing: undefined };
 }
 
+/** Active drawing surface (viewport3d/view3dStore.ts), else the Home Plane. */
 export function activeSurfaceId(): Id | undefined {
+  const chosen = useView3d.getState().activeSurfaceId;
+  if (chosen && docStore.doc.nodes.some((n) => n.id === chosen && n.type === 'surface')) return chosen;
   return findHomePlane(docStore.doc)?.id;
 }
 

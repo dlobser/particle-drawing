@@ -11,7 +11,7 @@ import { DockArea } from '../shell/DockArea';
 import { MenuBar } from '../shell/MenuBar';
 import { StatusStrip } from '../shell/StatusStrip';
 import { ToolStrip } from '../shell/ToolStrip';
-import { Viewport } from '../shell/Viewport';
+import { ViewportLayout } from '../viewport3d/ViewportLayout';
 import { useEditor } from '../state/editorStore';
 import { installKeyboard } from './keyboard';
 import { startSession } from './startup';
@@ -29,7 +29,7 @@ export function App() {
         {hidden ? null : <ToolStrip />}
         {hidden ? null : <DockArea area="left" />}
         <div className="pd-center">
-          <Viewport />
+          <ViewportLayout />
           {hidden ? null : <DockArea area="bottom" />}
         </div>
         {hidden ? null : <DockArea area="right" />}

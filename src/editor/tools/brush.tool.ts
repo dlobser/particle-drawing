@@ -5,13 +5,14 @@
  */
 import {
   addStroke, buildChannelCurves, DynamicsEvaluator, newId, newSeed, RAW_LAYOUT, RAW_STRIDE,
-  type Id, type PenSample, type Stroke,
+  type Brush, type Id, type PenSample, type Stroke,
 } from '../../core';
 import { fitBezierPath } from '../../curves/fit';
 import type { Vec3 } from '../../curves/vec3';
 import { useEditor } from '../state/editorStore';
 import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
 import { ensureDrawingForStroke } from '../frames/ops';
+import { brushScalesAt, scaleBrush, surfaceNormals } from '../viewport3d/paneControl';
 import { registerTool, type ToolContext } from './registry';
 
 interface Active {
@@ -21,6 +22,10 @@ interface Active {
   seed: number;
   surfaceId: Id;
   lastPx: [number, number] | null;
+  /** Brush converted to the active surface's local units (viewport3d/paneControl.ts). */
+  brush: Brush;
+  /** Local units per canvas px at the stroke start (fit tolerance). */
+  perPx: number;
 }
 
 let active: Active | null = null;
@@ -85,7 +90,7 @@ function finish(ctx: ToolContext) {
     }
     home = { layer: home.layer, drawing };
   }
-  const tolUnits = brush.fitTolerance / Math.max(1e-6, ctx.pxPerUnit());
+  const tolUnits = brush.fitTolerance * a.perPx;
   const points: Vec3[] = a.samples.map((s) => [s.x, s.y, s.z]);
   const fit = fitBezierPath(points, { tolerance: tolUnits, cornerAngleDeg: brush.cornerAngle });
   const raw: number[] = [];
@@ -99,8 +104,10 @@ function finish(ctx: ToolContext) {
     seed: a.seed,
     curve: { type: 'bezier', closed: false, count: fit.path.points.length / 9, points: roundAll(fit.path.points) },
     raw: brush.keepRaw ? { layout: RAW_LAYOUT, count: raw.length / RAW_STRIDE, data: roundAll(raw) } : undefined,
-    channels: buildChannelCurves(a.samples, brush, a.seed),
+    channels: buildChannelCurves(a.samples, a.brush, a.seed),
   };
+  // surface normal per anchor, surface-local (spec "space": stored with the stroke)
+  stroke.normals = surfaceNormals(a.surfaceId, stroke.curve.points);
   if (!stroke.raw) delete stroke.raw;
   docStore.execute(addStroke(stroke, home.layer.id, home.drawing!.id));
   docStore.endGesture();
@@ -123,11 +130,13 @@ registerTool({
     if (e.button !== 0) return;
     const surfaceId = activeSurfaceId();
     if (!surfaceId) return;
-    const brush = useEditor.getState().brush;
+    const [px, py] = ctx.toCanvasPx(e);
+    const scales = brushScalesAt(ctx.frameView(), px, py);
+    const brush = scaleBrush(useEditor.getState().brush, scales.width);
     const seed = newSeed();
     const look = activeLook();
     const home = activeDrawing();
-    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null };
+    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx };
     ctx.engine?.live.begin({
       surfaceId,
       lookId: look?.id ?? docStore.doc.settings.defaultLook,

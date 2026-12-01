@@ -1,0 +1,17 @@
+/* viewport layouts (render / split / work) */
+.pd-vlayout { position: relative; flex: 1; display: flex; min-height: 0; min-width: 0; }
+.pd-vlayout-row { flex-direction: row; }
+.pd-vlayout-column { flex-direction: column; }
+.pd-vpane { position: relative; display: flex; min-width: 0; min-height: 0; }
+.pd-vpane > .pd-viewport { flex: 1; }
+.pd-vdivider { flex: none; background: var(--pd-border); z-index: 4; }
+.pd-vdivider-row { width: 5px; cursor: ew-resize; }
+.pd-vdivider-column { height: 5px; cursor: ns-resize; }
+.pd-vdivider:hover { background: var(--pd-accent); }
+.pd-vbar { position: absolute; top: 6px; left: 6px; display: flex; gap: 4px; z-index: 5; }
+.pd-vlayout-bar { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; z-index: 5; }
+.pd-vbtn { min-height: 24px; padding: 2px 8px; background: rgba(30, 30, 34, 0.75); color: #ddd; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 4px; cursor: pointer; font-size: 12px; }
+.pd-vbtn:hover { border-color: var(--pd-accent); }
+.pd-vbtn-on { background: var(--pd-accent-weak); border-color: var(--pd-accent); }
+.pd-vbtn-alert { background: rgba(255, 59, 48, 0.35); border-color: #ff3b30; }
+.pd-workpane { background: #222226; }

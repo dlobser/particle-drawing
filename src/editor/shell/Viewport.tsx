@@ -4,13 +4,15 @@
  * wheel = zoom at cursor, middle-drag or Space+drag = pan, Shift+Space+drag = rotate view.
  */
 import { useEffect, useRef } from 'react';
-import { mat4 } from 'gl-matrix';
 import { connectEngineToStore, createEngine, EngineUnavailableError, type Engine, type FrameView } from '../../engine';
-import { canvasRay, intersectSurfacePlane, rotateViewAt, worldToCanvas, zoomViewAt } from '../../engine/camera';
+import { rotateViewAt, worldToCanvas, zoomViewAt } from '../../engine/camera';
 import { evaluateScene } from '../../engine/evaluate';
-import { frameView } from '../../engine/frameCamera';
+import { drawPaneOverlay } from '../viewport3d/overlay';
+import { ensureLastFrame, markRendered, renderWorkPane, setPaneRenderer } from '../viewport3d/panes';
+import { hitActiveSurface, maybeCreateFollowPage, navActive, navDown, navMove, navUp, navWheel, paneFrameView } from '../viewport3d/paneControl';
+import { useView3d } from '../viewport3d/view3dStore';
 import { useEditor } from '../state/editorStore';
-import { activeSurfaceId, consumeRenderRequest, docStore, getEngine, playbackDriver, requestRender, setEngine } from '../state/session';
+import { consumeRenderRequest, docStore, getEngine, playbackDriver, requestRender, setEngine } from '../state/session';
 import { tools, type ToolContext } from '../tools';
 import { navKeys } from './navigation';
 
@@ -44,7 +46,7 @@ export function Viewport() {
       const key = `${st.revision}|${st.frame}|${canvas.width}x${canvas.height}|${JSON.stringify(st.view)}`;
       if (!fvCache || key !== fvKey) {
         const scene = evaluateScene(docStore.doc, st.frame);
-        fvCache = { scene, fv: frameView(scene, canvas.width, canvas.height, st.view) };
+        fvCache = { scene, fv: paneFrameView('render', scene, canvas.width, canvas.height) };
         fvKey = key;
       }
       return fvCache;
@@ -62,12 +64,9 @@ export function Viewport() {
       },
       frameView: () => getFrame().fv,
       hitSurface(px, py) {
+        // ray -> active surface (plane / sphere / cylinder), see viewport3d/paneControl.ts
         const { fv, scene } = getFrame();
-        const surfaceId = activeSurfaceId();
-        if (!surfaceId) return null;
-        const world = scene.worldMatrices.get(surfaceId) ?? mat4.create();
-        const local = intersectSurfacePlane(canvasRay(px, py, fv.vp, fv.size), world);
-        return local ? { local, surfaceId } : null;
+        return hitActiveSurface(fv, scene, px, py);
       },
       pxPerUnit() {
         const { fv } = getFrame();
@@ -130,9 +129,11 @@ export function Viewport() {
       } else lastPlayTime = 0;
       if (!consumeRenderRequest()) return;
       const s = useEditor.getState();
+      if (engine) renderWorkPane(engine, 'before');
       if (engine) {
         try {
           const stats = engine.renderFrame(s.frame, { view: s.view });
+          markRendered('render');
           if (now - lastStatus > 250) {
             lastStatus = now;
             s.setStatus({ dots: stats.dots, segments: stats.segments, strokes: stats.strokes, frameMs: stats.cpuMs, bakes: stats.bakes });
@@ -142,8 +143,14 @@ export function Viewport() {
         }
       }
       drawOverlay();
+      if (engine) renderWorkPane(engine, 'after');
     };
     raf = requestAnimationFrame(loop);
+    // re-render this pane on demand (the work pane may have rendered last; picking uses the last frame)
+    setPaneRenderer('render', (e) => {
+      e.renderFrame(useEditor.getState().frame, { view: useEditor.getState().view });
+      drawOverlay();
+    });
 
     const drawOverlay = () => {
       const g = overlay.getContext('2d');
@@ -151,6 +158,8 @@ export function Viewport() {
       g.clearRect(0, 0, overlay.width, overlay.height);
       const s = useEditor.getState();
       const e = getEngine();
+      const frame = getFrame();
+      drawPaneOverlay('render', g, frame.fv, frame.scene);
       if (e) {
         g.strokeStyle = 'rgba(40,150,255,0.9)';
         g.lineWidth = Math.max(1, window.devicePixelRatio || 1);
@@ -179,6 +188,13 @@ export function Viewport() {
     const onPointerDown = (e: PointerEvent) => {
       canvas.focus();
       const [x, y] = ctx.toCanvasPx(e);
+      useView3d.setState({ activePane: 'render' });
+      // Alt navigation: moves the 2D view while the render camera is locked, the camera when unlocked
+      if (navDown('render', e, x, y)) {
+        e.preventDefault();
+        capture(e.pointerId);
+        return;
+      }
       const wantsNav = e.button === 1 || navKeys.space || e.pointerType === 'touch';
       if (wantsNav) {
         e.preventDefault();
@@ -189,6 +205,8 @@ export function Viewport() {
       }
       const tool = tools.get(useEditor.getState().toolId);
       if (!tool?.onPointerDown) return;
+      ensureLastFrame('render', engine);
+      if (tool.id === 'brush' && e.button === 0) maybeCreateFollowPage('render');
       capture(e.pointerId);
       toolPointer = e.pointerId;
       tool.onPointerDown(e, ctx);
@@ -196,6 +214,10 @@ export function Viewport() {
     const onPointerMove = (e: PointerEvent) => {
       const [x, y] = ctx.toCanvasPx(e);
       pointer = [x, y];
+      if (navActive()) {
+        navMove(x, y, getFrame().fv);
+        return;
+      }
       if (nav && e.pointerId === nav.id) {
         if (nav.kind === 'pan') {
           const dx = x - nav.x, dy = y - nav.y;
@@ -215,6 +237,7 @@ export function Viewport() {
       requestRender();
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (navUp()) return;
       if (nav && e.pointerId === nav.id) {
         nav = null;
         return;
@@ -230,6 +253,7 @@ export function Viewport() {
         tools.get(useEditor.getState().toolId)?.onCancel?.(ctx);
       }
       nav = null;
+      navUp();
     };
     const onLeave = () => {
       pointer = null;
@@ -238,6 +262,7 @@ export function Viewport() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const [x, y] = ctx.toCanvasPx(e);
+      if (navWheel('render', e, x, y, getFrame().fv)) return;
       const size = getFrame().fv.size;
       const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
       useEditor.getState().setView((v) => zoomViewAt(v, factor, x, y, size));
@@ -262,6 +287,7 @@ export function Viewport() {
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      setPaneRenderer('render', null);
       ro.disconnect();
       unsubTool();
       canvas.removeEventListener('pointerdown', onPointerDown);
