@@ -13,6 +13,7 @@ import { useEditor } from '../state/editorStore';
 import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
 import { ensureDrawingForStroke } from '../frames/ops';
 import { hookLiveColor, runBrushHooks } from '../drawing/brushHooks';
+import { eraserCancel, eraserDown, eraserMove, eraserUp, isPenEraser } from '../drawing/eraserSession';
 import { brushScalesAt, scaleBrush, surfaceNormals } from '../viewport3d/paneControl';
 import { registerTool, type ToolContext } from './registry';
 
@@ -130,6 +131,7 @@ registerTool({
   cursor: 'crosshair',
   order: 10,
   onPointerDown(e, ctx) {
+    if (isPenEraser(e)) return eraserDown(e, ctx); // pen eraser end erases (drawing/eraserSession.ts)
     if (e.button !== 0) return;
     const surfaceId = activeSurfaceId();
     if (!surfaceId) return;
@@ -152,15 +154,18 @@ registerTool({
     addEvents([e], ctx);
   },
   onPointerMove(e, ctx) {
+    if (eraserMove(e, ctx)) return;
     if (!active || e.pointerId !== active.pointerId) return;
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
     addEvents(events.length ? events : [e], ctx);
   },
   onPointerUp(e, ctx) {
+    if (eraserUp(e, ctx)) return;
     if (!active || e.pointerId !== active.pointerId) return;
     finish(ctx);
   },
   onCancel(ctx) {
+    eraserCancel(ctx);
     active = null;
     ctx.engine?.live.end();
     ctx.requestRender();
