@@ -155,7 +155,7 @@ export class FeedbackPass {
     });
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge' });
     this.uniform = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.zeroWarp = device.createTexture({ size: [1, 1], format: 'rg32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    this.zeroWarp = device.createTexture({ size: [1, 1], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
   }
 
   private state(layerId: string, w: number, h: number) {
@@ -180,7 +180,7 @@ export class FeedbackPass {
     if (s) s.last = null;
   }
 
-  /** out(f) = cur OVER warp(prev) * decay. `warpGrid` = optional rg32float texture of uv offsets. */
+  /** out(f) = cur OVER warp(prev) * decay. `warpGrid` = optional rg16float texture of uv offsets (filterable). */
   step(encoder: GPUCommandEncoder, layerId: string, frame: number, cur: GPUTexture, s: FeedbackSettings, warpGrid?: GPUTexture, reset = false): GPUTexture {
     const st = this.state(layerId, cur.width, cur.height);
     const prev = st.flip ? st.b : st.a, next = st.flip ? st.a : st.b;

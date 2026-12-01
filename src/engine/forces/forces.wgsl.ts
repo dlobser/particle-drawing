@@ -125,7 +125,7 @@ fn pdTiming(base: u32, fi: u32, kind: u32, age: f32) -> f32 {
 fn pdRot(v: vec2f, a: f32) -> vec2f { let c = cos(a); let s = sin(a); return vec2f(v.x * c - v.y * s, v.x * s + v.y * c); }
 
 /** One force's displacement (world). Mirrors evalForce in math.ts. */
-fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tan: vec3f, nor: vec3f) -> vec3f {
+fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tng: vec3f, nor: vec3f) -> vec3f {
   let h0 = pdfv(base, fi, 8u);
   let h1 = pdfv(base, fi, 9u);
   let ext = pdfv(base, fi, 19u);
@@ -208,7 +208,7 @@ fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tan: vec3f, nor: v
     if (P1.y > 0.0) { amp *= cos(TAU * P1.y * ts); }
     let dir = u32(round(P0.w));
     if (dir == 1u) { world = nor * S * amp; isWorld = true; }
-    else if (dir == 3u) { world = tan * S * amp; isWorld = true; }
+    else if (dir == 3u) { world = tng * S * amp; isWorld = true; }
     else if (dir == 2u) { dl = vec3f(0.0, 0.0, 1.0) * S * amp; }
     else { dl = radial * S * amp; }
   } else if (kind == 5u) { // cymatics
@@ -249,8 +249,8 @@ fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tan: vec3f, nor: v
     if (rr >= 1e-6) {
       let ang = (P0.y * w * A + P0.z * ts * w) * DEG;
       let yz = pdRot(qr.yz, ang);
-      let target = rr + clamp(P0.x - rr, -abs(S), abs(S));
-      dl = vec3f(0.0, yz / rr * target - qr.yz);
+      let tgt = rr + clamp(P0.x - rr, -abs(S), abs(S));
+      dl = vec3f(0.0, yz / rr * tgt - qr.yz);
     }
   } else if (kind == 11u) { // burst
     let tau = (t - P0.x) / fps;
@@ -287,10 +287,10 @@ fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tan: vec3f, nor: v
   return out;
 }
 
-fn pdForceSum(base: u32, mask: u32, p: vec3f, t: f32, age: f32, tan: vec3f, nor: vec3f) -> vec3f {
+fn pdForceSum(base: u32, mask: u32, p: vec3f, t: f32, age: f32, tng: vec3f, nor: vec3f) -> vec3f {
   var s = vec3f(0.0);
   for (var i = 0u; i < 32u; i++) {
-    if ((mask & (1u << i)) != 0u) { s += pdForceOne(base, i, p, t, age, tan, nor); }
+    if ((mask & (1u << i)) != 0u) { s += pdForceOne(base, i, p, t, age, tng, nor); }
   }
   return s;
 }
@@ -319,11 +319,11 @@ fn pdForces(p: vec3f, c: DotContext) -> vec3f {
   let base = u32(h.z);
   let M3 = mat3x3f(c.model[0].xyz, c.model[1].xyz, c.model[2].xyz);
   let pw = (c.model * vec4f(p, 1.0)).xyz;
-  let tan = normalize(M3 * c.tangent + vec3f(1e-9, 0.0, 0.0));
+  let tng = normalize(M3 * c.tangent + vec3f(1e-9, 0.0, 0.0));
   let nor = normalize(M3 * c.normal + vec3f(0.0, 0.0, 1e-9));
   let t = F.time;
   let age = pdForceAge(c.pslot, c.u, t);
-  var total = pdForceSum(base, mask, pw, t, age, tan, nor);
+  var total = pdForceSum(base, mask, pw, t, age, tng, nor);
   var recall = 0.0;
   for (var i = 0u; i < 32u; i++) {
     if ((mask & (1u << i)) == 0u) { continue; }
@@ -334,7 +334,7 @@ fn pdForces(p: vec3f, c: DotContext) -> vec3f {
       let wz = pdFalloff(base, i, pw) * clamp(h0.y, 0.0, 1.0);
       let tf = pdfv(base, i, 11u).x;
       if (wz > 0.0 && tf < t) {
-        let held = pdForceSum(base, mask, pw, tf, age - (t - tf) / max(F.fps, 1e-6), tan, nor);
+        let held = pdForceSum(base, mask, pw, tf, age - (t - tf) / max(F.fps, 1e-6), tng, nor);
         total = mix(total, held, wz);
       }
     } else if (kind == 13u) {
