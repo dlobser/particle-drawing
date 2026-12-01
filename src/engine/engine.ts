@@ -30,6 +30,7 @@ import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
 import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
 import { renderStyles, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
+import { getOnionSource, ghostItems, OnionGhosts, planGhosts, type GhostEntry, type OnionStyle } from './onion';
 
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
@@ -42,6 +43,11 @@ export interface RenderOptions {
   passSeed?: number;
   /** Colour outside the project frame. */
   clearColor?: RGBA;
+  /**
+   * Onion skin ghosts (default true for canvas renders). Ghosts are never drawn into a `target`
+   * (exports, thumbnails): pass false as well from any other render meant for files.
+   */
+  ghosts?: boolean;
 }
 
 export interface FrameStats {
@@ -130,6 +136,9 @@ class WebGpuEngine implements Engine {
   private liveState: { builder: LiveStrokeBuilder; params: LiveStrokeParams; offset: number; capacity: number; uploadedFrom: number } | null = null;
   private pickCands: PickCandidate[] = [];
   private needsLutRebuild = true;
+  /** Onion skin ghost cache; epoch bumps when looks/curves/nodes/settings change (ghosts re-render). */
+  private onion: OnionGhosts;
+  private onionEpoch = 0;
   lastFrame: Engine['lastFrame'] = null;
   stats: FrameStats = { strokes: 0, dots: 0, segments: 0, bakes: 0, cpuMs: 0 };
   onNeedsRedraw?: () => void;
@@ -146,6 +155,7 @@ class WebGpuEngine implements Engine {
     this.sprites = new SpriteAtlas(device);
     this.sprites.onLoaded = () => this.onNeedsRedraw?.();
     this.background = new BackgroundPass(device, format);
+    this.onion = new OnionGhosts(device, format);
     this.frameUniform = device.createBuffer({ label: 'frame', size: FRAME_UNIFORM_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sampleBuffer = new GrowableBuffer(device, 'samples', this.cache.arena.cpu.byteLength);
     this.lutBuffer = new GrowableBuffer(device, 'luts', 256 * 4 * 16);
@@ -191,18 +201,21 @@ class WebGpuEngine implements Engine {
     this.cache.invalidateAll();
     this.cache.retain(new Set(doc.strokes.map((s) => s.id)));
     this.needsLutRebuild = true;
+    this.onionEpoch++;
   }
 
   invalidate(ids: Iterable<Id> | 'all', structural = false) {
     if (ids === 'all') {
       this.cache.invalidateAll();
       this.needsLutRebuild = true;
+      this.onionEpoch++;
       return;
     }
     const list = [...ids];
     this.cache.invalidate(list);
     const doc = this.doc;
     if (!doc) return;
+    if (list.some((id) => id === 'settings' || [doc.looks, doc.curves, doc.nodes, doc.assets].some((c) => c.some((o) => o.id === id)))) this.onionEpoch++;
     if (structural) {
       this.cache.retain(new Set(doc.strokes.map((s) => s.id)));
       this.needsLutRebuild = true;
@@ -228,6 +241,9 @@ class WebGpuEngine implements Engine {
       this.needsLutRebuild = false;
     }
     this.sprites.sync(doc.assets);
+
+    // onion skin ghosts: rendered (or reused) into their own textures before the main frame
+    this.renderOnion(doc, scene, fv, opts, width, height);
 
     // 2 bake (dirty strokes only) and 3 modifiers
     this.cache.bakesThisFrame = 0;
@@ -286,10 +302,12 @@ class WebGpuEngine implements Engine {
       colorAttachments: [{ view: targetView, loadOp: 'clear', storeOp: 'store', clearValue: { r: clear[0], g: clear[1], b: clear[2], a: clear[3] } }],
     });
     this.background.encode(pass, viewMatrix2D(view, fv.size), scene.settings.background);
+    if (!opts.target) this.onion.encode(pass, false);
     const layerCount = Math.max(doc.layers.length, 1);
     for (let li = 0; li < layerCount; li++) {
       for (const [, r] of this.renderers) r.encode(pass, this.frameBindGroup!, li);
     }
+    if (!opts.target) this.onion.encode(pass, true);
     pass.end();
     this.device.queue.submit([encoder.finish()]);
 
@@ -440,7 +458,81 @@ class WebGpuEngine implements Engine {
     return projectBaked(c, lf.vp, lf.size);
   }
 
+  // ---- onion skin (see onion/). Each ghost: strokes of one drawing per layer, evaluated at its own
+  // frame, rendered at reduced dot count into a cached texture, composited in the main pass.
+  private renderOnion(doc: PDDocument, scene: EvaluatedScene, fv: { vp: ViewProjection; size: FrameSize }, opts: RenderOptions, width: number, height: number) {
+    const source = getOnionSource();
+    const req = !opts.target && opts.ghosts !== false && source ? source(doc, scene.frame) : null;
+    const plans = req ? planGhosts(doc, scene.frame, req.settings, req.activeLayerId) : [];
+    if (!req || !plans.length) {
+      this.onion.clear();
+      return;
+    }
+    const viewKey = `${width}x${height}|${Array.from(fv.vp.view as Float32Array).join(',')}|${Array.from(fv.vp.proj as Float32Array).join(',')}|${this.onionEpoch}`;
+    const scenes = new Map<number, EvaluatedScene>([[scene.frame, scene]]);
+    const sceneAt = (f: number) => {
+      let s = scenes.get(f);
+      if (!s) scenes.set(f, (s = evaluateScene(doc, f)));
+      return s;
+    };
+    const reqs = plans.map((plan) => {
+      const strokes = this.ghostStrokes(doc, plan.entries, sceneAt);
+      const contentKey = `${viewKey}|${plan.key}|` + strokes.map((g) => `${g.es.stroke.id}:${g.es.animated ? 'a' + g.scene.frame : g.entry.version}`).join(',');
+      return { plan, contentKey, render: (target: GPUTextureView) => this.drawGhost(target, strokes, fv, req.settings.style, plans.length) };
+    });
+    this.onion.update(reqs, width, height, req.settings.placement === 'front');
+  }
+
+  private ghostStrokes(doc: PDDocument, entries: GhostEntry[], sceneAt: (f: number) => EvaluatedScene) {
+    const out: { es: EvaluatedScene['strokes'][number]; scene: EvaluatedScene; entry: ReturnType<BakeCache['get']> }[] = [];
+    for (const e of entries) {
+      const scene = sceneAt(e.frame);
+      const drawing = doc.layers.find((l) => l.id === e.layerId)?.drawings.find((d) => d.id === e.drawingId);
+      if (!drawing) continue;
+      const ids = new Set(drawing.strokes);
+      const ctx = { doc, scene, time: scene.time, frame: scene.frame };
+      for (const es of scene.strokes) if (es.layer.id === e.layerId && ids.has(es.stroke.id)) out.push({ es, scene, entry: this.cache.get(es, ctx) });
+    }
+    return out;
+  }
+
+  private drawGhost(target: GPUTextureView, strokes: ReturnType<WebGpuEngine['ghostStrokes']>, fv: { vp: ViewProjection; size: FrameSize }, style: OnionStyle, ghostCount: number) {
+    const doc = this.doc;
+    if (!doc || !strokes.length) return this.clearTarget(target);
+    const items = new Map<string, StyleItem[]>();
+    this.strokeParams.begin();
+    for (const { es, scene, entry } of strokes) {
+      const paramSlot = this.strokeParams.add(es.stroke, entry.baked.length, scene.time / Math.max(1, scene.settings.fps));
+      const look = scene.looks.get(es.stroke.look) ?? scene.looks.get(doc.settings.defaultLook);
+      const models = [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))];
+      for (const model of models) {
+        this.addStyleItems(items, look, {
+          strokeId: es.stroke.id, seed: es.stroke.seed, layerIndex: es.layerIndex, sampleOffset: entry.offset,
+          sampleCount: entry.baked.count, length: entry.baked.length, meanWidth: entry.baked.meanWidth,
+          meanDensity: entry.baked.meanDensity, model: model as Float32Array, paramSlot,
+        });
+      }
+    }
+    const ghost = ghostItems(items, style, ghostCount);
+    const scene = strokes[0].scene;
+    this.uploadShared();
+    this.writeFrameUniform(fv.vp, fv.size, scene, 0);
+    for (const [type, r] of this.renderers) r.prepare(ghost.get(type) ?? [], { doc, scene, time: scene.time, frame: scene.frame });
+    const encoder = this.device.createCommandEncoder({ label: 'onion ghost' });
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+    for (let li = 0; li < Math.max(doc.layers.length, 1); li++) for (const [, r] of this.renderers) r.encode(pass, this.frameBindGroup!, li);
+    pass.end();
+    this.device.queue.submit([encoder.finish()]);
+  }
+
+  private clearTarget(target: GPUTextureView) {
+    const encoder = this.device.createCommandEncoder({ label: 'onion clear' });
+    encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] }).end();
+    this.device.queue.submit([encoder.finish()]);
+  }
+
   destroy() {
+    this.onion.destroy();
     for (const r of this.renderers.values()) r.destroy();
     this.sprites.destroy();
     this.background.destroy();
