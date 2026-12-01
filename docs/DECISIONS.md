@@ -64,3 +64,17 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   (+/- zoom the view, Alt+= / Alt+- are onion skin).
 - **(3D) Stroke widths are stored in surface-local units**: the brush converts its width (frame px in screen
   mode, world units in world mode) at pen-down, since the shader scales width with the model matrix.
+23. **Keys (agent C)**: default tangent (missing) = `autoClamped` (the original no-overshoot auto); `auto` = Catmull-Rom
+    flat at extremes but unclamped; `smooth` = plain Catmull-Rom. Weights are fractions of the segment duration.
+24. **Editing an animated property does not write the document**: the value is held as a pending edit (key
+    button tinted) until keyed or the frame changes; with Auto key on it keys directly. Key ids (`ky...`)
+    are assigned lazily to keys created without one (inert metadata, not an undo step).
+25. **Draw-on whole mode + Draw off** is written as segment mode with segLength 1 (identical while drawing on;
+    head 1 -> 2 draws off). Clear Animate On deletes the stroke's `reveal` block (= fully visible).
+26. **Shape curves and dash curves are sampled to 16-entry tables** per stroke in the parameter block;
+    one shape curve drives all chosen `shapeTargets` (per-target curves not yet). `shapeTargets` and
+    `dash.pattern` are edited as text in the inspector; readers accept arrays or strings.
+27. **Dash length/gap curves and jitter change each period's on-fraction** (period fixed); a pattern list
+    gives exact variable-length dashes. Dash shape uses the reveal shape targets (width if none).
+28. **Mute/solo affect evaluation; lock only blocks dope sheet / curve view edits.** Dope sheet markers are
+    the project markers (`settings.markers`) plus local snap markers (M).

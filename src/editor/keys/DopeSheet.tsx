@@ -8,7 +8,7 @@
  * Ruler: click/drag to scrub. Wheel scrolls rows, Ctrl+wheel zooms time, Shift+wheel pans time,
  * middle-drag pans. Keys: Delete, arrows nudge (Shift x10), Ctrl+C/X/V, Ctrl+Shift+V paste replace,
  * Ctrl+Alt+V paste reversed, Ctrl+D duplicate, Ctrl+A select all, F frame selection, Home frame all,
- * M toggle a marker at the playhead.
+ * M toggle a local snap marker at the playhead (project markers from the Frames panel also snap).
  */
 import { useEffect, useRef, useState } from 'react';
 import './keys.css';
@@ -70,6 +70,9 @@ export function DopeSheet() {
   const objects = shownObjects();
   const rows = buildRows(docStore.doc, { objects, collapsed: ks.collapsed, filter: ks.filter });
   const contentH = size.h - RULER_H;
+  // project markers (settings.markers, written by the Frames panel) plus any local ones
+  const docMarkers = Array.isArray(docStore.doc.settings.markers) ? (docStore.doc.settings.markers as { frame?: number }[]).map((m) => Number(m?.frame)).filter(Number.isFinite) : [];
+  const markers = [...ks.markers, ...docMarkers];
 
   // ---- draw
   useEffect(() => {
@@ -79,7 +82,7 @@ export function DopeSheet() {
     const gr = fitCanvas(r, size.w, RULER_H);
     drawRuler(gr, axis, size.w, RULER_H, frame, colors);
     gr.fillStyle = colors.key;
-    for (const m of ks.markers) gr.fillRect(frameToX(axis, m) - 1, RULER_H - 6, 3, 6);
+    for (const m of markers) gr.fillRect(frameToX(axis, m) - 1, RULER_H - 6, 3, 6);
     const g = fitCanvas(c, size.w, contentH);
     g.clearRect(0, 0, size.w, contentH);
     drawFrameGrid(g, axis, size.w, contentH, colors, docStore.doc.settings.frames);
@@ -150,7 +153,7 @@ export function DopeSheet() {
       g.fillRect(bx, by, Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0));
       g.strokeRect(bx + 0.5, by + 0.5, Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0));
     }
-    for (const m of ks.markers) {
+    for (const m of markers) {
       g.strokeStyle = 'rgba(242,179,61,0.4)';
       g.beginPath();
       g.moveTo(frameToX(axis, m) + 0.5, 0);
@@ -170,7 +173,7 @@ export function DopeSheet() {
     return null;
   };
   const snapCandidates = (exclude: Set<string>) => {
-    const c: number[] = [frame, ...ks.markers];
+    const c: number[] = [frame, ...markers];
     for (const t of docStore.doc.tracks) for (const k of t.keys) if (!(k.id && exclude.has(k.id))) c.push(k.t);
     return c;
   };

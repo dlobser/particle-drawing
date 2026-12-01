@@ -89,7 +89,17 @@ fields, buffers`. Every object has a permanent `id` (`newId(prefix)`).
   registry (owner `style:<type>`), which also supplies defaults.
 * Shared curves (`doc.curves`): Curve1D `{ keys: [x, y, inSlope?, outSlope?][], interp? }`. Missing
   slopes are auto (monotone, no overshoot).
-* Tracks: `{ target, path, keys: [{ t, v, in?, out? }] }`, tangent modes auto/linear/stepped/flat/free.
+* Tracks: `{ target, path, keys: [{ id?, t, v, in?, out?, inSlope?, outSlope?, weighted?, inWeight?, outWeight?,
+  broken? }], pre?, post?, space?, mute?, solo?, lock? }`. Tangent modes autoClamped (default) / auto / smooth /
+  flat / linear / stepped / free (+ `broken`); weighted keys make the segment a Bezier solved in time.
+  `pre`/`post`: hold, loop, loopOffset, pingPong, linear. `space: 'oklab'` for colour tracks. Vector
+  properties are one track per component (`transform.t.0`). Evaluate with `evaluateTrackObject(track, t)`
+  (`src/curves/keyframes.ts`); muted tracks are skipped, and if any track is soloed only soloed ones apply.
+  Keys are edited through `tracksEdit(label, fn)` (`src/editor/keys/ops.ts`), which snapshots tracks.
+* Draw-on / dashes: `stroke.reveal` and `stroke.dash` (props in `reveal.props.ts`, `dash.props.ts`),
+  evaluated per dot / fragment on the GPU via the per-stroke parameter block (see Engine details).
+* Animate On setup records: `doc.animateOn: [{ id, strokes, settings, keys: [{ id, target, t, v }] }]`
+  (`src/editor/animateon/setup.ts`). A re-run on the same strokes replaces exactly the keys a record lists.
 
 Unknown fields anywhere are kept through load/save. To change the format: bump `FORMAT_VERSION`
 and add a `Migration` to `MIGRATIONS` in `core/serialize.ts`.
@@ -287,8 +297,7 @@ registerModifier({
   of the same baked samples (echo, symmetry).
 * `wgsl`: a function composed into the particle vertex stage, called per dot with the surface-local
   position and a `DotContext` (u, s, time, frame, stroke/dot index, rand, tangent, side, normal).
-  Composed once at engine creation. Per-stroke parameters for WGSL hooks are not plumbed yet: add a
-  storage buffer if you need them.
+  Composed once at engine creation. Per-stroke parameters: `ctx.pslot` indexes `strokeParams` (below).
 * `timeDependent`: otherwise a stroke is only re-baked when a command touches it.
 
 ### 8. Importers / exporters (`src/io/*.io.ts`)
@@ -308,6 +317,18 @@ registerIoFormat({
 File > Open accepts every importer's extensions; File > Export lists every exporter automatically.
 
 ## Engine details
+
+* **Per-stroke parameter block** (`src/engine/reveal/`): each frame the engine packs one
+  `StrokeParams` (32 x vec4, 512 bytes) per evaluated stroke that has `reveal` or enabled `dash`
+  (slot 0 = defaults, used by everything else and the live stroke) into a storage buffer at
+  **group 0 binding 5** (`strokeParams`, vertex + fragment). `StrokeRec.pslot` (and `StyleItem.paramSlot`,
+  `DotContext.pslot`) give the slot. `strokeMods(slot, u) -> DotMods { alpha, width, opacity, scatter,
+  density, dotSize }` evaluates draw-on + dashes (alpha 0 = hidden). Layout in `reveal/params.ts`:
+  vec4 0-1 reveal, 2-5 dash + pattern, 6 misc (stroke length, flags), 7-22 four 16-sample curve tables,
+  **24-27 reserved for forces, 28-31 reserved for echo** (write them in `packStrokeParams` /
+  a new packer, read with `strokeParams[slot].v[i]`). CPU mirror of the WGSL in `reveal/math.ts` (tested).
+  Particles cull hidden dots (moved off-screen) and apply the multipliers; the plain line style applies
+  width/opacity per vertex and visibility per fragment (exact ends).
 
 * `createEngine(canvas)` throws `EngineUnavailableError` without WebGPU; the viewport shows the
   message and the rest of the app keeps working.
