@@ -6,7 +6,10 @@
  *   <PropertyList target={look.id} owner="style:particles" pathPrefix="styles.0." />
  */
 import { Fragment } from 'react';
-import { getByPath, listProperties, setKey, type Id, type PropertyDef } from '../../core';
+import { getByPath, listProperties, type Id, type PropertyDef } from '../../core';
+import { KeyButton } from '../keys/KeyButton';
+import { displayValue, editKeyable } from '../keys/keying';
+import { useKeys } from '../keys/keyStore';
 import { PROFILE_PRESETS } from '../../curves/presets';
 import type { Curve1D } from '../../curves/curve1d';
 import { useEditor } from '../state/editorStore';
@@ -32,6 +35,7 @@ export interface PropertyListProps {
 export function PropertyList(p: PropertyListProps) {
   useEditor((s) => s.revision); // re-render on document changes
   const frame = useEditor((s) => s.frame);
+  useKeys((s) => s.pending); // pending (changed, not keyed) values
   const obj = findObject(p.target);
   if (!obj) return null;
   const prefix = p.pathPrefix ?? '';
@@ -46,8 +50,8 @@ export function PropertyList(p: PropertyListProps) {
         lastGroup = def.group;
         const full = prefix + def.path;
         const raw = getByPath(container, def.path);
-        const value = raw === undefined ? def.default : raw;
-        const keyed = docStore.doc.tracks.some((t) => t.target === p.target && t.path === full);
+        const base = raw === undefined ? def.default : raw;
+        const value = def.keyable ? displayValue(p.target, full, def, base, frame) : base;
         return (
           <Fragment key={def.path}>
             {header ? <div className="pd-group">{header}</div> : null}
@@ -56,16 +60,10 @@ export function PropertyList(p: PropertyListProps) {
                 {def.label}
               </label>
               <div className="pd-value">
-                <Widget def={def} value={value} onChange={(v, ph) => editProperty(p.target, full, v, ph, `Change ${def.label}`)} target={p.target} />
+                <Widget def={def} value={value} onChange={(v, ph) => (def.keyable ? editKeyable(p.target, full, def, v, ph, `Change ${def.label}`) : editProperty(p.target, full, v, ph, `Change ${def.label}`))} target={p.target} />
               </div>
               {def.keyable ? (
-                <button
-                  className={`pd-key ${keyed ? 'pd-key-on' : ''}`}
-                  title={`Set key at frame ${frame}`}
-                  onClick={() => docStore.execute(setKey(p.target, full, frame, value as number))}
-                >
-                  ◆
-                </button>
+                <KeyButton target={p.target} path={full} def={def} base={base} />
               ) : (
                 <span className="pd-key-spacer" />
               )}
