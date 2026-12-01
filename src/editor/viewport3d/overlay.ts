@@ -200,6 +200,9 @@ function drawLocators(g: G, fv: FrameView, scene: EvaluatedScene, selection: Set
   }
 }
 
+/** Extra pane overlays registered by features (forces and fields: editor/forces/overlay.ts). */
+export const paneOverlayHooks: ((pane: PaneId, g: G, fv: FrameView, scene: EvaluatedScene) => void)[] = [];
+
 /** Overlay for one pane, drawn after that pane's frame (before tool overlays). */
 export function drawPaneOverlay(pane: PaneId, g: G, fv: FrameView, scene: EvaluatedScene): void {
   const v3 = useView3d.getState();
@@ -218,6 +221,7 @@ export function drawPaneOverlay(pane: PaneId, g: G, fv: FrameView, scene: Evalua
     }
   }
   drawMotionPaths(g, fv);
+  for (const hook of paneOverlayHooks) hook(pane, g, fv, scene);
   if (pane === 'render') {
     if (v3.gate) drawGate(g, fv, v3.renderCamUnlocked, v3.overscan);
     else if (v3.renderCamUnlocked) drawGate(g, { ...fv }, true, 0);

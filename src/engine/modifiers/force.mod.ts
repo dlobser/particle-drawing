@@ -44,6 +44,8 @@ interface Info {
 }
 
 const infos = new WeakMap<Stroke, Info>();
+/** Strokes baked with forces last time (re-baked once more when no force reaches them any more). */
+const displaced = new Set<Id>();
 const esIndex = new WeakMap<EvaluatedScene, Map<Stroke, EvaluatedStroke>>();
 
 function esFor(stroke: Stroke, scene: EvaluatedScene): EvaluatedStroke | undefined {
@@ -164,8 +166,11 @@ registerModifier({
   order: 30,
   appliesTo(stroke, ctx) {
     const info = strokeForceInfo(stroke, ctx);
-    if (!info) return false;
-    return info.sf.strokes.length > 0 || (info.echo?.iterations.some((i) => i.steps > 0) ?? false);
+    // reachable (not only in bounds): a force moving away must re-bake the stroke back
+    const on = !!info && (info.sf.reachable || (info.echo?.iterations.some((i) => i.steps > 0) ?? false));
+    if (on) displaced.add(stroke.id);
+    else if (displaced.delete(stroke.id)) return true; // one clean re-bake after the last force left
+    return on;
   },
   timeDependent: true,
   displace(baked, stroke) {

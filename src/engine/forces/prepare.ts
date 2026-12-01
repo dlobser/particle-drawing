@@ -276,6 +276,8 @@ export interface StrokeLike {
 export interface StrokeForces {
   strokes: PreparedForce[];
   particles: PreparedForce[];
+  /** Some strokes-stage force reaches the stroke (before bounds culling): re-bake every frame. */
+  reachable: boolean;
 }
 
 /** Effective target override for a stroke (innermost non-inherit wins). */
@@ -329,19 +331,20 @@ export function reachOf(f: PreparedForce, es: StrokeLike, nodes: (id: Id) => Sce
 
 /** Forces reaching a stroke, split by stage (see header for the rules). */
 export function forcesForStroke(frame: PreparedFrame, es: StrokeLike, nodes: (id: Id) => SceneNode | undefined, sourceId = es.stroke.id): StrokeForces {
-  const out: StrokeForces = { strokes: [], particles: [] };
+  const out: StrokeForces = { strokes: [], particles: [], reachable: false };
   if (!frame.forces.length) return out;
   const override = targetOverride(es, nodes);
   if (override === 'none') return out;
   let sb: [number[], number[]] | null = null;
   for (const f of frame.forces) {
     if (f.rec[R_ENABLED] < 0.5 || !reachOf(f, es, nodes, sourceId)) continue;
+    const target = override === 'inherit' ? f.target : (override as ForceTarget);
+    if (target !== 'particles') out.reachable = true;
     if (f.bounds) {
       sb ??= strokeBounds(es.stroke, es.model);
       const [a, b] = f.bounds;
       if (sb[1][0] < a[0] || sb[0][0] > b[0] || sb[1][1] < a[1] || sb[0][1] > b[1] || sb[1][2] < a[2] || sb[0][2] > b[2]) continue;
     }
-    const target = override === 'inherit' ? f.target : (override as ForceTarget);
     if (target !== 'particles') out.strokes.push(f);
     if (target !== 'strokes' && !CPU_ONLY_KINDS.has(f.kind)) out.particles.push(f);
   }

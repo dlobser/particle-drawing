@@ -26,6 +26,8 @@ export interface LiveBrush {
   tangent: V3;
   normal: V3;
   pressure: number;
+  /** performance.now() of the sample; a stale pen (cancelled stroke) is ignored after 1.5 s. */
+  at?: number;
 }
 
 let liveBrush: LiveBrush | null = null;
@@ -160,7 +162,7 @@ export function followPlacement(doc: PDDocument, scene: EvaluatedScene, node: Sc
   };
 
   if (carrierId === 'brush') {
-    const b = liveBrush;
+    const b = liveBrush && (liveBrush.at === undefined || performance.now() - liveBrush.at < 1500) ? liveBrush : null;
     if (!b) return { world: mat4.clone(nodeWorld), strength: 0, radius: 1, carrier: null };
     const side = cross(b.tangent, b.normal);
     const link = (n: string) => (n === 'pressure' ? b.pressure : 1);
