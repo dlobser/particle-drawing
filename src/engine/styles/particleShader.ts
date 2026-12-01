@@ -76,12 +76,17 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   let fi = select(0.0, s / rec.length * f32(rec.sampleCount - 1u), rec.length > 1e-6);
   let S = sampleAt(rec, fi);
 
+  // draw-on + dashes (per-stroke parameter block): hidden dots are moved off-screen
+  let M = strokeMods(rec.pslot, s / max(rec.length, 1e-6));
+  if (M.alpha <= 0.0) { return culled(); }
+  if (M.density < 1.0 && rand4(seed ^ 0x27d4eb2du, i).x >= M.density) { return culled(); }
+
   // cross-section from two inverse-CDF profiles blended by profileMix
   var v = mix(lut(P.lutA, r.y), lut(P.lutB, r.y), S.mix);
   if (P.flip != 0u) { v = -v; }
-  let halfW = 0.5 * S.width;
+  let halfW = 0.5 * S.width * M.width;
   let n = grainNoise(P, rec.seed, i, s, r.w * 61.7);
-  let spread = (S.scatter + P.scatter) * S.jitter * P.grainAmount;
+  let spread = (S.scatter + P.scatter) * S.jitter * P.grainAmount * M.scatter;
   let offset = S.side * (v * halfW + n.x * spread)
              + S.normal * ((r.z - 0.5) * P.thickness + n.y * spread * P.depthScatter)
              + S.tangent * (n.z * P.alongJitter * P.grainAmount * S.jitter);
@@ -98,14 +103,15 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   ctx.tangent = S.tangent;
   ctx.side = S.side;
   ctx.normal = S.normal;
+  ctx.pslot = rec.pslot;
   ${modifierApply}
 
   var viewPos = F.view * (rec.model * vec4f(p, 1.0));
   let clipC = F.proj * viewPos;
   let w = max(clipC.w, 1e-4);
 
-  var size = P.dotSize * S.dotSize * max(0.0, 1.0 + P.sizeJitter * (r2.x * 2.0 - 1.0));
-  var alpha = S.opacity * S.color.a * P.opacity * (1.0 - P.opacityJitter * r2.z);
+  var size = P.dotSize * S.dotSize * M.dotSize * max(0.0, 1.0 + P.sizeJitter * (r2.x * 2.0 - 1.0));
+  var alpha = S.opacity * S.color.a * P.opacity * (1.0 - P.opacityJitter * r2.z) * M.alpha * M.opacity;
   let sizePx = size * F.pxScale / w;
   if (sizePx < P.minPixelSize && sizePx > 0.0) {
     // keep tiny dots visible: grow to the minimum and fade to keep the same ink

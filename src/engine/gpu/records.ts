@@ -1,7 +1,7 @@
-/** CPU writers for the StrokeRec struct in common.wgsl.ts (96 bytes = 24 words). */
+/** CPU writers for the StrokeRec struct in common.wgsl.ts (112 bytes = 28 words). */
 import type { StyleItem } from '../styles/registry';
 
-export const STROKE_REC_WORDS = 24;
+export const STROKE_REC_WORDS = 28;
 
 export function writeStrokeRec(
   f32: Float32Array, u32: Uint32Array, index: number, item: StyleItem, param: number, spacing: number, first: number, count: number,
@@ -16,6 +16,7 @@ export function writeStrokeRec(
   f32[o + 21] = spacing;
   u32[o + 22] = first;
   u32[o + 23] = count;
+  u32[o + 24] = item.paramSlot ?? 0;
 }
 
 /** A storage buffer that grows (power of two) and re-creates itself when too small. */
@@ -65,7 +66,7 @@ export const BLEND_MODES: BlendModeName[] = ['normal', 'add', 'screen', 'multipl
  */
 export function uploadRecords(device: GPUDevice, buffer: GPUBuffer, records: Float32Array<ArrayBuffer>, used: number): void {
   device.queue.writeBuffer(buffer, 0, records);
-  const cap = buffer.size / (STROKE_REC_WORDS * 4);
+  const cap = Math.floor(buffer.size / (STROKE_REC_WORDS * 4));
   if (cap > used) {
     const pad = new Uint32Array((cap - used) * STROKE_REC_WORDS);
     for (let i = 0; i < cap - used; i++) pad[i * STROKE_REC_WORDS + 22] = 0xffffffff;

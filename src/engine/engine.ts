@@ -27,6 +27,8 @@ import { modifiers } from './modifiers';
 import { BackgroundPass } from './passes/background';
 import { pickStrokeAt, projectBaked, type PickCandidate } from './pick';
 import { COMMON_WGSL } from './shaders/common.wgsl';
+import { StrokeParamTable } from './reveal/table';
+import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
 import { renderStyles, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
 
 export interface RenderOptions {
@@ -118,6 +120,9 @@ class WebGpuEngine implements Engine {
   private frameUniform: GPUBuffer;
   private sampleBuffer: GrowableBuffer;
   private lutBuffer: GrowableBuffer;
+  /** Per-stroke parameter blocks (group 0 binding 5), see reveal/params.ts. */
+  private strokeParams = new StrokeParamTable();
+  private strokeParamBuffer: GrowableBuffer;
   private frameLayout: GPUBindGroupLayout;
   private frameBindGroup: GPUBindGroup | null = null;
   private renderers = new Map<string, StyleRenderer>();
@@ -144,6 +149,7 @@ class WebGpuEngine implements Engine {
     this.frameUniform = device.createBuffer({ label: 'frame', size: FRAME_UNIFORM_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sampleBuffer = new GrowableBuffer(device, 'samples', this.cache.arena.cpu.byteLength);
     this.lutBuffer = new GrowableBuffer(device, 'luts', 256 * 4 * 16);
+    this.strokeParamBuffer = new GrowableBuffer(device, 'stroke params', this.strokeParams.data.byteLength);
     const vf = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
     this.frameLayout = device.createBindGroupLayout({
       label: 'frame group 0',
@@ -153,6 +159,7 @@ class WebGpuEngine implements Engine {
         { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
         { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { viewDimension: '2d-array' } },
         { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+        { binding: 5, visibility: vf, buffer: { type: 'read-only-storage' } },
       ],
     });
 
@@ -161,7 +168,7 @@ class WebGpuEngine implements Engine {
       device,
       format,
       frameLayout: this.frameLayout,
-      commonWgsl: COMMON_WGSL,
+      commonWgsl: COMMON_WGSL + STROKE_PARAMS_WGSL,
       modifierWgsl: {
         code: mods.map((m) => m.wgsl!.code).join('\n'),
         apply: mods.map((m) => `p = ${m.wgsl!.fn}(p, ctx);`).join('\n  '),
@@ -228,8 +235,10 @@ class WebGpuEngine implements Engine {
     const items = new Map<string, StyleItem[]>();
     const pickCands: PickCandidate[] = [];
     const defaultLook = scene.looks.get(doc.settings.defaultLook);
+    this.strokeParams.begin();
     for (const es of scene.strokes) {
       const entry = this.cache.get(es, ctx);
+      const paramSlot = this.strokeParams.add(es.stroke, entry.baked.length, time / Math.max(1, scene.settings.fps));
       const look = scene.looks.get(es.stroke.look) ?? defaultLook;
       const models = entry.baked.copies.length
         ? [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))]
@@ -245,6 +254,7 @@ class WebGpuEngine implements Engine {
           meanWidth: entry.baked.meanWidth,
           meanDensity: entry.baked.meanDensity,
           model: model as Float32Array,
+          paramSlot,
         });
       }
       pickCands.push({ id: es.stroke.id, data: entry.baked.data, count: entry.baked.count, model: es.model });
@@ -379,6 +389,8 @@ class WebGpuEngine implements Engine {
       const d = arena.takeDirty();
       if (d) this.device.queue.writeBuffer(this.sampleBuffer.buffer, d.from * SAMPLE_FLOATS * 4, arena.cpu, d.from * SAMPLE_FLOATS, (d.to - d.from) * SAMPLE_FLOATS);
     }
+    rebind = this.strokeParamBuffer.ensure(this.strokeParams.byteLength) || rebind;
+    this.device.queue.writeBuffer(this.strokeParamBuffer.buffer, 0, this.strokeParams.data, 0, this.strokeParams.byteLength / 4);
     if (this.luts.dirty) {
       rebind = this.lutBuffer.ensure(this.luts.data.byteLength) || rebind;
       this.device.queue.writeBuffer(this.lutBuffer.buffer, 0, this.luts.data);
@@ -394,6 +406,7 @@ class WebGpuEngine implements Engine {
           { binding: 2, resource: { buffer: this.lutBuffer.buffer } },
           { binding: 3, resource: this.sprites.view },
           { binding: 4, resource: this.sprites.sampler },
+          { binding: 5, resource: { buffer: this.strokeParamBuffer.buffer } },
         ],
       });
     }
@@ -434,6 +447,7 @@ class WebGpuEngine implements Engine {
     this.frameUniform.destroy();
     this.sampleBuffer.destroy();
     this.lutBuffer.destroy();
+    this.strokeParamBuffer.destroy();
     this.context.unconfigure();
   }
 }

@@ -22,6 +22,8 @@ export interface StyleItem {
   style: LookStyle;
   lookId: Id;
   model: mat4 | Float32Array;
+  /** strokeParams slot (per-stroke reveal/dash block; 0 = defaults). Written into StrokeRec.pslot. */
+  paramSlot?: number;
   /** Set for the stroke being drawn: fixed dot spacing so dots do not shift as it grows. */
   liveDotSpacing?: number;
 }

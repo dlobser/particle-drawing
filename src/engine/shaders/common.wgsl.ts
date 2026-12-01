@@ -25,6 +25,9 @@ struct StrokeRec {
   spacing: f32,
   first: u32,
   count: u32,
+  /** Index into strokeParams (per-stroke reveal/dash/ext block, see engine/reveal/params.ts). */
+  pslot: u32,
+  pad1: u32, pad2: u32, pad3: u32,
 };
 
 struct Sample {
@@ -48,6 +51,8 @@ struct DotContext {
   tangent: vec3f,
   side: vec3f,
   normal: vec3f,
+  /** strokeParams slot of this stroke (per-stroke parameter block). */
+  pslot: u32,
 };
 
 @group(0) @binding(0) var<uniform> F: Frame;

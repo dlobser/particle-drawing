@@ -16,7 +16,7 @@ ${common}
 struct LineParams { widthScale: f32, opacity: f32, pad0: f32, pad1: f32 };
 @group(1) @binding(1) var<storage, read> lparams: array<LineParams>;
 
-struct VOut { @builtin(position) pos: vec4f, @location(0) color: vec4f };
+struct VOut { @builtin(position) pos: vec4f, @location(0) color: vec4f, @location(1) u: f32, @location(2) @interpolate(flat) pslot: u32 };
 
 @vertex
 fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
@@ -24,16 +24,19 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   let rec = strokes[k];
   let j = ii - rec.first;
   var o: VOut;
-  if (j >= rec.count) { o.pos = vec4f(0.0, 0.0, -2.0, 1.0); o.color = vec4f(0.0); return o; }
+  if (j >= rec.count) { o.pos = vec4f(0.0, 0.0, -2.0, 1.0); o.color = vec4f(0.0); o.u = 0.0; o.pslot = 0u; return o; }
   let P = lparams[rec.param];
   let a = loadSample(rec, j);
   let b = loadSample(rec, j + 1u);
   let c = quadCorner(vi);
   let t = c.x * 0.5 + 0.5;
   let pos = mix(a.pos, b.pos, t);
+  // draw-on / dashes: width shape per vertex, visibility per fragment (exact ends)
+  let u = mix(a.arc, b.arc, t) / max(rec.length, 1e-6);
+  let M = strokeMods(rec.pslot, clamp(u, 0.0, 1.0));
   let side = normalize(mix(a.side, b.side, t) + vec3f(0.0, 1e-7, 0.0));
-  var halfW = 0.5 * mix(a.width, b.width, t) * P.widthScale;
-  var alpha = mix(a.opacity, b.opacity, t) * mix(a.color.a, b.color.a, t) * P.opacity;
+  var halfW = 0.5 * mix(a.width, b.width, t) * P.widthScale * select(1.0, M.width, M.alpha > 0.0);
+  var alpha = mix(a.opacity, b.opacity, t) * mix(a.color.a, b.color.a, t) * P.opacity * select(1.0, M.opacity, M.alpha > 0.0);
   let centre = F.view * (rec.model * vec4f(pos, 1.0));
   let w = max((F.proj * centre).w, 1e-4);
   let px = 2.0 * halfW * F.pxScale / w;
@@ -42,11 +45,18 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   o.pos = F.proj * (F.view * (rec.model * vec4f(p, 1.0)));
   let rgb = mix(a.color.rgb, b.color.rgb, t);
   o.color = vec4f(rgb * alpha, alpha);
+  o.u = u;
+  o.pslot = rec.pslot;
   return o;
 }
 
 @fragment
-fn fs(in: VOut) -> @location(0) vec4f { return in.color; }
+fn fs(in: VOut) -> @location(0) vec4f {
+  if (in.pslot == 0u) { return in.color; }
+  let M = strokeMods(in.pslot, clamp(in.u, 0.0, 1.0));
+  if (M.alpha <= 0.0) { discard; }
+  return in.color * M.alpha;
+}
 `;
 }
 
