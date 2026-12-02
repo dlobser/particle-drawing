@@ -154,6 +154,11 @@ export interface Engine {
   setDocument(doc: PDDocument): void;
   /** Mark objects changed. Strokes re-bake; curve/look/asset changes refresh LUTs and sprites. */
   invalidate(ids: Iterable<Id> | 'all', structural?: boolean): void;
+  /**
+   * Keep these strokes' bakes through invalidations (a rigid manipulator drag changes only the
+   * model matrix). null releases the hold and re-bakes the held strokes once.
+   */
+  holdBakes?(ids: Iterable<Id> | null): void;
   renderFrame(time: number, opts?: RenderOptions): FrameStats;
   /**
    * Render offscreen and read the picture back as tight RGBA8 rows (row padding handled). For tests,
@@ -362,6 +367,14 @@ class WebGpuEngine implements Engine {
     this.autoBakes.clear();
   }
 
+  private bakeHold: Set<Id> | null = null;
+  holdBakes(ids: Iterable<Id> | null) {
+    const prev = this.bakeHold;
+    this.bakeHold = ids ? new Set(ids) : null;
+    if (prev) this.cache.invalidate([...prev].filter((id) => !this.bakeHold?.has(id)));
+    this.contentEpoch++;
+  }
+
   invalidate(ids: Iterable<Id> | 'all', structural = false) {
     this.contentEpoch++;
     this.lastActivity = performance.now();
@@ -372,7 +385,8 @@ class WebGpuEngine implements Engine {
       return;
     }
     const list = [...ids];
-    this.cache.invalidate(list);
+    const hold = this.bakeHold;
+    this.cache.invalidate(hold ? list.filter((id) => !hold.has(id)) : list);
     const doc = this.doc;
     if (!doc) return;
     if (list.some((id) => id === 'settings' || [doc.looks, doc.curves, doc.nodes, doc.assets].some((c) => c.some((o) => o.id === id)))) this.onionEpoch++;

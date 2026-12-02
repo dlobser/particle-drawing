@@ -43,6 +43,12 @@ export interface GizmoTarget {
   surfaceWorld?: ArrayLike<number>;
   /** Hide handles that make no sense for the target (e.g. rotate for a point). */
   allow?: { move?: boolean; rotate?: boolean; scale?: boolean };
+  /**
+   * World-space point where the manipulator sits and rotates/scales about, when it is not the
+   * transform's own pivot (e.g. the selection's bounding-box centre for a stroke whose points sit
+   * away from its origin). Omitted: transform.t + pivot in parent space.
+   */
+  origin?: Vec3;
 }
 
 export interface GizmoCallbacks {
@@ -97,6 +103,8 @@ interface Drag {
   startHit: Vec3 | null;
   startParam: number | null;
   pivot: boolean;
+  /** The origin came from GizmoTarget.origin (not the transform's pivot). */
+  customOrigin: boolean;
   lastUpdate?: Transform;
 }
 
@@ -121,6 +129,7 @@ export class Gizmo {
   private frames(t: GizmoTarget) {
     const parentWorld = t.parentWorld ? (Array.from(t.parentWorld) as unknown as M4) : m4();
     const world = m4mul(parentWorld, composeTransform(t.transform));
+    if (t.origin) return { parentWorld, world, origin: [t.origin[0], t.origin[1], t.origin[2]] as Vec3 };
     const p = pivotOf(t.transform);
     const local = add(t.transform.t, p);
     const origin = transformPoint(parentWorld, local);
@@ -276,10 +285,18 @@ export class Gizmo {
     return changed;
   }
 
-  pointerDown(px: number, py: number, view: GizmoView, mods: GizmoMods = {}): boolean {
+  /**
+   * Start a free move (camera-facing plane through the manipulator) from any pixel, e.g. when the
+   * user drags a selected stroke itself instead of a handle. Same callbacks as a handle drag.
+   */
+  dragFree(px: number, py: number, view: GizmoView, mods: GizmoMods = {}): boolean {
+    return this.pointerDown(px, py, view, mods, 'mfree');
+  }
+
+  pointerDown(px: number, py: number, view: GizmoView, mods: GizmoMods = {}, force?: HandleId): boolean {
     const t = this.cb.getTarget();
     if (!t) return false;
-    let handle = this.hitTest(px, py, view);
+    let handle = force ?? this.hitTest(px, py, view);
     if (!handle && mods.middle) handle = this.lastAxis;
     if (!handle) return false;
     const { world, parentWorld, origin } = this.frames(t);
@@ -298,6 +315,7 @@ export class Gizmo {
       startHit: null,
       startParam: null,
       pivot,
+      customOrigin: !!t.origin,
     };
     const d = this.drag;
     const ax = axisIndex(handle);
@@ -315,7 +333,10 @@ export class Gizmo {
     if (h === 'mxy') return axes[2];
     if (h === 'myz') return axes[0];
     if (h === 'mxz') return axes[1];
-    return this.viewDir(view, origin);
+    // free move: the plane parallel to the image plane (camera forward), so a stroke drawn facing
+    // the camera stays at its depth wherever it is on screen
+    void origin;
+    return axisOf(view.vp.camera.world, 2);
   }
 
   private rotAxis(h: HandleId, axes: [Vec3, Vec3, Vec3], view: GizmoView, origin: Vec3): Vec3 {
@@ -428,7 +449,7 @@ export class Gizmo {
         s[k] = f;
       }
       // Scale in object space directly on transform.s (clean, no shear) when axes are the object's
-      if (this.space === 'object' || h === 'suni') {
+      if ((this.space === 'object' || h === 'suni') && !d.customOrigin) {
         newT = structuredClone(d.startTransform);
         newT.s = [d.startTransform.s[0] * s[0], d.startTransform.s[1] * s[1], d.startTransform.s[2] * s[2]];
         const startLocal = composeTransform(d.startTransform);

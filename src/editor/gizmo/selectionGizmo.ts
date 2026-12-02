@@ -5,10 +5,13 @@
  */
 import { create } from 'zustand';
 import { identityTransform, setProperty, type Id, type PropertyDef, type SceneNode, type Stroke, type Transform } from '../../core';
+import type { Vec3 } from '../../core/types';
 import { editKeyable } from '../keys/keying';
 import { m4, m4inv, m4mul, composeTransform, matrixToTransform, type M4 } from '../../engine/scene/xform';
 import { useEditor } from '../state/editorStore';
-import { docStore, requestRender } from '../state/session';
+import { docStore, getEngine, requestRender } from '../state/session';
+import { boxCentre, selectionBox } from './selectionBounds';
+import { SetTransformsCommand } from './setTransforms';
 import { currentScene } from '../viewport3d/sceneCache';
 import { Gizmo, type AxisSpace, type GizmoMode, type GizmoTarget } from './Gizmo';
 
@@ -59,15 +62,33 @@ function transformOf(t: Transformable): Transform {
 const animatedTransform = (id: Id) => docStore.doc.tracks.some((tr) => tr.target === id && tr.path.startsWith('transform.') && tr.keys.length > 0);
 
 /**
- * Write a manipulated transform. Keyed objects go through the keying workflow (pending edit shown
- * at once, or a key with Auto key) so the drag is not lost under the animation.
+ * Write manipulated transforms. Plain objects are written together in one merging command (one
+ * change notification per pointer update, one undo step per drag). Keyed objects go through the
+ * keying workflow (pending edit shown at once, or a key with Auto key) so the drag is not lost
+ * under the animation.
  */
-function writeTransform(id: Id, t: Transform) {
-  if (!animatedTransform(id)) {
-    docStore.execute(setProperty(id, 'transform', t, 'Transform'));
-    return;
+function writeTransforms(list: { id: Id; t: Transform }[]) {
+  const plain = list.filter((x) => !animatedTransform(x.id));
+  if (plain.length === 1) docStore.execute(setProperty(plain[0].id, 'transform', plain[0].t, 'Transform'));
+  else if (plain.length) docStore.execute(new SetTransformsCommand(plain, 'Transform'));
+  for (const x of list) {
+    if (plain.includes(x)) continue;
+    for (const p of ['t', 'r', 's'] as const) editKeyable(x.id, `transform.${p}`, VEC3, [...x.t[p]], 'change', 'Transform');
   }
-  for (const p of ['t', 'r', 's'] as const) editKeyable(id, `transform.${p}`, VEC3, [...t[p]], 'change', 'Transform');
+}
+
+/**
+ * World point the manipulator sits on: the pivot of the first object when one is set, else the
+ * bounding-box centre of the whole selection (strokes keep their points away from their origin,
+ * usually at the surface origin, so the origin is not where the line is).
+ */
+export function selectionOrigin(sel: Transformable[], first: Transformable): Vec3 | undefined {
+  const tf = first.obj.transform as (Transform & { pivot?: Vec3 }) | undefined;
+  if (tf?.pivot) return undefined;
+  // nodes other than groups keep their own origin when they are alone (cameras, surfaces, forces)
+  if (sel.length === 1 && first.kind === 'node' && first.obj.type !== 'group') return undefined;
+  const box = selectionBox(currentScene(), sel, docStore.doc.strokes);
+  return box ? boxCentre(box) : undefined;
 }
 const VEC3 = { type: 'vec3' } as unknown as PropertyDef;
 
@@ -87,7 +108,8 @@ export const selectionGizmo = new Gizmo({
     const first = sel.find((t) => !isLockedCamera(t));
     if (!first) return null;
     const parentWorld = parentWorldOf(first);
-    return { transform: transformOf(first), parentWorld, surfaceWorld: first.kind === 'stroke' ? parentWorld : undefined };
+    const movable = sel.filter((t) => !isLockedCamera(t));
+    return { transform: transformOf(first), parentWorld, surfaceWorld: first.kind === 'stroke' ? parentWorld : undefined, origin: selectionOrigin(movable, first) };
   },
   begin(label) {
     docStore.beginGesture(label);
@@ -97,24 +119,30 @@ export const selectionGizmo = new Gizmo({
       const start = structuredClone(transformOf(t));
       return { id: t.obj.id, start, parent, startWorld: m4mul(parent, composeTransform(start)) };
     });
+    // rigid drag: strokes keep their bakes, only the model matrix changes (no re-bake per move)
+    getEngine()?.holdBakes?.(sel.filter((t) => t.kind === 'stroke').map((t) => t.obj.id));
   },
   update(t, delta) {
     const first = transformableSelection().find((x) => !isLockedCamera(x));
     if (!first) return;
-    writeTransform(first.obj.id, t);
+    const list = [{ id: first.obj.id, t }];
     for (const o of others) {
       const w = m4mul(delta, o.startWorld);
-      writeTransform(o.id, matrixToTransform(m4mul(m4inv(o.parent), w), o.start));
+      list.push({ id: o.id, t: matrixToTransform(m4mul(m4inv(o.parent), w), o.start) });
     }
+    writeTransforms(list);
     requestRender();
   },
   end() {
     docStore.endGesture();
     others = [];
+    getEngine()?.holdBakes?.(null);
+    requestRender();
   },
   cancel() {
     docStore.cancelGesture();
     others = [];
+    getEngine()?.holdBakes?.(null);
     requestRender();
   },
 });
