@@ -11,7 +11,7 @@ import { MAX_ONION_STEPS, stepOpacity, type OnionSettings } from '../../engine/o
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { NumberField } from '../widgets/NumberField';
-import { audioPeaks, audioTracks, onAudioReady, pickAndImportAudio, PEAKS_PER_SECOND, removeAudioTrack, updateAudioTrack, type AudioTrack } from './audio';
+import { audioPeaks, audioTracks, drawAudioTrackRow, onAudioReady, pickAndImportAudio, PEAKS_PER_SECOND, removeAudioTrack, updateAudioTrack, type AudioTrack } from './audio';
 import { formatFrame, useFrames, type TimeDisplay } from './framesState';
 import * as ops from './ops';
 import { play, setScrubbing } from './playback';
@@ -416,10 +416,16 @@ function AudioHeader({ track }: { track: AudioTrack }) {
         {track.muted ? '🔇' : '♪'}
       </button>
       <span className="pdf-name">{track.name}</span>
-      <span className="pdf-label">at</span>
-      <div style={{ width: 44 }}>
-        <NumberField value={track.offset} integer onChange={(v, ph) => ph !== 'change' && ph !== 'start' && updateAudioTrack(track.id, { offset: v }, 'Audio offset')} title="Start frame" />
-      </div>
+      {track.offset !== undefined && !Array.isArray(track.clips) ? (
+        <>
+          <span className="pdf-label">at</span>
+          <div style={{ width: 44 }}>
+            <NumberField value={track.offset} integer onChange={(v, ph) => ph !== 'change' && ph !== 'start' && updateAudioTrack(track.id, { offset: v }, 'Audio offset')} title="Start frame" />
+          </div>
+        </>
+      ) : (
+        <span className="pdf-label" title="Edit clips in the Audio tab">{track.clips?.length ?? 0} clip{track.clips?.length === 1 ? '' : 's'}</span>
+      )}
       <button className="pdf-icon" title="Remove audio layer" onClick={() => removeAudioTrack(track.id)}>✕</button>
     </div>
   );
@@ -649,8 +655,10 @@ export function FramesPanel() {
     const fps = d.settings.fps;
     g.fillStyle = 'rgba(63,179,168,0.10)';
     g.fillRect(0, y, w, ROW_H - 1);
+    // clips (editor/frames/audio.ts); edit them in the Timeline's Audio tab
+    if (Array.isArray(t.clips)) return drawAudioTrackRow(g, d, t, y, w, ROW_H, a);
     const peaks = audioPeaks(d, t);
-    if (!peaks) {
+    if (!peaks || t.offset === undefined) {
       g.fillStyle = '#7fa';
       g.fillText('decoding…', 6, y + ROW_H / 2);
       return;
