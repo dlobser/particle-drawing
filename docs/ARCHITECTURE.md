@@ -572,6 +572,22 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   the frame, else the first camera (`scene/cameras.ts`). Camera nodes may set `sensorHeight` (mm)
   and `orthoHeight`. The work camera is editor state (`useView3d().work`, an orbit rig), never saved
   in the document. The render camera padlock is session state (`renderCamUnlocked`, relocks on load).
+* **Look through** (view state, never in the document, not undoable): each pane has
+  `useView3d().look[pane]` = `'shot'` (follows the cuts; render pane default) | `'work'` (orbit camera;
+  work pane default) | `` `cam:${id}` `` (one render camera), picked in the pane header
+  (`viewport3d/PaneHeader.tsx`) or with View > Look through next / previous / selected camera, Back to shot
+  (`actions/lookThrough.actions.ts`, commands in `viewport3d/lookThrough.ts`). Saved with the view prefs
+  (`pd.view3d.v1`); an id the loaded project lacks falls back to the shot. Pure rules in
+  `engine/scene/cameras.ts`: `resolveLook(look, nodes, settings, frame)` -> `{ kind: 'work' } | { kind:
+  'camera', id, shotId, followsShot }`, `looksAwayFromShot`, `cycleLook`, `wholeShotCuts`. Everything per
+  pane goes through `paneControl.paneLook / paneScene / paneFrameView / paneRenderOptions / paneCamera`:
+  `paneScene` swaps `scene.camera` (`frameCamera.sceneWithCamera`) and the engine takes
+  `RenderOptions.cameraId`, re-evaluating every scene of the frame (sub-frames, ghosts, feedback history)
+  with that camera, so depth effects, depth sorting, view bakes, onion ghosts and the image cache key
+  follow the looked-through camera. The padlock covers whichever render camera a pane looks through
+  (locked: navigation moves the pane's 2D view; the work pane has its own `workPaneView`). File renders use
+  the cuts unless Render > Camera names one camera (then `cameraId` too). Overlays: gate for render-camera
+  looks, frustums + names of every other camera in all panes (`overlay.drawCameraFrustums`).
 * **Panes**: `ViewportLayout` hosts the render pane (`shell/Viewport.tsx`, owns the engine and the
   loop) and the work pane (`viewport3d/WorkPane.tsx`, second canvas rendered by the same engine via
   `renderFrame({ camera, view, target })`). The engine keeps picking data for its last frame, so the

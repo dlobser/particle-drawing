@@ -370,3 +370,10 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   Thumbnails: a second engine on its own canvas renders the S-curve test stroke (pressure ramp 0.08 -> 1) through the
   file-render path, frame size proportional to the brush width; 12 s timeout per render (a hidden page can stall GPU
   readback) with retries. `navigator.storage.persist()` is asked once, on the first save / import.
+- **Look through (per-pane camera)**: view state in `pd.view3d.v1` (no project id exists, so it is stored globally with
+  the other view prefs; camera ids are per project, so a missing id falls back to the shot). Picking a camera never
+  edits the document. Shortcuts Alt+. / Alt+, (next / previous, cycling render cameras then the work camera), Alt+C
+  (selected camera), Alt+Shift+C (back to shot). Outliner: double-click a camera looks through it; Ctrl+double-click
+  renames it. "Cut to this camera here" / "Use this camera for the whole shot" (one cut at frame 0) are the only
+  document edits; after either, the pane returns to following the shot. The one padlock covers every render camera.
+  Quick views in the picker set the work camera to that view in orthographic; "Work camera" restores perspective.
