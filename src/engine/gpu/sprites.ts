@@ -31,6 +31,35 @@ export function makeBuiltInSprite(kind: 'soft' | 'hard' | 'square', size = SPRIT
   return px;
 }
 
+/**
+ * Next mip level of a straight-alpha RGBA8 image: 2 x 2 box filter (colour weighted by alpha). Mips must
+ * be averages so a dot drawn a few pixels wide carries the same ink as a large one: re-drawing the
+ * sprite function at each size (point samples) made the 1 x 1 level of the soft disc 1.0 instead of its
+ * mean ~0.26, so small dots (low resolution, far away) came out several times too bright.
+ */
+export function downsampleRGBA(src: Uint8Array, w: number, h: number): { px: Uint8Array<ArrayBuffer>; w: number; h: number } {
+  const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1);
+  const out = new Uint8Array(nw * nh * 4);
+  for (let y = 0; y < nh; y++) {
+    for (let x = 0; x < nw; x++) {
+      let a = 0, r = 0, g = 0, b = 0, n = 0;
+      for (let dy = 0; dy < 2; dy++) {
+        for (let dx = 0; dx < 2; dx++) {
+          const sx = Math.min(w - 1, x * 2 + dx), sy = Math.min(h - 1, y * 2 + dy);
+          const o = (sy * w + sx) * 4, sa = src[o + 3];
+          r += src[o] * sa; g += src[o + 1] * sa; b += src[o + 2] * sa; a += sa; n++;
+        }
+      }
+      const o = (y * nw + x) * 4;
+      out[o] = a ? Math.round(r / a) : 0;
+      out[o + 1] = a ? Math.round(g / a) : 0;
+      out[o + 2] = a ? Math.round(b / a) : 0;
+      out[o + 3] = Math.round(a / n);
+    }
+  }
+  return { px: out, w: nw, h: nh };
+}
+
 export const mipCount = (w: number, h: number) => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
 /** True for assets that hold an image (not audio, fonts...). */
@@ -114,7 +143,14 @@ export class SpriteAtlas extends ImageArray {
   constructor(device: GPUDevice) {
     super(device, 'sprites', SPRITE_SIZE, SPRITE_SIZE, MAX_SPRITES, 3);
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' });
-    (['soft', 'hard', 'square'] as const).forEach((k, i) => this.writeLevels(i, (w) => makeBuiltInSprite(k, w)));
+    // full size drawn once, every smaller level box-filtered from the one above (see downsampleRGBA)
+    (['soft', 'hard', 'square'] as const).forEach((k, i) => {
+      let level = { px: makeBuiltInSprite(k, SPRITE_SIZE), w: SPRITE_SIZE, h: SPRITE_SIZE };
+      this.writeLevels(i, (w, h) => {
+        while (level.w > w || level.h > h) level = downsampleRGBA(level.px, level.w, level.h);
+        return level.px;
+      });
+    });
   }
 
   /** Layer for a sprite ref. Unknown or still-loading assets use the soft disc. */
