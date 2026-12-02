@@ -3,6 +3,7 @@
  * point dragging with soft selection, Bezier handles, NURBS CVs and edit points, width handles,
  * and a transform box (move / rotate / scale about a movable pivot; hold D to drag the pivot).
  */
+import { coalesce, dropCoalesced, flushCoalesced } from '../gizmo/directDrag';
 import type { Id, Stroke } from '../../core';
 import { findById } from '../../core';
 import { anchorCount } from '../../curves/bezier';
@@ -279,7 +280,7 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
     }
   }
 
-  const id = ctx.engine?.pickStroke(x, y, 8 * dpr()) ?? null;
+  const id = ctx.engine?.pickStroke(x, y, 10 * dpr()) ?? null;
   if (id) {
     if (mode === 'remove') st.setSelection(st.selection.filter((s) => s !== id));
     else if (mode === 'add') st.setSelection(st.selection.includes(id) ? st.selection : [...st.selection, id]);
@@ -302,6 +303,15 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
 export function onPointerMove(e: PointerEvent, ctx: ToolContext) {
   const d = drag;
   if (!d) return;
+  if (d.kind === 'marquee') return applyMove(d, e, ctx);
+  // edits re-bake the stroke: apply at most one per animation frame (gizmo/directDrag.ts)
+  coalesce(() => {
+    if (drag === d) applyMove(d, e, ctx);
+  });
+  ctx.requestRender();
+}
+
+function applyMove(d: Drag, e: PointerEvent, ctx: ToolContext) {
   const [x, y] = ctx.toCanvasPx(e);
   const fv = ctx.frameView();
   switch (d.kind) {
@@ -364,6 +374,7 @@ export function onPointerMove(e: PointerEvent, ctx: ToolContext) {
 }
 
 export function onPointerUp(_e: PointerEvent, ctx: ToolContext) {
+  flushCoalesced();
   const d = drag;
   drag = null;
   info = '';
@@ -382,6 +393,7 @@ export function onPointerUp(_e: PointerEvent, ctx: ToolContext) {
 }
 
 export function onCancel(ctx: ToolContext) {
+  dropCoalesced();
   if (drag?.kind === 'gizmo') pointGizmo.cancel();
   else if (drag && drag.kind !== 'marquee' && drag.kind !== 'pivot') docStore.cancelGesture();
   drag = null;
