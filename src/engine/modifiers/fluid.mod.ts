@@ -31,6 +31,7 @@ interface Info {
 
 const infos = new WeakMap<Stroke, Info>();
 const displaced = new Set<Id>();
+const cleanup = new Set<Id>();
 const esIndex = new WeakMap<EvaluatedScene, Map<Stroke, EvaluatedStroke>>();
 
 function esFor(stroke: Stroke, scene: EvaluatedScene): EvaluatedStroke | undefined {
@@ -64,17 +65,20 @@ registerModifier({
       }
     }
     if (on) displaced.add(stroke.id);
-    else if (displaced.delete(stroke.id)) return true; // one clean re-bake after the fluid left
+    else if (displaced.delete(stroke.id)) {
+      cleanup.add(stroke.id); // one clean re-bake after the fluid stopped bending this line
+      return true;
+    }
     return on || (infos.get(stroke)?.hits.length ?? 0) > 0;
   },
-  timeDependent: (stroke) => infos.get(stroke)?.hits.some((h) => h.strokes) ?? true,
+  timeDependent: (stroke) => cleanup.delete(stroke.id) || (infos.get(stroke)?.hits.some((h) => h.strokes) ?? false),
   displace(baked, stroke) {
     const info = infos.get(stroke);
     if (!info) return;
     const fluids = info.hits.filter((h) => h.strokes).map((h) => h.fluid);
     if (!fluids.length) return;
-    displaceByFluid(baked, info.es.model as ArrayLike<number>, fluids, info.time, info.ages);
-    rebuildFrames(baked);
+    // frames are rebuilt only when ink moved, so an undisturbed frame matches the plain bake exactly
+    if (displaceByFluid(baked, info.es.model as ArrayLike<number>, fluids, info.time, info.ages)) rebuildFrames(baked);
   },
   wgsl: { fn: 'pdFluid', code: FLUID_PARTICLE_WGSL },
 });

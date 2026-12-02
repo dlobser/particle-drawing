@@ -40,11 +40,12 @@ export function fluidPoint(f: SceneFluid, p: [number, number, number], t: number
   return [p[0] + M[0] * dx + M[4] * dy, p[1] + M[1] * dx + M[5] * dy, p[2] + M[2] * dx + M[6] * dy];
 }
 
-/** Strokes stage: displace baked samples (stroke-local, model = stroke model matrix). */
-export function displaceByFluid(baked: BakedStroke, model: ArrayLike<number>, fluids: SceneFluid[], t: number, ages: ArrayLike<number>): void {
+/** Strokes stage: displace baked samples (stroke-local, model = stroke model matrix). True when any sample moved. */
+export function displaceByFluid(baked: BakedStroke, model: ArrayLike<number>, fluids: SceneFluid[], t: number, ages: ArrayLike<number>): boolean {
   const M = model;
   const Mi = mat4.invert(mat4.create(), M as mat4) ?? mat4.create();
   const d = baked.data, n = baked.count;
+  let any = false;
   for (let i = 0; i < n; i++) {
     const o = i * SAMPLE_FLOATS + S_POS;
     const x = d[o], y = d[o + 1], z = d[o + 2];
@@ -60,10 +61,12 @@ export function displaceByFluid(baked: BakedStroke, model: ArrayLike<number>, fl
       }
     }
     if (!moved) continue;
+    any = true;
     d[o] = Mi[0] * p[0] + Mi[4] * p[1] + Mi[8] * p[2] + Mi[12];
     d[o + 1] = Mi[1] * p[0] + Mi[5] * p[1] + Mi[9] * p[2] + Mi[13];
     d[o + 2] = Mi[2] * p[0] + Mi[6] * p[1] + Mi[10] * p[2] + Mi[14];
   }
+  return any;
 }
 
 // ---- particle stage block
