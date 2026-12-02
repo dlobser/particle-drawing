@@ -128,9 +128,9 @@ function StorageBox() {
     <div className="pdb-store pdb-warn">
       <div className="pdb-store-title">Keep your brushes safe: link a library folder</div>
       <div className="pdb-muted">
-        Without a folder the library ({count} brush{count === 1 ? '' : 'es'}) lives only in this browser, for this address ({origin}). Each
-        address has its own: localhost:5176, 127.0.0.1:5176, localhost:5179 and [::1]:5176 all see different libraries, which is how a
-        library seems to disappear. Clearing site data deletes it. A folder keeps the brushes as files you can back up and use on another machine.
+        Now the library ({count} brush{count === 1 ? '' : 'es'}) is only in this browser at <b>{origin}</b>. Every address has its own
+        (localhost:5176, 127.0.0.1:5176, [::1]:5176, :5179...): that is how a library "disappears". Clearing site data deletes it.
+        A folder keeps each brush as a file you can back up and take to another machine.
       </div>
       <div className="pdb-bar">
         <button className="pdb-btn pdb-primary" onClick={() => void linkFolder()}>Link library folder…</button>

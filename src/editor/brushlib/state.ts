@@ -444,10 +444,14 @@ export async function ensureThumb(p: BrushPreset, force = false) {
     }
   } catch (e) {
     console.warn('[brush library] thumbnail failed', e);
+    const n = (retries.get(p.id + key) ?? 0) + 1;
+    retries.set(p.id + key, n);
+    if (n <= 3) setTimeout(() => void ensureThumb(findPreset(p.id) ?? p), 3000 * n);
   } finally {
     rendering.delete(p.id + key);
   }
 }
+const retries = new Map<string, number>();
 
 export function ensureAllThumbs() {
   for (const p of allInOrder()) void ensureThumb(p);

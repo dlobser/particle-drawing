@@ -17,7 +17,7 @@
 .pdb-chip { min-height: 28px; padding: 0 9px; border-radius: 14px; border: 1px solid var(--pd-border); background: none; color: var(--pd-muted); cursor: pointer; font: inherit; font-size: 11px; }
 .pdb-chip.pdb-on { color: var(--pd-text); border-color: var(--pd-accent); background: var(--pd-accent-weak); }
 .pdb-section { margin-top: 2px; color: var(--pd-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
-.pdb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.pdb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
 .pdb-card { position: relative; display: flex; flex-direction: column; border-radius: 6px; border: 1px solid var(--pd-border); background: var(--pd-panel-2); cursor: pointer; overflow: hidden; user-select: none; }
 .pdb-card:hover { border-color: var(--pd-muted); }
 .pdb-card.pdb-active { border-color: var(--pd-accent); box-shadow: 0 0 0 1px var(--pd-accent); }

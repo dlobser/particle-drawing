@@ -108,7 +108,24 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Render a thumbnail PNG data URL (null without WebGPU). Renders one at a time. */
 export function renderThumbnail(p: BrushPreset): Promise<string | null> {
-  const job = queue.then(async () => {
+  // a GPU readback can stall (page not drawing yet, device lost): time out, drop the engine, let callers retry
+  const job = queue.then(() =>
+    Promise.race([
+      renderNow(p),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => {
+          engine = null;
+          reject(new Error('thumbnail render timed out'));
+        }, 12000),
+      ),
+    ]),
+  );
+  queue = job.catch(() => undefined);
+  return job;
+}
+
+function renderNow(p: BrushPreset): Promise<string | null> {
+  return (async () => {
     const e = await thumbEngine();
     if (!e) return null;
     const doc = thumbDocument(p);
@@ -121,7 +138,5 @@ export function renderThumbnail(p: BrushPreset): Promise<string | null> {
     }
     const png = await renderPreviewPng(e, doc, 0, THUMB_W);
     return bytesToDataUrl(png, 'image/png');
-  });
-  queue = job.catch(() => undefined);
-  return job;
+  })();
 }

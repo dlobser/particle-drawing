@@ -350,3 +350,23 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   Echo has no activity yet. "Changes with time by itself" is one function (`tilecache/timeDependence.ts`) for the image
   cache and bake image keys; parameter extensions answer through `timeDependent?(stroke)` (forces: time term or moving
   ramp; others: always). The bake cache still re-bakes every stroke a force reaches every frame (safe, not minimal).
+- **(Brush library)** A library preset is the existing standalone preset format (`particle-drawing-preset`, kind `brush`)
+  at version 2.0, one self-contained `.pdbrush` per brush (`io/brushlib/format.ts`): `data` = Brush settings (old v1
+  importers still read it), `pen` (stabiliser, string length, pressure smoothing), `wet` (wet / push), `look` = a full
+  copy of the Look with its curves and images embedded as data URLs, opt-in `color` / `symmetry.stack` / `forces`
+  (brush-bound force nodes), tags, folder, favourite, ISO dates, stable id, cached `thumbnail {key, dataUrl}`. Old v1
+  brush presets import with no Look (the Look in use stays), v1 Look presets with the current brush. Unknown fields are
+  kept. Storage is layered: IndexedDB (`particle-drawing-library`, key independent of the project) is the primary copy;
+  a linked folder (File System Access, handle kept in IndexedDB, one-click re-permission) or the helper's
+  `<root>/brushes` mirrors it file by file. `meta.mirrored` (id -> file as last seen) tells "deleted in the folder" from
+  "not written yet"; newer `modified` wins; a copied file (same id) becomes its own brush; a legacy `.pdpreset.json`
+  dropped into the folder is converted to `.pdbrush` (original removed). File names are `<name> -- <id tail>.pdbrush`
+  (helper-safe characters). Using a preset copies its Look into the project matched by content hash (ids, names and
+  the `libraryPreset {id, hash}` marker ignored; images by data hash), so the same brush never adds a second Look; a
+  project Look from an older version of the preset leads to "Update Look in this project" (old Look takes the new
+  content, keeps id and name, the fresh copy is removed: one undo step) or "Keep both". The brush settings are editor
+  prefs (autosaved as before), not undo steps; library delete has its own Undo bar. Slots 1-9 = n-th brush in display
+  order (favourites, library order, then built-ins), Draw workspace only; next / previous = Alt+] / Alt+[.
+  Thumbnails: a second engine on its own canvas renders the S-curve test stroke (pressure ramp 0.08 -> 1) through the
+  file-render path, frame size proportional to the brush width; 12 s timeout per render (a hidden page can stall GPU
+  readback) with retries. `navigator.storage.persist()` is asked once, on the first save / import.

@@ -687,6 +687,16 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   with an argv list instead of `shell=True`) and set `pd.helperUrl` to Forge's base URL.
 
 
+* **Brush library** (`io/brushlib/`, `editor/brushlib/`, panel `brushLibrary.panel.tsx`, shelf at the top of the Brush
+  panel, actions `brushLibrary.actions.ts`): `format.ts` (`.pdbrush` = preset v2.0: brush data, pen, wet, full Look +
+  curves + embedded images, include options, tags; `buildPreset`, `presetFromAny` (also v1 files), `lookContentHash`,
+  `planImport`), `library.ts` (`BrushLibrary` over a `KV` (IndexedDB `idb.ts`, `MemoryKV` in tests) + optional `Mirror`:
+  `FolderMirror` over a `DirectoryLike` (`folder.ts`, `memoryDirectory()` for tests) or `HelperMirror`; `sync()` merges
+  outside changes), `project.ts` (`planLook`: reuse a project Look with the same content hash, else add with fresh ids),
+  `starters.ts` (built-ins, procedural dry-brush texture), `zip.ts`. Editor: `state.ts` (Zustand `useBrushLib`,
+  `selectPreset`, `saveCurrent`, `importFiles`, `linkFolder`, `refresh`), `apply.ts` (capture / apply, modified check),
+  `thumbs.ts` (offscreen engine thumbnails). Helper routes: `GET /api/brushes`, `GET|PUT|DELETE /api/brush?name=`.
+
 ## Forge link — `src/forge-node/`, `src/engine/passes/auxPasses.ts`, `src/core/exposed.ts`, `src/editor/forge/`
 
 Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
