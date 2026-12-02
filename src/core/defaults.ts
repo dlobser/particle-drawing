@@ -69,6 +69,7 @@ export function createDocument(opts: { width?: number; height?: number; fps?: nu
     looks: [dust, plain],
     curves: [even, centre],
     tracks: [],
+    drivers: [],
     assets: [],
     fields: [],
     buffers: [],

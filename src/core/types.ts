@@ -6,6 +6,7 @@
 import type { Curve1D } from '../curves/curve1d';
 import type { Extrapolation, Keyframe } from '../curves/keyframes';
 import type { NurbsCurve } from '../curves/nurbs';
+import type { DriverEntry } from './drivers/types';
 
 export type Id = string;
 export type Vec3 = [number, number, number];
@@ -191,6 +192,8 @@ export interface PDDocument {
   looks: Look[];
   curves: CurveAsset[];
   tracks: Track[];
+  /** Driver stacks beside tracks (core/drivers/types.ts). Missing in older files. */
+  drivers?: DriverEntry[];
   assets: Asset[];
   fields: unknown[];
   buffers: unknown[];

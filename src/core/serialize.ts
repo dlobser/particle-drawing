@@ -89,5 +89,7 @@ export function normalizeDocument(d: Record<string, unknown>): PDDocument {
     for (const st of look.styles) applyDefaults(`style:${st.type}`, st);
   }
   for (const t of doc.tracks) t.keys ??= [];
+  if (!Array.isArray(doc.drivers)) doc.drivers = [];
+  for (const e of doc.drivers) e.stack ??= [];
   return doc;
 }
