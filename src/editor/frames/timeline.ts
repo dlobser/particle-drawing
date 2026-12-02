@@ -98,9 +98,10 @@ export type DrawOnHeld = 'new' | 'add';
  *  - `frame` is inside a hold: with mode "new" the hold is cut here and a new drawing takes the rest
  *    of it (TVPaint/Grease Pencil auto-key feel); with "add" (or on a persistent layer) the held drawing
  *    is drawn on;
- *  - a blank frame: a new drawing that holds until the next drawing (or the end of the project).
+ *  - an empty frame: a new drawing with an exposure of one frame (TVPaint); with `autoHold` it holds
+ *    until the next drawing (or the end of the project) instead.
  */
-export function ensureDrawingAt(layer: Layer, frame: number, projectFrames: number, mode: DrawOnHeld = 'new'): Drawing {
+export function ensureDrawingAt(layer: Layer, frame: number, projectFrames: number, mode: DrawOnHeld = 'new', autoHold = false): Drawing {
   const cur = drawingAtFrame(layer, frame);
   if (cur) {
     if (cur.start === frame || mode === 'add' || isPersistent(layer)) return cur;
@@ -110,7 +111,7 @@ export function ensureDrawingAt(layer: Layer, frame: number, projectFrames: numb
     return d;
   }
   const next = nextDrawingStart(layer, frame);
-  const stop = next ?? Math.max(projectFrames, frame + 1);
+  const stop = autoHold ? (next ?? Math.max(projectFrames, frame + 1)) : frame + 1;
   const d: Drawing = { id: newId('d'), start: frame, length: Math.max(1, stop - frame), strokes: [] };
   layer.drawings.push(d);
   sortDrawings(layer);
@@ -120,9 +121,9 @@ export function ensureDrawingAt(layer: Layer, frame: number, projectFrames: numb
 /**
  * New (empty) drawing command. Inside a hold: the hold is cut and the new drawing takes the rest.
  * On a drawing's first frame: a one-frame drawing is inserted after that drawing's hold, pushing later
- * drawings. In a gap: it holds until the next drawing. Returns the new drawing.
+ * drawings. On an empty frame: one frame long (until the next drawing with `autoHold`). Returns the new drawing.
  */
-export function newDrawing(layer: Layer, frame: number, projectFrames: number): Drawing {
+export function newDrawing(layer: Layer, frame: number, projectFrames: number, autoHold = false): Drawing {
   const cur = drawingAtFrame(layer, frame);
   if (cur && cur.start === frame) {
     const at = end(cur);
@@ -131,7 +132,21 @@ export function newDrawing(layer: Layer, frame: number, projectFrames: number): 
     layer.drawings.splice(layer.drawings.indexOf(cur) + 1, 0, d);
     return d;
   }
-  return ensureDrawingAt(layer, frame, projectFrames, 'new');
+  return ensureDrawingAt(layer, frame, projectFrames, 'new', autoHold);
+}
+
+/** What a layer shows at a frame, for the timeline: a drawing's first frame, a held frame, nothing, or pre/post behaviour. */
+export type CellState = 'start' | 'held' | 'empty' | 'pre' | 'post';
+
+export function cellState(layer: Layer, frame: number): CellState {
+  const d = drawingAtFrame(layer, frame);
+  if (d) return d.start === frame ? 'start' : 'held';
+  if (!layer.drawings.length) return 'empty';
+  const first = Math.min(...layer.drawings.map((x) => x.start));
+  const last = Math.max(...layer.drawings.map(end));
+  if (frame < first) return (layer.preBehavior ?? 'none') !== 'none' ? 'pre' : 'empty';
+  if (frame >= last) return (layer.postBehavior ?? 'none') !== 'none' ? 'post' : 'empty';
+  return 'empty';
 }
 
 /** Insert a copy of a drawing (strokes cloned) right after it, pushing later drawings. */

@@ -11,6 +11,13 @@ export const LAYER_COLOR_TAGS: { value: string; label: string; css: string }[] =
   { value: 'purple', label: 'Purple', css: '#9b6bd3' },
 ];
 
+export const LAYER_BEHAVIORS: { value: string; label: string }[] = [
+  { value: 'none', label: 'Nothing' },
+  { value: 'hold', label: 'Hold' },
+  { value: 'loop', label: 'Loop' },
+  { value: 'pingpong', label: 'Ping-pong' },
+];
+
 registerProperties([
   { owner: 'layer', path: 'locked', label: 'Locked', type: 'boolean', default: false, keyable: false, group: 'Layer' },
   {
@@ -20,5 +27,13 @@ registerProperties([
   { owner: 'layer', path: 'colorTag', label: 'Colour tag', type: 'enum', default: 'none', keyable: false, group: 'Layer', options: LAYER_COLOR_TAGS.map(({ value, label }) => ({ value, label })) },
   { owner: 'layer', path: 'onion', label: 'Onion skin', type: 'boolean', default: true, keyable: false, group: 'Layer' },
   { owner: 'layer', path: 'persistent', label: 'Persistent', type: 'boolean', default: false, keyable: false, group: 'Layer', description: 'One drawing for the whole project; animate its strokes with keys.' },
+  {
+    owner: 'layer', path: 'preBehavior', label: 'Before first drawing', type: 'enum', default: 'none', keyable: false, group: 'Layer',
+    description: 'What the layer shows before its first drawing (TVPaint pre-behaviour).', options: LAYER_BEHAVIORS,
+  },
+  {
+    owner: 'layer', path: 'postBehavior', label: 'After last drawing', type: 'enum', default: 'none', keyable: false, group: 'Layer',
+    description: 'What the layer shows after its last drawing ends (TVPaint post-behaviour).', options: LAYER_BEHAVIORS,
+  },
   { owner: 'settings', path: 'startNumber', label: 'Start frame number', type: 'int', default: 0, min: 0, keyable: false, group: 'Project' },
 ]);

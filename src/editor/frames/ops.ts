@@ -70,8 +70,9 @@ export function ensureDrawingForStroke(layerId: Id, f: number): Drawing | null {
   const mode = useFrames.getState().drawOnHeld;
   if (cur && (cur.start === f || mode === 'add' || T.isPersistent(l))) return cur;
   let made: Id | null = null;
+  const autoHold = useFrames.getState().autoHold;
   exec('New drawing', (d) => {
-    made = T.ensureDrawingAt(layerIn(d, layerId)!, f, d.settings.frames, mode).id;
+    made = T.ensureDrawingAt(layerIn(d, layerId)!, f, d.settings.frames, mode, autoHold).id;
   });
   return l.drawings.find((x) => x.id === made) ?? null;
 }
@@ -82,7 +83,8 @@ export function newDrawingOp() {
   const l = activeLayer();
   if (!editable(l)) return;
   let start = frame();
-  exec('New drawing', (d) => (start = T.newDrawing(layerIn(d, l.id)!, frame(), d.settings.frames).start));
+  const autoHold = useFrames.getState().autoHold;
+  exec('New drawing', (d) => (start = T.newDrawing(layerIn(d, l.id)!, frame(), d.settings.frames, autoHold).start));
   setFrame(start);
 }
 

@@ -7,7 +7,8 @@ import type { Engine } from '../../engine';
 import { useEditor } from './editorStore';
 import { useView3d } from '../viewport3d/view3dStore';
 
-export const docStore = new DocStore(createDocument());
+// New projects: TVPaint exposure (a first drawing of one frame; empty frames show nothing).
+export const docStore = new DocStore(createDocument({ exposure: 1 }));
 
 // Mirror document revisions into the UI store, and drop selection of deleted objects.
 docStore.subscribe((c) => {

@@ -36,7 +36,7 @@ registerActions([
     shortcut: 'Ctrl+Alt+N',
     run() {
       if (docStore.doc.strokes.length && !confirm('Start a new drawing? Unsaved changes are lost (the autosave is replaced).')) return;
-      docStore.replaceDocument(createDocument());
+      docStore.replaceDocument(createDocument({ exposure: 1 }));
       resetLocation();
     },
   },

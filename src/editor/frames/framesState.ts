@@ -25,6 +25,8 @@ export interface FramesPrefs {
   onion: OnionSettings;
   /** Drawing inside a held exposure starts a new drawing ("new") or adds to the held one ("add"). */
   drawOnHeld: DrawOnHeld;
+  /** A drawing made on an empty frame holds until the next drawing (off: one frame, TVPaint). */
+  autoHold: boolean;
   loop: LoopMode;
   /** Play only between the in and out marks. */
   useRange: boolean;
@@ -55,6 +57,7 @@ function defaults(): FramesPrefs {
   return {
     onion: defaultOnionSettings(),
     drawOnHeld: 'new',
+    autoHold: false,
     loop: 'loop',
     useRange: false,
     realtime: true,
@@ -77,9 +80,9 @@ function load(): FramesPrefs {
 }
 
 function save(s: FramesState) {
-  const { onion, drawOnHeld, loop, useRange, realtime, timeDisplay, pxPerFrame, scrubAudio } = s;
+  const { onion, drawOnHeld, autoHold, loop, useRange, realtime, timeDisplay, pxPerFrame, scrubAudio } = s;
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ onion, drawOnHeld, loop, useRange, realtime, timeDisplay, pxPerFrame, scrubAudio }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ onion, drawOnHeld, autoHold, loop, useRange, realtime, timeDisplay, pxPerFrame, scrubAudio }));
   } catch {
     /* storage blocked */
   }

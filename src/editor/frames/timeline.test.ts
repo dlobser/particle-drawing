@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createDocument, DocStore, type Drawing, type Layer, type PDDocument, type Stroke } from '../../core';
+import { createDocument, drawingAt, DocStore, type Drawing, type Layer, type PDDocument, type Stroke } from '../../core';
 import {
-  blankFrame, copyCells, deleteDrawings, duplicateDrawing, ensureDrawingAt, mergeLayers, moveDrawings, newDrawing,
+  blankFrame, cellState, copyCells, deleteDrawings, duplicateDrawing, ensureDrawingAt, mergeLayers, moveDrawings, newDrawing,
   nextDrawingStart, pasteCells, prevDrawingStart, retimeRange, reverseRange, setHold, setOnN,
 } from './timeline';
 import { timelineCommand } from './timelineCommand';
@@ -29,10 +29,49 @@ describe('timeline model', () => {
     expect(ensureDrawingAt(layer, 7, 48, 'add')).toBe(d);
   });
 
-  it('fills a gap until the next drawing', () => {
+  it('drawing on an empty frame makes a one-frame drawing there (TVPaint)', () => {
     const { layer } = setup([[0, 2, []], [10, 2, []]]);
     const d = ensureDrawingAt(layer, 4, 48);
+    expect([d.start, d.length]).toEqual([4, 1]);
+    expect(shape(layer)).toEqual([[0, 2], [4, 1], [10, 2]]);
+    const after = ensureDrawingAt(layer, 30, 48);
+    expect([after.start, after.length]).toEqual([30, 1]);
+  });
+
+  it('with auto-hold a drawing on an empty frame holds until the next drawing', () => {
+    const { layer } = setup([[0, 2, []], [10, 2, []]]);
+    const d = ensureDrawingAt(layer, 4, 48, 'new', true);
     expect([d.start, d.length]).toEqual([4, 6]);
+    expect(newDrawing(layer, 20, 48, true).length).toBe(28);
+  });
+
+  it('new editor projects start with a one-frame drawing; library default keeps the whole-project hold', () => {
+    expect(createDocument({ exposure: 1 }).layers[0].drawings[0].length).toBe(1);
+    expect(createDocument({ frames: 48 }).layers[0].drawings[0].length).toBe(48);
+  });
+
+  it('cell states: drawing start, held, empty, pre/post behaviour', () => {
+    const { layer } = setup([[2, 3, ['a']], [8, 1, []]]);
+    expect([0, 2, 3, 5, 8, 9].map((f) => cellState(layer, f))).toEqual(['empty', 'start', 'held', 'empty', 'start', 'empty']);
+    layer.preBehavior = 'hold';
+    layer.postBehavior = 'loop';
+    expect([0, 5, 9].map((f) => cellState(layer, f))).toEqual(['pre', 'empty', 'post']);
+  });
+
+  it('empty frames show nothing; pre/post behaviour none / hold / loop / ping-pong', () => {
+    const { layer } = setup([[2, 1, []], [3, 2, []], [6, 1, []]]);
+    const id = (f: number) => drawingAt(layer, f)?.id ?? '-';
+    // gap at 5 stays empty; nothing before 2 or from 7 on by default
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 20].map(id)).toEqual(['-', '-', 'd0', 'd1', 'd1', '-', 'd2', '-', '-']);
+    layer.preBehavior = 'hold';
+    layer.postBehavior = 'hold';
+    expect([0, 7, 30].map(id)).toEqual(['d0', 'd2', 'd2']);
+    layer.postBehavior = 'loop'; // range 2..6 (5 frames): frame 7 shows frame 2
+    expect([7, 8, 9, 10, 11, 12].map(id)).toEqual(['d0', 'd1', 'd1', '-', 'd2', 'd0']);
+    layer.postBehavior = 'pingpong'; // 2 3 4 5 6 | 5 4 3 | 2 ...
+    expect([7, 8, 9, 10, 11].map(id)).toEqual(['-', 'd1', 'd1', 'd0', 'd1']);
+    layer.preBehavior = 'loop';
+    expect([1, 0].map(id)).toEqual(['d2', '-']);
   });
 
   it('new drawing on a drawing start inserts after its hold and pushes later ones', () => {

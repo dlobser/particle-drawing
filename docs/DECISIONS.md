@@ -215,3 +215,21 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   non-structural stroke/node invalidations), so no editor code has to report "moving".
 - **(Render) Onion ghosts keep their own cache** (not the bake image cache): their key already depends on
   view, epoch and bake versions; merging was not needed for correctness.
+- **(Frames) Empty frames, TVPaint rules** (owner request; supersedes "a blank frame holds until the next
+  drawing"). New projects start with one drawing of exposure 1 on frame 0 (`createDocument({ exposure: 1 })`
+  in the editor; the library default without `exposure` still holds the whole project so old tests and
+  callers keep working). A frame with no drawing shows nothing on that layer. Drawing on an empty frame
+  creates a one-frame drawing there; exposure grows only by an explicit edit (drag the hold edge, +1/-1,
+  ones/twos) or the "Draw on an empty frame: held to the next" preference (`autoHold`, off by default).
+  Layer `preBehavior` / `postBehavior` = none (default) | hold | loop | ping-pong decide what shows before
+  the first / after the last drawing (`layerSourceFrame` in `core/defaults.ts`, used by `drawingAt`);
+  gaps between drawings stay empty whatever the behaviour. Persistent (keyed) layers remain an explicit
+  layer type (+Keyed). Existing files are not migrated: their drawings keep their lengths.
+- **(Gizmo) The manipulator sits on the selection's world bounding-box centre** (strokes sampled through
+  their model matrix, groups by their strokes) unless the first object has a pivot. Rotate/scale use that
+  centre; object-space scale then goes through the world delta instead of `transform.s` directly.
+  Free move (centre square, or dragging a selected stroke) uses the plane parallel to the image plane.
+- **(Gizmo) Rigid drags never re-bake**: the selection gizmo asks the engine to hold the dragged strokes'
+  bakes (`engine.holdBakes`) and releases them on pointer up (one re-bake then, for depth effects that
+  read the model matrix). Updates are one batched command per pointer update and at most one per
+  animation frame (`gizmo/directDrag.ts`).

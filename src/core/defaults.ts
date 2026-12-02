@@ -20,11 +20,16 @@ export function createStyle(type: string, fields: Record<string, unknown> = {}):
   return applyDefaults(`style:${type}`, { type, ...fields }) as LookStyle;
 }
 
-export function createLayer(name: string, frames: number): Layer {
-  return { id: newId('L'), name, visible: true, opacity: 1, drawings: [{ id: newId('d'), start: 0, length: frames, strokes: [] }] };
+/**
+ * A layer with one drawing at frame 0 held for `exposure` frames (default: the whole project, kept
+ * for library callers and tests). The editor makes new projects TVPaint style with exposure 1:
+ * frames without a drawing are empty (see DECISIONS "Empty frames").
+ */
+export function createLayer(name: string, frames: number, exposure = frames): Layer {
+  return { id: newId('L'), name, visible: true, opacity: 1, drawings: [{ id: newId('d'), start: 0, length: Math.max(1, Math.min(frames, exposure)), strokes: [] }] };
 }
 
-export function createDocument(opts: { width?: number; height?: number; fps?: number; frames?: number } = {}): PDDocument {
+export function createDocument(opts: { width?: number; height?: number; fps?: number; frames?: number; exposure?: number } = {}): PDDocument {
   const width = opts.width ?? 1920;
   const height = opts.height ?? 1080;
   const frames = opts.frames ?? 240;
@@ -59,7 +64,7 @@ export function createDocument(opts: { width?: number; height?: number; fps?: nu
       seed: 1,
     },
     nodes: [camera, home],
-    layers: [createLayer('Layer 1', frames)],
+    layers: [createLayer('Layer 1', frames, opts.exposure)],
     strokes: [],
     looks: [dust, plain],
     curves: [even, centre],
@@ -70,9 +75,46 @@ export function createDocument(opts: { width?: number; height?: number; fps?: nu
   };
 }
 
-/** The drawing shown on a layer at a frame (start <= frame < start + length). */
+/** What a layer shows before its first / after its last drawing (TVPaint pre/post behaviour). */
+export type LayerBehavior = 'none' | 'hold' | 'loop' | 'pingpong';
+
+/**
+ * The frame whose drawing a layer shows at `frame`: the frame itself inside the drawings' range,
+ * else mapped by `layer.preBehavior` / `layer.postBehavior` (default 'none': nothing is shown).
+ * Gaps between drawings stay empty whatever the behaviour.
+ */
+export function layerSourceFrame(layer: Layer, frame: number): number {
+  const ds = layer.drawings;
+  if (!ds.length) return frame;
+  let first = Infinity, last = -Infinity;
+  for (const d of ds) {
+    if (d.start < first) first = d.start;
+    if (d.start + d.length > last) last = d.start + d.length;
+  }
+  if (frame >= first && frame < last) return frame;
+  const mode = (frame < first ? layer.preBehavior : layer.postBehavior) as LayerBehavior | undefined;
+  const span = last - first;
+  const mod = (a: number, n: number) => ((a % n) + n) % n;
+  switch (mode) {
+    case 'hold':
+      return frame < first ? first : last - 1;
+    case 'loop':
+      return first + mod(frame - first, span);
+    case 'pingpong': {
+      if (span <= 1) return first;
+      const period = 2 * span - 2;
+      const k = mod(frame - first, period);
+      return first + (k < span ? k : period - k);
+    }
+    default:
+      return frame;
+  }
+}
+
+/** The drawing shown on a layer at a frame (start <= f < start + length, f after pre/post behaviour). */
 export function drawingAt(layer: Layer, frame: number) {
-  return layer.drawings.find((d) => frame >= d.start && frame < d.start + d.length);
+  const f = layerSourceFrame(layer, frame);
+  return layer.drawings.find((d) => f >= d.start && f < d.start + d.length);
 }
 
 /** First camera node, the render camera by convention. */

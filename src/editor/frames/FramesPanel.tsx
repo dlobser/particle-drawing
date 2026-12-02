@@ -6,7 +6,7 @@
 import { rulerMarkers } from './timeView';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Layer } from '../../core';
-import { LAYER_COLOR_TAGS } from '../../core/properties/frames.props';
+import { LAYER_BEHAVIORS, LAYER_COLOR_TAGS } from '../../core/properties/frames.props';
 import { MAX_ONION_STEPS, stepOpacity, type OnionSettings } from '../../engine/onion';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
@@ -16,6 +16,7 @@ import { formatFrame, useFrames, type TimeDisplay } from './framesState';
 import * as ops from './ops';
 import { play, setScrubbing } from './playback';
 import { drawPlayhead, drawRuler, frameToX, xToFrame, type TimeAxis } from './ruler';
+import * as T from './timeline';
 import { end } from './timeline';
 import './frames.css';
 
@@ -252,7 +253,40 @@ function OnionPop({ onClose }: { onClose(): void }) {
           <option value="add">Adds to the held drawing</option>
         </select>
       </div>
+      <div className="pdf-prow">
+        <span>Draw on an empty frame</span>
+        <select className="pd-select" value={f.autoHold ? 'hold' : 'one'} onChange={(e) => f.setPrefs({ autoHold: e.target.value === 'hold' })}>
+          <option value="one">New drawing, 1 frame (TVPaint)</option>
+          <option value="hold">New drawing, held to the next</option>
+        </select>
+      </div>
+      <BehaviorRows />
     </div>
+  );
+}
+
+/** Pre/post behaviour of the active layer (TVPaint): what shows before the first / after the last drawing. */
+function BehaviorRows() {
+  useEditor((s) => s.revision);
+  useEditor((s) => s.activeLayerId);
+  const l = ops.activeLayer();
+  if (!l || l.persistent) return null;
+  const row = (path: 'preBehavior' | 'postBehavior', label: string) => (
+    <div className="pdf-prow">
+      <span>{label}</span>
+      <select className="pd-select" value={(l[path] as string) ?? 'none'} onChange={(e) => ops.setLayerProp(l.id, path, e.target.value, label)}>
+        {LAYER_BEHAVIORS.map((b) => (
+          <option key={b.value} value={b.value}>{b.label}</option>
+        ))}
+      </select>
+    </div>
+  );
+  return (
+    <>
+      <h4>Layer "{l.name}"</h4>
+      {row('preBehavior', 'Before first drawing')}
+      {row('postBehavior', 'After last drawing')}
+    </>
   );
 }
 
@@ -510,15 +544,59 @@ export function FramesPanel() {
       const color = tagCss(layer);
       g.globalAlpha = layer.visible === false ? 0.35 : 1;
       const sorted = [...layer.drawings].sort((p, q) => p.start - q.start);
+      const baseAlpha = layer.visible === false ? 0.35 : 1;
+      // empty frames: a faint dot per frame (nothing is shown on this layer there)
+      if (a.pxPerFrame >= 8 && !layer.persistent) {
+        const f0 = Math.max(0, Math.floor(a.scrollX)), f1 = Math.min(s.frames - 1, Math.ceil(a.scrollX + w / a.pxPerFrame));
+        g.fillStyle = 'rgba(255,255,255,0.16)';
+        for (let f = f0; f <= f1; f++) {
+          if (T.cellState(layer, f) !== 'empty') continue;
+          g.fillRect(frameToX(a, f) + a.pxPerFrame / 2 - 1, y + ROW_H / 2 - 1, 2, 2);
+        }
+      }
+      // pre / post behaviour: hatched ghost of what repeats there
+      if (sorted.length && !layer.persistent) {
+        const first = sorted[0].start, last = Math.max(...sorted.map(end));
+        const zones: [number, number, string][] = [];
+        if ((layer.preBehavior ?? 'none') !== 'none') zones.push([0, first, String(layer.preBehavior)]);
+        if ((layer.postBehavior ?? 'none') !== 'none') zones.push([last, s.frames, String(layer.postBehavior)]);
+        for (const [z0, z1, mode] of zones) {
+          if (z1 <= z0) continue;
+          const x0 = frameToX(a, z0), x1 = frameToX(a, z1);
+          g.save();
+          g.beginPath();
+          g.rect(x0, y + 5, x1 - x0, ROW_H - 11);
+          g.clip();
+          g.strokeStyle = color;
+          g.globalAlpha = baseAlpha * 0.35;
+          for (let hx = x0 - ROW_H; hx < x1; hx += 6) {
+            g.beginPath();
+            g.moveTo(hx, y + ROW_H);
+            g.lineTo(hx + ROW_H, y);
+            g.stroke();
+          }
+          g.restore();
+          if (x1 - x0 > 40) {
+            g.fillStyle = 'rgba(255,255,255,0.55)';
+            g.fillText(mode === 'pingpong' ? 'ping-pong' : mode, Math.max(x0, 0) + 4, y + ROW_H / 2 - 1);
+          }
+        }
+      }
       sorted.forEach((dr, di) => {
         const x0 = frameToX(a, dr.start), x1 = frameToX(a, end(dr));
         if (x1 < 0 || x0 > w) return;
         const keyW = Math.min(x1 - x0, Math.max(3, a.pxPerFrame));
         const empty = dr.strokes.length === 0;
-        g.fillStyle = color;
-        g.globalAlpha *= empty ? 0.18 : 0.42;
-        g.fillRect(x0 + 1, y + 3, x1 - x0 - 2, ROW_H - 7);
-        g.globalAlpha = layer.visible === false ? 0.35 : 1;
+        // held frames: lighter bar with an exposure line through it
+        if (x1 - x0 > keyW) {
+          g.fillStyle = color;
+          g.globalAlpha = baseAlpha * (empty ? 0.12 : 0.3);
+          g.fillRect(x0 + keyW, y + 5, x1 - x0 - keyW - 1, ROW_H - 11);
+          g.globalAlpha = baseAlpha * (empty ? 0.4 : 0.9);
+          g.fillRect(x0 + keyW, y + ROW_H / 2 - 1, x1 - x0 - keyW - 2, 2);
+        }
+        g.globalAlpha = baseAlpha;
+        // drawing start: solid key cell (outlined when the drawing has no strokes yet)
         if (!empty) {
           g.fillStyle = color;
           g.fillRect(x0 + 1, y + 3, keyW - 1, ROW_H - 7);
@@ -527,8 +605,8 @@ export function FramesPanel() {
           g.strokeRect(x0 + 1.5, y + 3.5, keyW - 2, ROW_H - 8);
         }
         // hold edge handle
-        g.fillStyle = 'rgba(0,0,0,0.45)';
-        g.fillRect(x1 - 2, y + 3, 1, ROW_H - 7);
+        g.fillStyle = 'rgba(255,255,255,0.5)';
+        g.fillRect(x1 - 2, y + 4, 1, ROW_H - 9);
         if (a.pxPerFrame >= 12 && !empty) {
           g.fillStyle = '#111';
           g.fillText(String(di + 1), x0 + 3, y + ROW_H / 2 - 1);
