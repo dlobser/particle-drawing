@@ -4,7 +4,7 @@
  * localStorage (editor preference, not document data).
  */
 import { create } from 'zustand';
-import { detectSinks, createSink, downloadBlob, pickedFolderName, pickOutputFolder, type SinkChoice, type SinkKind } from '../../io/render/sinks';
+import { detectSinks, createSink, downloadBlob, hasFolderApi, pickedFolderName, pickOutputFolder, type SinkChoice, type SinkKind } from '../../io/render/sinks';
 import { runRender, type JobControl } from '../../io/render/runner';
 import { defaultRenderSettings, frameList, playblastSettings, type RenderSettings } from '../../io/render/settings';
 import { projectBaseName } from '../../io/projectFiles';
@@ -101,11 +101,19 @@ export function effectiveSink(): SinkKind {
  */
 export async function enqueue(settings: RenderSettings, opts: { frames?: number[]; label?: string } = {}): Promise<RenderJob> {
   const st = useRenderQueue.getState();
-  if (!st.sinks) await st.refreshSinks();
+  // Probe for the helper only briefly: the folder picker needs the click's user activation, which a
+  // long await would use up. Without an answer in time, folder (or ZIP) output is used.
+  if (!st.sinks) await Promise.race([st.refreshSinks(), new Promise((r) => setTimeout(r, 250))]);
   const doc = docStore.doc;
   const frames = opts.frames ?? frameList(settings, doc, useEditor.getState().frame);
   const name = settings.name || safeFilePart(projectBaseName(doc));
-  const sinkKind: SinkKind = settings.playblast && settings.output === 'video' ? 'zip' : effectiveSink();
+  let sinkKind: SinkKind = settings.playblast && settings.output === 'video' ? 'zip' : useRenderQueue.getState().sinks ? effectiveSink() : hasFolderApi() ? 'folder' : 'zip';
+  let fallbackNote = '';
+  if (sinkKind === 'folder' && !pickedFolderName() && !(await pickOutputFolder())) {
+    // no folder (cancelled, or the browser refused the picker): download the frames as a ZIP instead
+    sinkKind = 'zip';
+    fallbackNote = 'No output folder chosen: the frames download as a ZIP';
+  }
   const job: RenderJob = {
     id: nextId++,
     label: opts.label ?? `${name}: ${frames.length} frame${frames.length === 1 ? '' : 's'}${settings.output !== 'frames' ? ' + video' : ''}`,
@@ -116,13 +124,10 @@ export async function enqueue(settings: RenderSettings, opts: { frames?: number[
     doneFrames: [],
     failed: {},
     msPerFrame: 0,
-    note: '',
+    note: fallbackNote,
     warnings: [],
     control: { paused: false, cancelled: false },
   };
-  if (sinkKind === 'folder') {
-    if (!pickedFolderName() && !(await pickOutputFolder())) throw new Error('No output folder chosen');
-  }
   useRenderQueue.setState((s) => ({ jobs: [...s.jobs, job] }));
   void pump();
   return job;
