@@ -3,6 +3,7 @@
  * collapse toggle. Layout (size, collapsed, active tab) is saved per workspace.
  */
 import { useRef } from 'react';
+import { openPanelHelp } from '../help/state';
 import { panels } from '../panels';
 import { useEditor } from '../state/editorStore';
 import type { DockAreaId } from '../state/workspaces';
@@ -53,6 +54,9 @@ export function DockArea({ area }: { area: DockAreaId }) {
               {p.title}
             </button>
           ))}
+          <button className="pd-tab-help" title={`Help for the ${active.title} panel`} onClick={() => openPanelHelp(active.id)}>
+            ?
+          </button>
         </div>
         {layout.collapsed ? null : (
           <div className="pd-panel-body">
