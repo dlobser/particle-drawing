@@ -34,7 +34,7 @@ describe('dynamics grid', () => {
         createCell('randomStroke', 'width', { min: 3, max: 3, mode: 'add' }),
       ],
     });
-    const inputs = { pressure: 0.5, speed: 0, tilt: 1, azimuth: 0, direction: 0, twist: 0, distance: 0, time: 0, curvature: 0, randomStroke: 0.3, randomSample: 0 };
+    const inputs = { pressure: 0.5, speed: 0, tilt: 1, azimuth: 0, direction: 0, twist: 0, distance: 0, time: 0, curvature: 0, randomStroke: 0.3, randomSample: 0, audio: 0 };
     expect(evaluateCells(b, inputs).width).toBeCloseTo(10 * 0.5 + 3);
   });
 

@@ -5,11 +5,12 @@
 import { bakeLUT, fitCurve1D, sampleLUT, type Curve1D } from '../curves/curve1d';
 import { RESPONSE_PRESETS, cloneCurve } from '../curves/presets';
 import { CHANNEL_IDS, channelInfo, combine, type CombineMode } from './channels';
+import { brushAudioValue, type BrushAudio } from './audio/brushInput';
 import { hash01, valueNoise1D } from './random';
 import type { RGBA } from './types';
 
 export const DYN_INPUTS = [
-  'pressure', 'speed', 'tilt', 'azimuth', 'direction', 'twist', 'distance', 'time', 'curvature', 'randomStroke', 'randomSample',
+  'pressure', 'speed', 'tilt', 'azimuth', 'direction', 'twist', 'distance', 'time', 'curvature', 'randomStroke', 'randomSample', 'audio',
 ] as const;
 export type DynInput = (typeof DYN_INPUTS)[number];
 
@@ -49,6 +50,8 @@ export interface Brush {
   mousePressure: number;
   /** Cells in grid order. Several cells per output combine in this order. */
   dynamics: DynCell[];
+  /** Audio input: the sound between `from` and `to` (s) of an audio track laid from stroke start to end. */
+  audio?: BrushAudio;
 }
 
 export function createCell(input: DynInput, output: string, fields: Partial<DynCell> = {}): DynCell {
@@ -176,6 +179,7 @@ export class DynamicsEvaluator {
       curvature: this.curvature,
       randomStroke: hash01(this.seed, 1),
       randomSample: valueNoise1D(this.distance * b.randomFrequency, this.seed ^ 0x5bd1e995),
+      audio: b.audio ? brushAudioValue(b.audio, clamp01(this.distance / totalLen)) : 0,
     };
     this.lastInputs = inputs;
     return evaluateCells(b, inputs, this.luts);

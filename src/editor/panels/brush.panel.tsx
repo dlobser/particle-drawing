@@ -9,11 +9,12 @@ import { ColorField } from '../widgets/ColorField';
 import { CurveEditor } from '../widgets/CurveEditor';
 import { NumberField } from '../widgets/NumberField';
 import { PenSettings } from '../drawing/PenSettings';
+import { BrushAudioInput } from '../audio/BrushAudioInput';
 import { registerPanel } from './registry';
 
 const INPUT_ABBR: Record<DynInput, string> = {
   pressure: 'Prs', speed: 'Spd', tilt: 'Tlt', azimuth: 'Azi', direction: 'Dir', twist: 'Twt',
-  distance: 'Dst', time: 'Tim', curvature: 'Crv', randomStroke: 'RnS', randomSample: 'Rnd',
+  distance: 'Dst', time: 'Tim', curvature: 'Crv', randomStroke: 'RnS', randomSample: 'Rnd', audio: 'Aud',
 };
 const GRID_OUTPUTS = ['width', 'opacity', 'scatter', 'profileMix', 'dotSize', 'density', 'jitter', 'hue', 'saturation', 'brightness'];
 
@@ -133,6 +134,7 @@ function BrushPanel() {
             marker={selCell.input === 'pressure' ? pressure : null}
             onChange={(curve) => updateCell(selIndex, { curve })}
           />
+          {selCell.input === 'audio' ? <BrushAudioInput /> : null}
           <Row label="Min">
             <NumberField value={selCell.min} step={0.01} onChange={(v) => updateCell(selIndex, { min: v })} />
           </Row>
