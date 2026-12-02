@@ -1,7 +1,9 @@
 /* Frames panel (timeline). Prefixed pdf- to stay out of other panels' way. */
-.pdf-root { display: flex; flex-direction: column; margin: -8px; height: calc(100% + 16px); min-height: 0; }
-.pdf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 6px; border-bottom: 1px solid var(--pd-border); background: var(--pd-panel); }
-.pdf-group { display: flex; align-items: center; gap: 3px; padding-right: 6px; border-right: 1px solid var(--pd-border); }
+/* fills the Timeline tab body exactly (a negative margin here was clipped by that body: toolbar cut off) */
+.pdf-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+/* one row that scrolls sideways: a wrapped second row ate the whole thin Draw strip (no layer rows left) */
+.pdf-toolbar { display: flex; flex-wrap: nowrap; flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; align-items: center; gap: 4px 6px; padding: 4px 6px; border-bottom: 1px solid var(--pd-border); background: var(--pd-panel); }
+.pdf-group { flex: none; display: flex; align-items: center; gap: 3px; padding-right: 6px; border-right: 1px solid var(--pd-border); }
 .pdf-group:last-child { border-right: 0; }
 .pdf-btn { min-width: 24px; height: 22px; padding: 0 5px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 4px; cursor: pointer; font-size: 11px; line-height: 1; }
 .pdf-btn:hover { border-color: var(--pd-accent); }
