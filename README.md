@@ -4,6 +4,8 @@ A web-based 3D vector drawing and animation tool for artists who draw with a pen
 
 Every line you draw is kept as an editable curve in 3D space, with the pressure, speed and tilt of your hand. That curve can be rendered as dense GPU particles or as a textured ribbon, animated on, tweened, smeared, and pushed around by forces. The timeline works like a traditional 2D animation tool (layers, drawings, holds, onion skin) and adds keyframes, cameras and effects.
 
+**Try it in your browser: https://dlobser.github.io/particle-drawing/** (Chrome or Edge; nothing to install).
+
 **Status: early and rough.** It was built quickly and large parts have only been tested with simulated input. Read [Known limitations](docs/help/known-limitations.md) before relying on anything.
 
 ## What it does
