@@ -197,3 +197,9 @@ Checked in a built copy of the app (synthetic pen events, pixel readbacks; the a
   exercised in the app, glTF node hierarchy is flattened into one mesh-local space (no outliner nodes per file node),
   deformation is CPU per frame (fine for small rigs, slow for big skinned meshes), GPU meshes are not freed when a model
   is deleted until the engine is destroyed, one texture per model. Not verified on a real 1M-triangle file in the browser.
+
+## Bookmarked by the owner (2026-12-02): line interpolation, all three wanted, not started
+1. Morph between two strokes: select A and B, A gets B as a shape key with a keyable 0..1 blend; channel curves blend too; points matched by arc length; option to reverse direction.
+2. Generate in-between lines: two strokes + a count -> N new editable strokes stepping from one to the other.
+3. Inbetween two drawings: fill the frames between two drawings on a layer, pairing strokes by drawing order with manual re-pairing.
+All with an easing curve. Spec hook: plan `frames` section ("Inbetween helper") and `curves` (shape keys).
