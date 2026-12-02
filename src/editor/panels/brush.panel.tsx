@@ -10,6 +10,7 @@ import { CurveEditor } from '../widgets/CurveEditor';
 import { NumberField } from '../widgets/NumberField';
 import { PenSettings } from '../drawing/PenSettings';
 import { BrushAudioInput } from '../audio/BrushAudioInput';
+import { BrushShelf } from '../brushlib/LibraryView';
 import { registerPanel } from './registry';
 
 const INPUT_ABBR: Record<DynInput, string> = {
@@ -43,6 +44,7 @@ function BrushPanel() {
 
   return (
     <div className="pd-props">
+      <BrushShelf />
       <div className="pd-group">Colour</div>
       <Row label="Ink">
         <ColorField value={brush.color} onChange={(c) => setBrush({ color: c })} />
