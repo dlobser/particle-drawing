@@ -27,6 +27,7 @@ export function MenuBar() {
   useEditor((s) => s.revision);
   useKeymap((s) => s.overrides);
   const [open, setOpen] = useState<string | null>(null);
+  const [sub, setSub] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(null);
@@ -53,6 +54,36 @@ export function MenuBar() {
                 {items.map((a, i) => (
                   <div key={a.id}>
                     {i > 0 && (items[i - 1].group ?? '') !== (a.group ?? '') ? <div className="pd-menu-sep" /> : null}
+                    {a.submenu ? (
+                      <div className="pd-menu-subhost" onPointerEnter={() => setSub(a.id)} onPointerLeave={() => setSub(null)}>
+                        <button className="pd-menu-item" disabled={a.enabled ? !a.enabled(ctx) : false} onClick={() => setSub(sub === a.id ? null : a.id)}>
+                          <span>{a.label}</span>
+                          <span className="pd-shortcut">›</span>
+                        </button>
+                        {sub === a.id && (!a.enabled || a.enabled(ctx)) ? (
+                          <div className="pd-menu-list pd-menu-sub">
+                            {a.submenu(ctx).map((it) => (
+                              <button
+                                key={it.id}
+                                className="pd-menu-item"
+                                disabled={it.disabled}
+                                onClick={() => {
+                                  setOpen(null);
+                                  setSub(null);
+                                  it.run();
+                                }}
+                              >
+                                <span>
+                                  {it.swatch ? <span className="pd-menu-swatch" style={{ background: it.swatch }} /> : null}
+                                  {it.label}
+                                </span>
+                                <span className="pd-shortcut">{it.checked ? '✓' : ''}</span>
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : (
                     <button
                       className="pd-menu-item"
                       disabled={a.enabled ? !a.enabled(ctx) : false}
@@ -64,6 +95,7 @@ export function MenuBar() {
                       <span>{a.label}</span>
                       <span className="pd-shortcut">{actionShortcut(a, workspace)}</span>
                     </button>
+                    )}
                   </div>
                 ))}
               </div>

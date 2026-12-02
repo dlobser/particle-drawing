@@ -1,0 +1,17 @@
+/* Look panel (look.panel.tsx): shelf of Looks, assignment buttons, usage line */
+.pdl-shelf { position: relative; display: flex; flex-direction: column; gap: 1px; max-height: 168px; overflow-y: auto; margin-bottom: 6px; padding: 2px; background: var(--pd-bg); border: 1px solid var(--pd-border); border-radius: 4px; }
+.pdl-row { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 4px; border-radius: 3px; cursor: pointer; }
+.pdl-row:hover { background: var(--pd-panel-2); }
+.pdl-row.pdl-editing { background: var(--pd-accent-weak); }
+.pdl-swatch { flex: none; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.25); }
+.pdl-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pdl-rename { flex: 1; min-width: 0; height: 20px; }
+.pdl-badge { flex: none; padding: 0 4px; font-size: 10px; line-height: 14px; border-radius: 3px; background: var(--pd-accent-weak); border: 1px solid var(--pd-accent); }
+.pdl-badge.pdl-muted { background: none; border-color: var(--pd-border); color: var(--pd-muted); }
+.pdl-count { flex: none; min-width: 22px; text-align: right; color: var(--pd-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pdl-more { flex: none; width: 22px; height: 20px; padding: 0; background: none; border: 0; border-radius: 3px; color: var(--pd-muted); cursor: pointer; }
+.pdl-more:hover { background: var(--pd-panel); color: var(--pd-text); }
+.pdl-menu { position: absolute; z-index: 30; min-width: 170px; padding: 4px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+.pdl-buttons { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; }
+.pdl-usage { margin: 2px 0 6px; color: var(--pd-muted); font-size: 11px; }
+.pdl-usage.pdl-shared { color: var(--pd-text); }

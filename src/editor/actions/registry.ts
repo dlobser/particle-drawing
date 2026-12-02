@@ -28,6 +28,18 @@ export interface ActionDef {
   workspaces?: WorkspaceId[];
   enabled?(ctx: ActionContext): boolean;
   run(ctx: ActionContext): void | Promise<void>;
+  /** Menu items only: a submenu ("Assign Look >"), listed when the item is hovered; `run` is then unused. */
+  submenu?(ctx: ActionContext): SubmenuItem[];
+}
+
+export interface SubmenuItem {
+  id: string;
+  label: string;
+  checked?: boolean;
+  disabled?: boolean;
+  /** Small colour swatch before the label. */
+  swatch?: string;
+  run(): void;
 }
 
 export const actions = createRegistry<ActionDef>('action');
