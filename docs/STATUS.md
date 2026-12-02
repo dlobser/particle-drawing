@@ -147,29 +147,34 @@ the old path; `scenarios: ['live','still','pan','zoom','drawing','edit','play','
 5. Imported 3D meshes as surfaces: spec `space` > "Imported 3D objects".
 6. Simulated mode, lattice, collide (forces).
 
-## Known gaps in built areas
-- Feedback trails pass exists but is not wired into `renderFrame` (steps in ARCHITECTURE.md).
-- Export averages accumulation passes itself; switch it to the engine's native accumulation. Density multiplier and ribbon tessellation render settings are ignored by the engine. Depth and stroke-id passes are skipped.
-- Per-copy hue shift (symmetry) and per-target reveal shape curves need shader changes (requirements in DECISIONS.md).
-- Forces do not yet honour the symmetry "forces before/after" switch.
-- No inspector UI for per-stroke Look overrides. Bake images are not saved in the file. Onion ghosts use their own cache.
-- Layer folders, cell thumbnails, inbetween helper, retime warp markers, glTF export, Display P3: not done.
+## Gap-closing round (2026-12-02)
+Checked in a built copy of the app (synthetic pen events, pixel readbacks; the agent pane could not take screenshots).
+- Done: pen-up pop. Brush strokes store `dotWidth`; live and committed strokes use the same dot spacing rule
+  (1 / (density x brush width)) and placement. Mean pixel difference live vs committed over the stroke bounds:
+  particles 0.5-0.98/255 on waves and arcs up to ~2800 units, ribbons 0.22-0.40/255 (was 3.4/255 for particles);
+  very long spirals (~6000 units) still reach ~2/255 (the fit's arc-length distribution drifts a little).
+- Done: Animate On offers to extend the drawing's exposure (default, remembered) or move the strokes to a
+  persistent layer when the drawing is shorter than the animation; one undo step; the frames render the draw-on.
+- Done: exports use the engine's native accumulation (sub-frames x passes), density and ribbon tessellation
+  multipliers are honoured, depth and stroke-id passes are written (packed PNG, see engine/passes/depthPack.ts).
+  MP4 export carried an AAC audio track; Mix audio to WAV produced a 48 kHz stereo file. 16-bit PNG output now
+  carries 8-bit engine precision (plus supersampling). Motion blur with an explicit (non-active) camera does not
+  blur camera motion. glTF ribbon export still a stub.
+- Done: feedback trails wired (per-layer Feedback trail panel; deterministic for file renders). Not verified by eye.
+- Not done: symmetry per-copy hue/brightness, per-target reveal shape curves, forces honouring the symmetry
+  "forces before/after" switch (requirements in DECISIONS.md), Inspector UI for per-stroke Look overrides,
+  first-run experience / Help > Quick start, console-error sweep, plan/index.html frames wording.
 
-## Forge link (built 2026-12-02)
-- `npm run build:forge` -> `dist/forge/particle-drawing-engine.js` (one self-contained ES module) +
-  `particle_drawing.node.js` (Forge node `input/particle_drawing`). Install by hand: docs/FORGE_LINK.md.
-- Engine: GPU depth + stroke-id passes (`renderFrame` option `aux`, rgba8unorm targets, packing in `passes/depthPack.ts`).
-- Editor: key button menu Expose to Forge… / Unexpose, Forge panel (live link switch, exposed list), live link over
-  BroadcastChannel (patches / snapshots).
-- Verified in the local harness (`/forge-harness.html`, fake Forge runtime with a WebGL2 `texFromCanvas`): demo project
-  with draw-on, frames 0..12 twice -> identical colour / depth / id hashes per frame, 13 distinct frames, alpha and depth
-  coverage growing 9.1k -> 17.1k px; exposed pin changes the frame and repeats for equal values; live snapshot + patch
-  re-render. Editor -> harness tab messages checked (snapshot, exposed patch, undo).
-- Not verified: inside real Forge (not run; Forge is read-only to us), depth with real 3D variation (demo strokes are on
-  one plane), setup (a) end to end. Limits in FORGE_LINK.md (8-bit transfer, depth packing, line-not-dot depth, no audio
-  drivers / fluid caches in the headless engine).
+## Known gaps in built areas
+- Symmetry per-copy hue shift and per-target reveal shape curves need shader changes (requirements in DECISIONS.md;
+  free slot: stroke param block vec4 23).
+- Forces do not yet honour the symmetry "forces before/after" switch.
+- No inspector UI for per-stroke Look overrides; driven-but-not-keyed properties are not in the Curves tab.
+- Bake images are not saved in the file. Onion ghosts use their own cache.
+- Layer folders, cell thumbnails, inbetween helper, retime warp markers, glTF export, Display P3: not done.
+- The right dock in Draw shows ~24 panel tabs; a first-run layout pass is still owed.
 
 ## Never verified
 - A real pen tablet: pressure, tilt, latency, palm rejection. All pen tests used synthetic pointer events.
 - Visual look of most panels at full size (agent screenshots were small).
-- Audio in video export, tiled renders, Save/Open through file pickers, sound output.
+- Tiled renders, Save/Open through file pickers, sound output, feedback trails and depth/id passes by eye.
