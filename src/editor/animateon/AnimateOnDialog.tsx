@@ -16,9 +16,14 @@ import { docStore, requestRender } from '../state/session';
 import { gatherFacts } from './facts';
 import { DEFAULT_SETTINGS, planAnimateOn, type AnimateOnSettings } from './plan';
 import { clearAnimateOnCommand, findHandEdits, findRecordFor, runAnimateOnCommand } from './setup';
+import { applyExposureFix, shortDrawings, type ExposureFix } from './exposure';
+import { timelineCommand } from '../frames/timelineCommand';
+import type { PDDocument } from '../../core';
 
 const LAST_KEY = 'pd.animateOn.last.v1';
 const PRESETS_KEY = 'pd.animateOn.presets.v1';
+/** What to do when the strokes' drawing ends before the animation (remembered; default extend). */
+const EXPOSURE_KEY = 'pd.animateOn.exposure.v1';
 const SHAPE_DEFAULT = { keys: [[0, 0.2, 0, 0], [0.8, 1, 0, 0], [1, 1.6, 0, 0]] } as AnimateOnSettings['customEase'];
 
 function load<T>(k: string): T | null {
@@ -66,6 +71,16 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
   const facts = useMemo(() => gatherFacts(docStore.doc, strokes, startFrame.current), [strokes]);
   const plan = planAnimateOn(facts, s, { ...ctx(), playhead: startFrame.current });
   const t0 = Math.min(...plan.map((p) => p.start)), t1 = Math.max(...plan.map((p) => p.end));
+  // the timeline as it was when the dialog opened (the preview may already have extended it)
+  const baseLayers = useMemo(() => ({ layers: JSON.parse(JSON.stringify(docStore.doc.layers)) }) as unknown as PDDocument, []);
+  const shorts = shortDrawings(baseLayers, strokes, t1);
+  const [fix, setFix] = useState<ExposureFix>(() => load<ExposureFix>(EXPOSURE_KEY) ?? 'extend');
+  const exposureFix = shorts.length ? fix : 'leave';
+  /** The timeline change (if any) and the keys, executed in the current gesture. */
+  const runAll = (mode: 'replace' | 'addAfter') => {
+    if (exposureFix !== 'leave') docStore.execute(timelineCommand('Animate On exposure', (d) => applyExposureFix(d, exposureFix, strokes, t1)));
+    docStore.execute(runAnimateOnCommand(facts, s, { ...ctx(), playhead: startFrame.current }, { mode, wipeHandEdits: wipeHand }));
+  };
 
   const stopPreview = () => {
     if (previewing.current) {
@@ -83,7 +98,7 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
     }
     docStore.beginGesture('Animate On preview');
     previewing.current = true;
-    docStore.execute(runAnimateOnCommand(facts, s, { ...ctx(), playhead: startFrame.current }, { mode: 'replace', wipeHandEdits: wipeHand }));
+    runAll('replace');
     let raf = 0;
     const began = performance.now();
     const fps = docStore.doc.settings.fps;
@@ -97,7 +112,7 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(s), preview, wipeHand]);
+  }, [JSON.stringify(s), preview, wipeHand, exposureFix]);
 
   useEffect(() => () => stopPreview(), []);
 
@@ -105,8 +120,13 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
     stopPreview();
     useEditor.getState().setFrame(startFrame.current);
     if (mode !== 'cancel') {
-      docStore.execute(runAnimateOnCommand(facts, s, { ...ctx(), playhead: startFrame.current }, { mode, wipeHandEdits: wipeHand }));
+      // one undo step: the exposure change and the keys
+      docStore.beginGesture(mode === 'replace' ? 'Animate On' : 'Animate On (add after)');
+      runAll(mode);
+      docStore.endGesture();
       save(LAST_KEY, s);
+      if (shorts.length) save(EXPOSURE_KEY, fix);
+      requestRender();
     }
     onClose();
   };
@@ -170,6 +190,21 @@ function Dialog({ strokes, onClose }: { strokes: Id[]; onClose(): void }) {
           </div>
         </div>
         <p className="pd-muted">Frames {t0.toFixed(1)} – {t1.toFixed(1)}.</p>
+        {shorts.length ? (
+          <div className="pd-animon-redo pd-animon-exposure">
+            <b>The drawing is shorter than the animation.</b>{' '}
+            {shorts.length === 1
+              ? <>These strokes are in a drawing shown on frames {shorts[0].drawing.start}–{shorts[0].drawing.start + shorts[0].drawing.length - 1}; the animation runs to frame {shorts[0].needEnd}.</>
+              : <>{shorts.length} drawings holding these strokes end before frame {shorts[0].needEnd}, where the animation ends.</>}
+            <div>
+              <select className="pd-select" value={fix} onChange={(e) => setFix(e.target.value as ExposureFix)} title="Remembered for next time">
+                <option value="extend">Extend the drawing's exposure to frame {shorts[0].needEnd}{shorts.some((x) => x.pushesLater) ? ' (later drawings move later)' : ''}</option>
+                <option value="persistent">Move the strokes to a persistent layer (shown on every frame)</option>
+                <option value="leave">Leave it (the line disappears when its drawing ends)</option>
+              </select>
+            </div>
+          </div>
+        ) : null}
         {record || handEdits.length ? (
           <div className="pd-animon-redo">
             <b>Re-run:</b> Replace wipes every key the previous run made on these strokes.
