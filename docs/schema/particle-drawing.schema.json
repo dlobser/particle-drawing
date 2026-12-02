@@ -15,6 +15,7 @@
     "looks": { "type": "array", "items": { "$ref": "#/$defs/look" } },
     "curves": { "type": "array", "items": { "$ref": "#/$defs/curveAsset" } },
     "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+    "drivers": { "type": "array", "items": { "$ref": "#/$defs/driverEntry" } },
     "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
     "fields": { "type": "array" },
     "buffers": { "type": "array", "items": { "type": "object" } }
@@ -46,7 +47,8 @@
         "background": { "$ref": "#/$defs/rgba" },
         "unitsPerPixelAtHome": { "type": "number" },
         "defaultLook": { "type": "string" },
-        "seed": { "type": "number" }
+        "seed": { "type": "number" },
+        "audio": { "type": "array", "items": { "$ref": "#/$defs/audioTrack" } }
       }
     },
     "transform": {
@@ -150,6 +152,66 @@
         "target": { "type": "string" },
         "path": { "type": "string" },
         "keys": { "type": "array", "items": { "type": "object", "required": ["t"], "properties": { "t": { "type": "number" } } } }
+      }
+    },
+    "driverEntry": {
+      "description": "Driver stack of one property (spec drivers): value = base (keyed) passed through stack in order. members: true on a group/surface/layer drives the path on every inheriting stroke. Expressions store object references as @id.",
+      "type": "object",
+      "required": ["target", "path", "stack"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "target": { "type": "string" },
+        "path": { "type": "string" },
+        "members": { "type": "boolean" },
+        "stack": { "type": "array", "items": { "$ref": "#/$defs/driver" } }
+      }
+    },
+    "driver": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "enum": ["audio", "noise", "wave", "random", "link", "index", "expression"] },
+        "enabled": { "type": "boolean" },
+        "amount": { "type": "number" },
+        "mode": { "enum": ["add", "multiply", "replace", "min", "max"] },
+        "expr": { "type": "string" },
+        "source": { "type": "string" },
+        "path": { "type": "string" },
+        "track": { "type": "string" },
+        "signal": { "type": "string" }
+      }
+    },
+    "audioTrack": {
+      "description": "Audio track in settings.audio. Older files: { asset, offset } and no clips (one sound from frame offset).",
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "volume": { "type": "number", "minimum": 0 },
+        "muted": { "type": "boolean" },
+        "solo": { "type": "boolean" },
+        "asset": { "type": "string" },
+        "offset": { "type": "number" },
+        "band": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+        "clips": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["asset", "start", "in", "length"],
+            "properties": {
+              "id": { "type": "string" },
+              "asset": { "type": "string" },
+              "start": { "type": "number" },
+              "in": { "type": "number", "minimum": 0 },
+              "length": { "type": "number", "minimum": 0 },
+              "gain": { "type": "number", "minimum": 0 },
+              "fadeIn": { "type": "number", "minimum": 0 },
+              "fadeOut": { "type": "number", "minimum": 0 }
+            }
+          }
+        }
       }
     },
     "asset": {
