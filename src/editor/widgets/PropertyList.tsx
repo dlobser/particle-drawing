@@ -77,7 +77,7 @@ export function PropertyList(p: PropertyListProps) {
   );
 }
 
-function findObject(id: Id): Record<string, unknown> | undefined {
+export function findObject(id: Id): Record<string, unknown> | undefined {
   const d = docStore.doc;
   if (id === 'settings') return d.settings;
   for (const c of ['strokes', 'looks', 'nodes', 'layers', 'curves', 'tracks', 'assets'] as const) {

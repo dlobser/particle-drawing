@@ -28,6 +28,13 @@ export interface NumberFieldProps {
    * number while an expression exists calls it with '' (remove) before onChange.
    */
   onExpression?(text: string): void;
+  /** Values differ across a multi-selection: shows a dash; `value` is only the drag baseline (the mean). */
+  mixed?: boolean;
+  /**
+   * Multi-selection relative entry: typed text with a leading operator ("+10", "*2", "-5", "/4") and, when
+   * `mixed`, wheel nudges ("+0.01") go here (applied per object) instead of to onChange.
+   */
+  onRelative?(text: string): void;
 }
 
 export function NumberField(p: NumberFieldProps) {
@@ -50,6 +57,11 @@ export function NumberField(p: NumberFieldProps) {
       if (p.onExpression && typed.startsWith('=')) {
         setEditing(false);
         if (typed.slice(1).trim() !== (p.expression ?? '').trim()) p.onExpression(typed.slice(1).trim());
+        return;
+      }
+      if (p.onRelative && (/^[*/+]/.test(typed) || /^-\s/.test(typed))) {
+        setEditing(false);
+        p.onRelative(typed);
         return;
       }
       const v = evalNumberExpression(text, p.value);
@@ -100,7 +112,7 @@ export function NumberField(p: NumberFieldProps) {
         if (!d) return;
         if (d.moved) p.onChange(p.value, 'end');
         else {
-          setText(p.expression !== undefined ? `= ${p.expression}` : String(round(p.value, precision)));
+          setText(p.mixed ? '' : p.expression !== undefined ? `= ${p.expression}` : String(round(p.value, precision)));
           setEditing(true);
         }
       }}
@@ -109,11 +121,15 @@ export function NumberField(p: NumberFieldProps) {
       }}
       onWheel={(e) => {
         const dir = e.deltaY < 0 ? 1 : -1;
+        if (p.mixed && p.onRelative) {
+          p.onRelative(`${dir > 0 ? '+' : '-'}${step * (e.shiftKey ? 0.1 : 1)}`);
+          return;
+        }
         p.onChange(clamp(p.value + dir * step * (e.shiftKey ? 0.1 : 1)), 'commit');
       }}
     >
       {p.expression !== undefined ? <span className="pd-unit" title={`= ${p.expression}`} style={{ marginRight: 3, color: '#c9a0ff' }}>=</span> : null}
-      {round(p.value, precision)}
+      {p.mixed ? <span title="Values differ across the selection. Drag changes all by the same amount; type +10 or *2 to change each one; type a number to set all.">&mdash;</span> : round(p.value, precision)}
       {p.unit ? <span className="pd-unit">{p.unit}</span> : null}
     </div>
   );

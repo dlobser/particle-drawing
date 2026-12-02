@@ -9,7 +9,9 @@ import { addRecent, addSwatch, projectSwatches, removeSwatch, setInk, swapColors
 import { useDrawing } from '../drawing/drawingState';
 import { HueTriangle } from '../drawing/HueTriangle';
 import { Row } from '../drawing/ui';
+import { applyInkToSelection, pickInkFromSelection } from '../actions/strokeColour.actions';
 import { useEditor } from '../state/editorStore';
+import { docStore } from '../state/session';
 import { NumberField } from '../widgets/NumberField';
 import { registerPanel } from './registry';
 
@@ -36,6 +38,8 @@ function ColourPanel() {
   const colorB = useDrawing((s) => s.colorB);
   const recent = useDrawing((s) => s.recentColors);
   useEditor((s) => s.revision); // swatches are document data
+  const selection = useEditor((s) => s.selection);
+  const selectedStrokes = selection.filter((id) => docStore.doc.strokes.some((s) => s.id === id)).length;
   const swatches = projectSwatches();
 
   // keep our own HSV so hue survives grey / black
@@ -84,6 +88,19 @@ function ColourPanel() {
           }}
           title="Hex (#rrggbb)"
         />
+      </div>
+      <div style={{ display: 'flex', gap: 6, padding: '2px 6px 6px' }}>
+        <button
+          className="pd-btn"
+          disabled={selectedStrokes === 0}
+          title="Set the ink colour on every selected stroke (one undo step). Ctrl+Alt+C"
+          onClick={() => applyInkToSelection()}
+        >
+          Apply to selected strokes{selectedStrokes > 1 ? ` (${selectedStrokes})` : ''}
+        </button>
+        <button className="pd-btn" disabled={selectedStrokes === 0} title="Make the selected stroke's colour the ink colour" onClick={() => pickInkFromSelection()}>
+          Pick from selection
+        </button>
       </div>
       <HueTriangle hsv={hsv} onChange={fromHsv} />
       <div className="pd-group">HSV</div>

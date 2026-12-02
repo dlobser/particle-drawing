@@ -1,9 +1,46 @@
-/** Inspector: registry-driven properties of the selection (one stroke), otherwise project settings and the camera. */
-import { SETTINGS_ID } from '../../core';
+/** Inspector: registry-driven properties of the selection (one object, or the shared properties of several), otherwise project settings and the camera. */
+import { SETTINGS_ID, type Id, type PDDocument } from '../../core';
+import { MultiPropertyList } from '../widgets/MultiPropertyList';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { PropertyList } from '../widgets/PropertyList';
 import { registerPanel } from './registry';
+
+export interface MultiGroup {
+  key: string;
+  title: string;
+  ids: Id[];
+  owners: string[];
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Group a multi-selection by object type: strokes, then nodes by node type. Unknown ids are skipped. */
+export function multiGroups(doc: PDDocument, selection: readonly Id[]): MultiGroup[] {
+  const strokes = new Set(doc.strokes.map((s) => s.id));
+  const nodeType = new Map(doc.nodes.map((n) => [n.id, n.type]));
+  const out = new Map<string, MultiGroup>();
+  for (const id of selection) {
+    let key: string;
+    let title: (n: number) => string;
+    let owners: string[];
+    if (strokes.has(id)) {
+      key = 'stroke';
+      title = (n) => plural(n, 'stroke');
+      owners = ['stroke'];
+    } else if (nodeType.has(id)) {
+      const t = nodeType.get(id)!;
+      key = `node:${t}`;
+      title = (n) => plural(n, `${t} node`);
+      owners = ['node', `node:${t}`];
+    } else continue;
+    const g = out.get(key) ?? { key, title: '', ids: [], owners };
+    g.ids.push(id);
+    g.title = title(g.ids.length);
+    out.set(key, g);
+  }
+  return [...out.values()];
+}
 
 function InspectorPanel() {
   useEditor((s) => s.revision);
@@ -36,10 +73,29 @@ function InspectorPanel() {
       );
     }
   }
+  if (selection.length > 1) {
+    const groups = multiGroups(doc, selection);
+    if (groups.length) {
+      return (
+        <div>
+          <div className="pd-group">{selection.length} selected</div>
+          <p className="pd-muted">Properties shared by the selection. A dash or (mixed) means values differ; editing sets all of them (one undo step).</p>
+          {groups.map((g) => (
+            <div key={g.key}>
+              <div className="pd-group">{g.title}</div>
+              {g.owners.map((o) => (
+                <MultiPropertyList key={o} targets={g.ids} owner={o} />
+              ))}
+            </div>
+          ))}
+        </div>
+      );
+    }
+  }
   const cam = doc.nodes.find((n) => n.type === 'camera');
   return (
     <div>
-      {selection.length > 1 ? <p className="pd-muted">{selection.length} strokes selected.</p> : null}
+      {selection.length > 1 ? <p className="pd-muted">{selection.length} objects selected.</p> : null}
       <PropertyList target={SETTINGS_ID} owner="settings" />
       {cam ? (
         <>
