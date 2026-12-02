@@ -80,6 +80,9 @@ button, input, select { font: inherit; color: inherit; }
 
 /* status */
 .pd-status { display: flex; align-items: center; gap: 16px; height: 30px; padding: 0 10px; background: var(--pd-panel); border-top: 1px solid var(--pd-border); color: var(--pd-muted); white-space: nowrap; overflow: hidden; }
+.pd-pen-hint { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 8px; border: 1px solid rgba(242,179,61,0.5); border-radius: 4px; background: rgba(242,179,61,0.08); color: var(--pd-text); font-size: 11px; }
+.pd-pen-hint-x { width: 18px; height: 18px; padding: 0; background: none; border: 0; border-radius: 3px; color: var(--pd-muted); cursor: pointer; }
+.pd-pen-hint-x:hover { background: var(--pd-panel-2); color: var(--pd-text); }
 .pd-status-msg { margin-left: auto; color: var(--pd-text); }
 .pd-frame { width: 56px; height: 22px; padding: 0 4px; background: var(--pd-bg); border: 1px solid var(--pd-border); border-radius: 3px; }
 

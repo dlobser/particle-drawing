@@ -2,6 +2,7 @@
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
 import { PerfHud } from './PerfHud';
+import { PointerKind } from './PointerKind';
 
 export function StatusStrip() {
   const st = useEditor((s) => s.status);
@@ -33,6 +34,7 @@ export function StatusStrip() {
       {view.flip ? <span>Flipped</span> : null}
       <span>Surface Home Plane</span>
       <span>Pressure {st.pressure.toFixed(2)}</span>
+      <PointerKind />
       <span>Strokes {st.strokes}</span>
       <span>Dots {st.dots.toLocaleString()}</span>
       <span>{st.frameMs.toFixed(1)} ms</span>
