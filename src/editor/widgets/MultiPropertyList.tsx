@@ -167,7 +167,7 @@ function MultiColour({ values, shared, apply }: { values: unknown[]; shared: Sha
   const alphaShared = sharedValue(cols.map((c) => c[3] ?? 1));
   const first = cols[0] ?? [0, 0, 0, 1];
   const shown = [...first.slice(0, 3), alphaShared.mixed ? meanOf(cols.map((c) => c[3] ?? 1)) : (alphaShared.value as number)];
-  const stripes = rgbShared.mixed ? rgbShared.distinct.map((c) => [...c, 1]) : undefined;
+  const stripes = rgbShared.mixed ? rgbShared.distinct.map((c) => [...c, 1]) : [];
   void shared;
   return (
     <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>

@@ -18,11 +18,12 @@ export function ColorField(p: {
   onAlphaRelative?(text: string): void;
 }) {
   const a = p.value[3] ?? 1;
-  const stripes = p.mixedColors?.length ? stripeGradient(p.mixedColors) : null;
+  const multi = p.mixedColors !== undefined; // multi-selection: keep one DOM structure so the native picker survives mixed -> shared
+  const stripes = multi ? (p.mixedColors!.length ? stripeGradient(p.mixedColors!) : toHex(p.value)) : null;
   return (
     <div className="pd-color">
       {stripes ? (
-        <span className="pd-color-swatch" title="Colours differ across the selection: pick one to set all" style={{ position: 'relative', display: 'inline-block', background: stripes }}>
+        <span className="pd-color-swatch" title={p.mixedColors?.length ? "Colours differ across the selection: pick one to set all" : undefined} style={{ position: 'relative', display: 'inline-block', background: stripes }}>
           <input type="color" value={toHex(p.value)} onChange={(e) => p.onChange(fromHex(e.target.value, a), 'commit')} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
         </span>
       ) : (
