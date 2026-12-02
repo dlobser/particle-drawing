@@ -58,6 +58,7 @@ function SmearPanel() {
       <div className="pd-muted" style={{ margin: '8px 0 4px' }}>Wet brush (normal brush)</div>
       <Row label="Wet" title="The brush takes on the colour of lines it crosses"><Num value={s.wet} min={0} max={1} step={0.01} onChange={(v) => s.set({ wet: v })} /></Row>
       <Row label="Push" title="Also lays a light smear along the new line"><Num value={s.push} min={0} max={1} step={0.01} onChange={(v) => s.set({ push: v })} /></Row>
+      <Row label="Wet radius" title="How far around the new line the wet brush picks up and pushes ink, in units. 0 = half the brush width. Set it larger than the brush to smudge a wide band while drawing a thin line."><Num value={s.wetRadius ?? 0} min={0} max={2000} step={1} onChange={(v) => s.set({ wetRadius: v })} /></Row>
       <div className="pd-buttons" style={{ marginTop: 6 }}>
         <Btn onClick={() => s.reset()}>Reset</Btn>
       </div>

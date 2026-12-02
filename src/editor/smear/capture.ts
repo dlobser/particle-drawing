@@ -25,11 +25,13 @@ export interface SmearSettings {
   wet: number;
   /** Wet brush: light smear along the new line (0 = off). */
   push: number;
+  /** Wet brush: reach of the pick-up and push around the new line, in units (0 = half the brush width). */
+  wetRadius: number;
 }
 
 export const SMEAR_DEFAULTS: SmearSettings = {
   radius: 0, strength: 0.6, dragLength: 120, pickup: 0.3, runOut: 0.004, pinch: 1, turbulence: 0,
-  falloff: 'smooth', targets: 'layer', affects: 'both', pressureRadius: true, wet: 0, push: 0,
+  falloff: 'smooth', targets: 'layer', affects: 'both', pressureRadius: true, wet: 0, push: 0, wetRadius: 0,
 };
 
 /** One captured pen point: surface-local and world positions, radius (world + local), strength. */

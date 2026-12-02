@@ -34,14 +34,19 @@ registerBrushHook({
     const world = surfaceWorld(info.surfaceId);
     st = {
       surfaceId: info.surfaceId, world, scale: Math.hypot(world[0], world[1], world[2]) || 1,
-      radiusLocal: Math.max(0.5, info.brush.width / 2), inks: gatherInks(s.targets), samples: [],
+      // the smear reach is its own setting, so a thin line can smudge a wide band around itself
+      radiusLocal: Math.max(0.5, s.wetRadius > 0 ? s.wetRadius : info.brush.width / 2), inks: gatherInks(s.targets), samples: [],
     };
   },
   sample(s: PenSample, local: Vec3) {
     if (!st) return;
+    const sm = useSmear.getState();
+    // with an explicit wet radius, pen pressure scales the reach the way the smear tool does
+    const rk = sm.wetRadius > 0 && sm.pressureRadius && s.pressure > 0 ? 0.35 + 0.65 * s.pressure : 1;
+    const r = st.radiusLocal * rk;
     st.samples.push({
       local: [local[0], local[1], local[2]], world: xf(st.world, local),
-      radiusLocal: st.radiusLocal, radiusWorld: st.radiusLocal * st.scale, strength: 0.6 * useSmear.getState().push * (s.pressure > 0 ? 0.5 + s.pressure : 1),
+      radiusLocal: r, radiusWorld: r * st.scale, strength: 0.6 * useSmear.getState().push * (s.pressure > 0 ? 0.5 + s.pressure : 1),
     });
   },
   finish(stroke: Stroke) {

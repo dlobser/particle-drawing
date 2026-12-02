@@ -26,7 +26,7 @@ const penNow = () => {
 };
 const wetNow = () => {
   const s = useSmear.getState();
-  return { wet: s.wet, push: s.push };
+  return { wet: s.wet, push: s.push, wetRadius: s.wetRadius ?? 0 };
 };
 
 /** Preset input for the current editor state (Look = the Look for new strokes, or `look`). */
@@ -108,7 +108,7 @@ export function applyPreset(p: BrushPreset): ApplyResult {
   const next: Brush = { ...createBrush(), ...(p.data as Partial<Brush>), id: cur.id, name: p.name, color: p.include.color && p.color ? ([...p.color] as RGBA) : cur.color };
   ed.setBrush(next);
   if (p.pen) useDrawing.getState().set({ ...p.pen });
-  if (p.wet) useSmear.getState().set({ ...p.wet });
+  if (p.wet) useSmear.getState().set({ wetRadius: 0, ...p.wet });
   if (p.include.symmetry && p.symmetry?.stack?.length) useSymmetryUi.getState().set({ live: true, stack: clone(p.symmetry.stack) as never });
 
   const doc = docStore.doc;
