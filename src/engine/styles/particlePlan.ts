@@ -29,8 +29,12 @@ export function planDots(item: StyleItem, style: LookStyle, densityScale = 1): D
   const W = Math.max(0, item.meanWidth);
   if (density <= 0 || W <= 0) return { count: 0, spacing: 0 };
   if (item.liveDotSpacing && L > 0) {
-    const count = Math.min(maxDots, Math.floor(L / item.liveDotSpacing) + 1);
-    return { count, spacing: item.liveDotSpacing };
+    // fixed spacing (the stroke being drawn and brush strokes after pen-up): dot i sits at the same arc in both,
+    // so committing a stroke does not re-lay out its dots; level of detail widens the spacing, the render
+    // density multiplier narrows it
+    const spacing = item.liveDotSpacing / (lod * Math.max(1e-3, densityScale));
+    const count = Math.min(maxDots, Math.floor(L / spacing) + 1);
+    return { count, spacing };
   }
   if (L < 0.5) {
     // a tap: a round dab of dots
@@ -39,6 +43,18 @@ export function planDots(item: StyleItem, style: LookStyle, densityScale = 1): D
   }
   const count = Math.min(maxDots, Math.max(1, Math.round(density * L * W * Math.max(0, item.meanDensity) * lod)));
   return { count, spacing: L / count };
+}
+
+/**
+ * Dot spacing of a brush stroke: 1 / (density x reference width), where the reference width is the brush width at
+ * pen-down (`stroke.dotWidth`, surface units) and density is the Look's first particle style's. The live stroke and
+ * the committed stroke use the same rule (and the same stratified placement s = (i + r) x spacing), so pen-up
+ * shows the same dots.
+ */
+export function liveDotSpacingFor(look: { styles: LookStyle[] }, refWidth: number): number {
+  const ps = look.styles.find((s) => s.type === 'particles');
+  const d = ps ? Number(readParam<number>(ps, OWNER, 'density')) : 1;
+  return 1 / Math.max(1e-6, d * Math.max(0.1, refWidth));
 }
 
 const DEG = Math.PI / 180;

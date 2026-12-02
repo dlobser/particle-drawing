@@ -132,6 +132,8 @@ function commit(ctx: ToolContext, a: Active, brush: Brush, look: ReturnType<type
     curve: { type: 'bezier', closed: false, count: fit.path.points.length / 9, points: roundAll(fit.path.points) },
     raw: brush.keepRaw ? { layout: RAW_LAYOUT, count: raw.length / RAW_STRIDE, data: roundAll(raw) } : undefined,
     channels: res.channels,
+    // reference width for the dot spacing: the same rule as the live stroke (engine liveDotSpacingFor)
+    dotWidth: a.brush.width,
   };
   // surface normal per anchor, surface-local (spec "space": stored with the stroke)
   stroke.normals = surfaceNormals(a.surfaceId, stroke.curve.points);

@@ -57,7 +57,7 @@ import { HotTracker, Hasher, longestPrefix, planRuns, runKey, viewDeltaExact, ty
 import { ImageStore, type CacheImage } from './tilecache/store';
 import { paramExtensions } from './reveal/table';
 import { STROKE_PARAM_FLOATS } from './reveal/params';
-import { planDots } from './styles/particlePlan';
+import { liveDotSpacingFor, planDots } from './styles/particlePlan';
 
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
@@ -735,6 +735,9 @@ class WebGpuEngine implements Engine {
     const L = look as unknown as Record<string, unknown>;
     const accOff = readParam<boolean>(L, 'look', 'accumulation.enabled') === false || es.layer.accumulate === false;
     const lookSeed = Number(readParam(L, 'look', 'accumulation.seed') ?? 0) >>> 0;
+    // strokes drawn with the brush keep the live stroke's dot spacing, so pen-up does not re-lay out dots
+    const dotWidth = Number(es.stroke.dotWidth);
+    const dotSpacing = dotWidth > 0 ? liveDotSpacingFor(look, dotWidth) : undefined;
     for (const style of look.styles) {
       if (!this.styleUsable(style)) continue;
       const blend = blendName(readParam<string>(style, `style:${style.type}`, 'blend'));
@@ -754,6 +757,7 @@ class WebGpuEngine implements Engine {
             style,
             lookId: look.id,
             model: models[ci] as Float32Array,
+            liveDotSpacing: dotSpacing,
             paramSlot: slots[ci],
             flags: accOff ? REC_FLAG_NO_PASS_SEED : 0,
             lodScale: o.lod,
@@ -814,8 +818,6 @@ class WebGpuEngine implements Engine {
     const liveModels = [model, ...liveCopies.map((c) => mat4.multiply(mat4.create(), model, c as mat4))];
     const look = scene.looks.get(live.params.lookId) ?? scene.looks.get(this.doc.settings.defaultLook);
     if (!look) return;
-    const density = look.styles.find((s) => s.type === 'particles');
-    const d = density ? readParam<number>(density, 'style:particles', 'density') : 1;
     for (const style of look.styles) {
       if (!this.styleUsable(style)) continue;
       const blend = blendName(readParam<string>(style, `style:${style.type}`, 'blend'));
@@ -835,7 +837,7 @@ class WebGpuEngine implements Engine {
             style,
             lookId: look.id,
             model: m as Float32Array,
-            liveDotSpacing: 1 / Math.max(1e-6, d * Math.max(0.1, live.params.baseWidth)),
+            liveDotSpacing: liveDotSpacingFor(look, live.params.baseWidth),
             paramSlot,
             lodScale: o.lod,
             bakedData: b.data,
