@@ -59,11 +59,11 @@ import { ImageStore, type CacheImage } from './tilecache/store';
 import { paramExtensions } from './reveal/table';
 import { STROKE_PARAM_FLOATS } from './reveal/params';
 import { liveDotSpacingFor, planDots } from './styles/particlePlan';
-import { DEPTH_FORMAT, MeshDrawPass, blockersIn, meshesToDraw } from './meshdraw/meshDraw';
-import { passDepth } from './gpu/records';
 import { FeedbackPass, feedbackSettings, forceWarpGrid, planFeedback, planeProjectors, type FeedbackSettings } from './feedback/feedback';
 import { prepareForces } from './forces/prepare';
 import { toHalf } from './fluid/half';
+import { DEPTH_FORMAT, MeshDrawPass, blockersIn, meshesToDraw } from './meshdraw/meshDraw';
+import { passDepth } from './gpu/records';
 
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
@@ -637,8 +637,8 @@ class WebGpuEngine implements Engine {
       }
     }
     this.pool.releaseAll();
-    this.fb = null;
     this.blockDepth = null;
+    this.fb = null;
     if (timed) this.gpuTimer!.end();
 
     let dots = 0, segments = 0, fill = 0;
@@ -984,9 +984,9 @@ class WebGpuEngine implements Engine {
         pass.end();
         const tex = this.pool.get(c.size.canvasW, c.size.canvasH, LAYER_FORMAT, 'layer');
         const has = !!img || c.byLayer.has(li) || c.bakeDraws.has(li);
-        const lp = encoder.beginRenderPass({ label: 'feedback layer', colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+        const lp = encoder.beginRenderPass({ label: 'feedback layer', colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }], depthStencilAttachment: img || !has ? undefined : this.blockAttachment() });
         if (img) this.compositor.fullscreen(lp, LAYER_FORMAT, 'normal', img.view, [img.scale, img.scale, img.scale, img.scale]);
-        else if (has) this.encodeLayer(lp, c, li, LAYER_FORMAT);
+        else if (has) this.encodeLayerBlocked(lp, c, li, LAYER_FORMAT);
         lp.end();
         const out = this.feedbackPass!.step(encoder, fl.key, fb!.frame, tex, fl.s, this.feedbackWarp(fl.key, c, fl.s), fb!.reset.has(li));
         pass = begin(true);

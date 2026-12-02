@@ -219,7 +219,7 @@ svg text{font-family:var(--mono);font-size:11px;fill:var(--ink-2)}
   <div class="tw"><table>
     <tr><th>In TVPaint</th><th>Here</th><th>What changes</th></tr>
     <tr><td>Light table</td><td>Onion skin</td><td>Up to 10 frames back and 10 ahead, as in TVPaint, each fainter. Starts at 3 back. Tint colours for back and ahead.</td></tr>
-    <tr><td>Layers, instances, exposure</td><td>Layers, drawings, holds</td><td>Same model. A drawing is held until the next one. Drag its edge to change the hold.</td></tr>
+    <tr><td>Layers, instances, exposure</td><td>Layers, drawings, holds</td><td>Same model. A new drawing lasts one frame and empty frames show nothing. Drag its edge to hold it longer.</td></tr>
     <tr><td>Timeline and XSheet</td><td>Frames tab of the timeline</td><td>Adds two more tabs, Dope sheet and Curves, for keyframed properties.</td></tr>
     <tr><td>Tool presets and custom panels</td><td>Brush shelf and Look shelf</td><td>A brush is how you draw. A Look is how it renders. They are saved separately.</td></tr>
     <tr><td>Pen connections with profiles</td><td>Dynamics grid with response curves</td><td>Same idea. The raw pen data is also kept, so the mapping can be changed after drawing.</td></tr>
@@ -916,7 +916,7 @@ passSeed(k) = hash(projectSeed, k, floor(frame / hold))  // Boil grain: changes 
   <p class="lede">It is an animation tool first. Draw a frame, step forward, see the last few drawings ghosted underneath and getting fainter, draw the next. Layers, holds and flipping work the way they do on a TVPaint timeline.</p>
   <ul class="gets">
     <li><b>Onion skin.</b> Up to 10 drawings back and 10 ahead, each more transparent. It starts with 3 back, which covers most work.</li>
-    <li><b>Layers and holds.</b> A drawing lasts until the next one. Stretch it to hold longer.</li>
+    <li><b>Layers and holds.</b> A new drawing lasts one frame, as in TVPaint, and frames with no drawing are empty. Stretch it to hold longer, or switch on auto-hold in preferences.</li>
     <li><b>Two kinds of motion.</b> Redraw frame by frame, or draw once and animate the stroke with keys. Mix both on one timeline.</li>
     <li><b>Playback.</b> Real-time preview with loop, ping-pong and in/out range, and sound for timing.</li>
   </ul>
