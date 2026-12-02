@@ -20,6 +20,8 @@
  *   GET  /api/project?path=<rel>             project file bytes (.pdraw, .pdraw.json, .json, .pdpreset.json)
  *   PUT  /api/project?path=<rel>             body = bytes; writes it (atomic rename)
  *   GET  /api/projects                       { files: [...] } project files under root (depth 3)
+ *   GET  /api/brushes                        { files: [...] } brush library files in <root>/brushes (*.pdbrush)
+ *   GET|PUT|DELETE /api/brush?name=<file>    one brush preset; a single safe segment ending in .pdbrush
  *
  * Pointing the app at another server (e.g. Forge): set localStorage['pd.helperUrl'] in the browser to
  * that server's base URL. It must implement the routes above; for Forge that means a small route
@@ -27,7 +29,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { argsToDisplay, buildFfmpegArgs } from '../src/io/ffmpeg.ts';
@@ -43,6 +45,7 @@ const ROOT = path.resolve(opt('root', process.env.PD_HELPER_ROOT ?? process.cwd(
 const FFMPEG_OPT = opt('ffmpeg', process.env.PD_FFMPEG ?? 'ffmpeg');
 const MAX_BODY = 1024 * 1024 * 1024; // 1 GB
 const PROJECT_EXT = ['.pdraw', '.pdraw.json', '.json', '.pdpreset.json'];
+const BRUSH_EXT = '.pdbrush';
 
 if (!existsSync(ROOT) || !statSync(ROOT).isDirectory()) {
   console.error(`[helper] root folder does not exist: ${ROOT}`);
@@ -96,7 +99,7 @@ function cors(req, res) {
   if (origin && LOOPBACK_ORIGIN.test(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Access-Control-Allow-Private-Network', 'true');
     res.setHeader('Access-Control-Max-Age', '600');
@@ -240,6 +243,31 @@ async function handle(req, res) {
     };
     await walk(ROOT, 0);
     return send(res, 200, { files });
+  }
+
+  // brush library (src/io/brushlib/helperMirror.ts): flat folder <root>/brushes, one .pdbrush per brush
+  if (route === 'GET /api/brushes') {
+    const dir = path.join(ROOT, 'brushes');
+    const files = (await readdir(dir, { withFileTypes: true }).catch(() => []))
+      .filter((e) => e.isFile() && isSafeSegment(e.name) && e.name.toLowerCase().endsWith(BRUSH_EXT))
+      .map((e) => e.name);
+    return send(res, 200, { files });
+  }
+  if (url.pathname === '/api/brush' && ['GET', 'PUT', 'DELETE'].includes(req.method ?? '')) {
+    const parts = safeRel(url.searchParams.get('name'));
+    if (!parts || parts.length !== 1 || !parts[0].toLowerCase().endsWith(BRUSH_EXT)) throw httpError(400, `Brush files are single names ending in ${BRUSH_EXT}`);
+    const file = inside(path.join(ROOT, 'brushes'), parts);
+    if (req.method === 'GET') {
+      if (!existsSync(file)) throw httpError(404, 'No such brush');
+      return send(res, 200, new Uint8Array(await readFile(file)));
+    }
+    if (req.method === 'DELETE') {
+      if (!existsSync(file)) throw httpError(404, 'No such brush');
+      await unlink(file);
+      return send(res, 200, { ok: true });
+    }
+    await writeAtomic(file, await readBody(req, 64 * 1024 * 1024));
+    return send(res, 200, { ok: true, name: parts[0] });
   }
 
   throw httpError(404, 'Not found');
