@@ -1398,7 +1398,11 @@ class WebGpuEngine implements Engine {
       this.onion.clear();
       return;
     }
-    const viewKey = `${width}x${height}|${Array.from(fv.vp.view as Float32Array).join(',')}|${Array.from(fv.vp.proj as Float32Array).join(',')}|${this.onionEpoch}`;
+    // ghost images are keyed by the camera without the 2D view: navigation re-uses them transformed
+    const fv0 = frameView(scene, width, height, identityView(), opts.camera);
+    const viewKey = `${width}x${height}|${Array.from(fv0.vp.view as Float32Array).join(',')}|${Array.from(fv0.vp.proj as Float32Array).join(',')}|${this.onionEpoch}`;
+    const view2d = viewMatrix2D(opts.view ?? identityView(), fv.size) as Float32Array;
+    const ghostView = { view2d, viewKey: new Hasher().floats(view2d).num(fv.vp.pxScale).hex(), moving: performance.now() - this.lastViewMotion < MOTION_MS };
     const scenes = new Map<number, EvaluatedScene>([[scene.frame, scene]]);
     const sceneAt = (f: number) => {
       let s = scenes.get(f);
@@ -1408,9 +1412,13 @@ class WebGpuEngine implements Engine {
     const reqs = plans.map((plan) => {
       const strokes = this.ghostStrokes(doc, plan.entries, sceneAt);
       const contentKey = `${viewKey}|${plan.key}|` + strokes.map((g) => `${g.es.stroke.id}:${g.es.animated ? 'a' + g.scene.frame : g.entry.version}`).join(',');
-      return { plan, contentKey, render: (target: GPUTextureView) => this.drawGhost(target, strokes, fv, req.settings.style, plans.length) };
+      return {
+        plan, contentKey,
+        render: (target: GPUTextureView, ex: number, ey: number, w: number, h: number) => this.drawGhost(target, strokes, marginView(fv, ex, ey, w, h), req.settings.style, plans.length),
+      };
     });
-    this.onion.update(reqs, width, height, req.settings.placement === 'front');
+    this.onion.update(reqs, width, height, req.settings.placement === 'front', ghostView);
+    if (this.onion.stale) this.scheduleRedraw(this.lastViewMotion + MOTION_MS + 10 - performance.now());
   }
 
   private ghostStrokes(doc: PDDocument, entries: GhostEntry[], sceneAt: (f: number) => EvaluatedScene) {
@@ -1761,6 +1769,13 @@ function imageMarker(layerIndex: number, imageDraw: ImageDraw): OrderedItem {
     style: { type: IMAGE_GROUP }, lookId: '', model: new Float32Array(16), imageDraw,
   } as ImageMarkerItem;
   return { type: IMAGE_GROUP, blend: 'normal', item };
+}
+
+/** A frame view grown to a w x h image covering canvas NDC [-ex, ex] x [-ey, ey] (cached images with a margin). */
+function marginView(fv: { vp: ViewProjection; size: FrameSize }, ex: number, ey: number, w: number, h: number): { vp: ViewProjection; size: FrameSize } {
+  const proj = mat4.multiply(mat4.create(), mat4.fromScaling(mat4.create(), [1 / ex, 1 / ey, 1]), fv.vp.proj);
+  const viewProj = mat4.multiply(mat4.create(), proj, fv.vp.view);
+  return { vp: { ...fv.vp, proj, viewProj, invViewProj: mat4.invert(mat4.create(), viewProj) ?? mat4.create() }, size: { ...fv.size, canvasW: w, canvasH: h } };
 }
 
 /** Canvas-NDC matrix from an image's 2D view to the current one: cur * inverse(img). */

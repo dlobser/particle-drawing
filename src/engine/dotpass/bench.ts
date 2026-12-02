@@ -173,3 +173,5 @@ export function formatBench(r: BenchResult[]): string {
 export { createEngine } from '../engine';
 /** Dot evaluation path switch ('compute' pre-pass or per-vertex), for A/B timing and pixel checks. */
 export { particlePath } from '../styles/particles.style';
+/** Onion source hook (bench scenes with ghosts). */
+export { setOnionSource, defaultOnionSettings } from '../onion';
