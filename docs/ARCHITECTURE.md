@@ -968,3 +968,12 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   `layerHeaderExtras`, `cellDownHandlers`), `frames/ops.ts setDrawOnTweenHook` (drawing on an in-between makes a key),
   Tween panel `panels/tween.panel.tsx`, pairs tool `tools/tweenPairs.tool.ts`, morph / blend `editor/tween/strokeOps.tsx`,
   actions `actions/tween.actions.ts`.
+
+## Help — `docs/help/`, `src/editor/help/`, `scripts/help-*.mjs`
+* Pages: `docs/help/**/*.md` (contents order in `src/editor/help/toc.ts`; files starting with `_` are not pages).
+  Reference syntax `[[kind:…]]` (see `markup.ts`), validated by `helpDocs.test.ts` against `buildInventory()`
+  (`inventory.node.ts`, Node only). When you add or rename a menu item, tool, panel control or property that the help
+  names, the test tells you which page to fix; then run `npm run help:build` to refresh the generated reference
+  (`referenceGen.ts`, notes in `docs/help/reference/_notes.md`) and the one-file export (`bundle.ts` -> `docs/help/dist/`).
+* App: `HelpWindow.tsx` (contents, search `docs.ts`, renderer `render.ts`), `state.ts` (`openHelp(path, anchor)`,
+  `openPanelHelp(panelId)` used by the `?` on dock tab rows), actions in `src/editor/actions/helpDocs.actions.ts`.

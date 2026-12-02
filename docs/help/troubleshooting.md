@@ -52,7 +52,7 @@ Symptom, cause, fix. These come from real problems met while building and using 
 
 - **The viewport is slow or jerky.** — The browser is probably running on the built-in (integrated) graphics. In Windows: Settings > System > Display > Graphics, add or find your browser, Options, High performance, Save; then quit the browser completely and reopen it. Check which graphics card is used in the status strip (GPU) and in [[menu:Help > About Particle Drawing]]. See [Getting started](getting-started.md).
 - **Still slow with the fast graphics card.** — Look at the [[ui:Cache]] readout in the status strip: hover it for details, click it to tint cached strokes green and live strokes red. Many live strokes means something keeps changing them (a force, noise grain, a Look being edited). Bake finished parts ([[menu:Render > Bake layer to image]]) or switch effects off while drawing. See [Baking and the cache](tutorials/baking-and-cache.md).
-- **Rendering files is very slow.** — Render cost grows with passes × sub-frames × supersampling². Lower [[prop:Passes]], [[panel:Render > Sub-frames]] or [[panel:Render > Supersampling]] for tests.
+- **Rendering files is very slow.** — Render cost grows with passes × sub-frames × supersampling². Lower [[prop:Passes]], [[panel:Render > Sub-frames]] (shown when [[panel:Render > Motion blur]] is on) or [[panel:Render > Supersampling]] for tests.
 
 ## Files, autosave, brush library
 

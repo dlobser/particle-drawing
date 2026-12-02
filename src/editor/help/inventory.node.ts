@@ -92,6 +92,8 @@ const keysOf = (id: string, base: string | undefined): Record<KeymapSet, string>
 
 const ANY_STRING = /(['"`])((?:(?!\1)[^\\\n]|\\.)*?)\1/g;
 const JSX_TEXT = /[>}]\s*([^\s<>{}][^<>{}\n]*?)\s*(?=[<{])/g;
+/** JSX-text matches that are really code between braces (`} else {`, `function f(a) {`, `x = y;`). */
+const CODE_LIKE = /[;=]|=>|&&|\|\||\(\s*\)|\)\s*[:{]\s*$|[a-zA-Z_]\(|^[a-z_.]+$|\b(else|return|const|let|function|export|interface|class|import|catch|async|await)\b|\b(if|for|while) \(/;
 
 function looksLikeUi(s: string): boolean {
   if (!s || s.length > 120 || s.length < 1) return false;
@@ -115,7 +117,7 @@ export function uiStringsOf(src: string): string[] {
   }
   for (const m of noComments.matchAll(JSX_TEXT)) {
     const s = m[1].trim();
-    if (looksLikeUi(s) && !/;|=>|\s=\s|&&|\|\||^(else|return|if|case|const|let)\b/.test(s)) out.add(s);
+    if (looksLikeUi(s) && !CODE_LIKE.test(s)) out.add(s);
   }
   return [...out];
 }

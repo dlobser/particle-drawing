@@ -22,7 +22,7 @@ What is not built, only partly built, or never checked. Taken from the developer
 - Forces: simulated mode, lattice, collide (these force kinds do nothing).
 - Fluid: only one fluid per stroke at the particle stage (the strokes stage applies all); at most 16 backward maps per frame at the particle stage; walls are not pushed by the flow; no 3D solver.
 - Audio: no spectrogram view.
-- Line interpolation wanted by the owner: morph between two strokes, generate in-between lines, inbetween two drawings. Parts of this are being built as tweening; see [Tweening between drawings](tutorials/tweening.md).
+- Line interpolation (in-betweens between drawings, Morph to, Blend strokes) is now built as tweening; see [Tweening between drawings](tutorials/tweening.md). It is new and not verified by hand.
 - Live drawing of millions of changing dots on an integrated graphics card is still slow.
 
 ## Partial or surprising behaviour

@@ -171,3 +171,6 @@ Undo history by step name; click a step to go back to it.
 
 ## panel:penPrefs
 Pen and tablet preferences: the pressure calibration curve (by hand or with a press-soft / press-hard test), palm rejection and two-finger touch navigation. Stored in this browser, not in the document.
+
+## panel:tween
+Tweening for the active layer: turn the tween on or off, the key type of the key at the playhead (smooth, linear, flat, hold, custom with in / out speeds), the segment at the playhead (on / off, timing curve, arc), pairs (Pairs view, re-pair by order / nearest / shape, direction, unpair), layer options (missing partner, stepping, different Looks, match corners), make real (make key here, bake, bake on 2s, remove), and Morph to / Blend strokes for selected strokes. See [Tweening](../tutorials/tweening.md).
