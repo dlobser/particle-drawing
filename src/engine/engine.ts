@@ -1540,6 +1540,7 @@ class WebGpuEngine implements Engine {
     const now = performance.now();
     const t0 = now;
     this.images.frame();
+    this.lookHashes.clear();
     const W = fv.size.canvasW, H = fv.size.canvasH;
     const acc = readAccumulation(scene.settings);
     // camera key: everything global the pictures depend on, without the 2D view
@@ -1557,7 +1558,6 @@ class WebGpuEngine implements Engine {
       const b = this.cache.get(es, ctx).baked;
       const off = Math.floor(b.count / 2) * SAMPLE_FLOATS;
       return [b.data[off], b.data[off + 1], b.data[off + 2]];
-    this.lookHashes.clear();
     });
     type Pending = { es: EvaluatedStroke; h: Hasher; ext: boolean; cs: CacheStroke };
     const pending: Pending[] = [];
