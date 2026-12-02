@@ -125,3 +125,20 @@ describe('viewDeltaExact', () => {
     expect(viewDeltaExact(T(0.3, 0), 1000, 500, 1.2, 1.2)).toBe(false);
   });
 });
+
+describe('smeared targets in the cache plan', () => {
+  it('every stroke lands in exactly one run; smeared (frame-dependent) targets get their own cached run', () => {
+    const strokes = [S('a', { frameDependent: true }), S('b', { frameDependent: true }), S('c'), S('d'), S('e', { frameDependent: true })];
+    const runs = planRuns(strokes, { isolated: false, maxRuns: 8, minRunCost: 12000 });
+    expect(shape(runs)).toBe('c:ab c:cd c:e');
+    expect(runs.map((r) => r.frameDependent)).toEqual([true, false, true]);
+    expect(runs.flatMap((r) => r.ids).sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+    // adjacent cached runs have distinct content keys (two images, not one)
+    expect(new Set(runs.map((r) => runKey(0, r, 3))).size).toBe(3);
+  });
+
+  it('a hot smeared target draws live while its neighbours stay cached, and nothing is dropped', () => {
+    const runs = planRuns([S('a'), S('t', { hot: true, frameDependent: true }), S('b')], { isolated: false, maxRuns: 8 });
+    expect(shape(runs)).toBe('c:a l:t c:b');
+  });
+});

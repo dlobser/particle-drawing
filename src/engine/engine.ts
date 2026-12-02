@@ -36,7 +36,7 @@ import { modifiers } from './modifiers';
 import { copyNeedsParams, copyParamStroke, type CopyMatrix } from './modifiers/symmetry.mod';
 import { BackgroundPass } from './passes/background';
 import { Compositor, TargetPool } from './passes/composite';
-import { assignDrawGroups, groupsByLayer, itemsByType, type DrawGroup, type OrderedItem } from './passes/drawList';
+import { IMAGE_GROUP, assignDrawGroups, groupsByLayer, itemsByType, type DrawGroup, type OrderedItem } from './passes/drawList';
 import { pickStrokeAt, projectBaked, type PickCandidate } from './pick';
 import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
@@ -1964,8 +1964,6 @@ function setPath(obj: Record<string, unknown>, path: string, v: unknown) {
   cur[parts[parts.length - 1]] = v;
 }
 
-/** Draw group type of an image cache run (never a registered style). */
-const IMAGE_GROUP = '__image__';
 /** Cached images cover the canvas plus this fraction on every side (pans re-use them). */
 const IMAGE_MARGIN = 0.1;
 

@@ -23,13 +23,19 @@ export interface DrawGroup {
   count: number;
 }
 
-/** Assign `item.group` in place and return the groups in draw order. */
+/** Draw group type of an image cache run (never a registered style). */
+export const IMAGE_GROUP = '__image__';
+
+/**
+ * Assign `item.group` in place and return the groups in draw order. Image cache markers never merge: each
+ * one is its own group (one image per group), so two cached runs next to each other both draw.
+ */
 export function assignDrawGroups(ordered: OrderedItem[]): DrawGroup[] {
   const groups: DrawGroup[] = [];
   let cur: DrawGroup | null = null;
   for (const o of ordered) {
     const li = o.item.layerIndex;
-    if (!cur || cur.layerIndex !== li || cur.type !== o.type || cur.blend !== o.blend) {
+    if (!cur || cur.layerIndex !== li || cur.type !== o.type || cur.blend !== o.blend || o.type === IMAGE_GROUP) {
       cur = { index: groups.length, layerIndex: li, type: o.type, blend: o.blend, count: 0 };
       groups.push(cur);
     }
