@@ -43,6 +43,7 @@ import { StrokeParamTable } from './reveal/table';
 import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
 import { orderStrokesForView } from './scene/depth';
 import { depthImageFromCandidates, type DepthImage } from './depthfx/depthImage';
+import { renderAuxPasses, type AuxPassTargets } from './passes/auxPasses';
 import { curvedSurface, reframeOnSurface } from './scene/surfaceFrames';
 import { renderStyles, type FrameInfo, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
 import { getOnionSource, ghostItems, OnionGhosts, planGhosts, type GhostEntry, type OnionStyle } from './onion';
@@ -96,6 +97,11 @@ export interface RenderOptions {
   imageCache?: boolean;
   /** Also produce a linear depth image (view-axis distance in units, Infinity = empty) of the frame's strokes. */
   depthImage?: (img: DepthImage) => void;
+  /**
+   * GPU depth / stroke-id passes into rgba8unorm views the size of the frame (passes/auxPasses.ts,
+   * encoding in passes/depthPack.ts). Used by the Forge node and exports.
+   */
+  aux?: AuxPassTargets;
 }
 
 export interface FrameStats {
@@ -568,6 +574,7 @@ class WebGpuEngine implements Engine {
     this.pickCands = content.pick;
     // depth output pass (engine/depthfx/depthImage.ts): linear depth of this frame's strokes
     if (opts.depthImage) opts.depthImage(depthImageFromCandidates(content.pick, fv.vp, fv.size));
+    if (opts.aux) renderAuxPasses(this.device, doc, scene, content.pick, fv.vp, fv.size, opts.aux);
 
     const canvasTex = opts.target ? null : this.currentTexture();
     if (!opts.target && !canvasTex) return this.stats;
