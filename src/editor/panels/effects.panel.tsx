@@ -10,6 +10,8 @@ import { KIND_LABEL } from '../../engine/forces/record';
 import { echoStack, type EchoLevel } from '../../engine/modifiers/echo.mod';
 import { symmetryStack } from '../../engine/modifiers/symmetry.mod';
 import { toggleEffectOff } from '../forces/commands';
+import { fluidsForStroke } from '../../engine/fluid/scene';
+import { FluidTag } from '../fluid/tags';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { currentScene } from '../viewport3d/sceneCache';
@@ -81,6 +83,11 @@ function EffectsPanel() {
       {forces.filter((f) => f.target !== 'strokes').map((f) => (
         <Line key={f.id} on={!ownOff.has(f.id) && sf.particles.includes(f)} label={f.node.name} detail={stage(f)} source={sourceName(forceScope(f.node, nodes))}
           onToggle={(on) => toggleEffectOff(stroke.id, f.id, !on)} />
+      ))}
+      <div className="pd-group">Fluid <FluidTag stroke={stroke} /></div>
+      {fluidsForStroke(d, scene, free, stroke.id).map((h) => (
+        <Line key={h.fluid.id} on={!ownOff.has(h.fluid.id)} label={String(h.fluid.node.name ?? 'Fluid')} detail={h.strokes && h.particles ? 'line + dots' : h.strokes ? 'bends the line' : 'moves dots'}
+          source={sourceName(h.fluid.scope)} onToggle={(on) => toggleEffectOff(stroke.id, h.fluid.id, !on)} />
       ))}
       <PropertyList target={stroke.id} owner="stroke" groups={['Forces']} />
     </div>

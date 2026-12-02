@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { findById, type Id, type Stroke } from '../../core';
 import { Btn, Select } from '../edit/ui';
+import { FluidTag } from '../fluid/tags';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { moveStrokesToSurface } from '../viewport3d/sceneCommands';
@@ -193,6 +194,7 @@ export function Outliner() {
               ) : (
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.label}</span>
               )}
+              <FluidTag stroke={stroke} />
               {it.id && it.kind !== 'folder' && it.kind !== 'look' ? (
                 <>
                   {keyed.has(it.id) ? <Cell title="Has keys">◆</Cell> : <Cell title="">{''}</Cell>}
