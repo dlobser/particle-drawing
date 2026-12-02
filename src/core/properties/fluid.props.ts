@@ -33,7 +33,7 @@ registerProperties([
   p('pressureIters', 'Pressure iterations', 'int', 40, 'Solver', { min: 1, max: 400 }),
   p('advection', 'Advection', 'enum', 'semiLagrangian', 'Solver', { options: opts(['semiLagrangian', 'Semi-Lagrangian'], ['macCormack', 'MacCormack']) }),
   p('boundary', 'Boundary', 'enum', 'closed', 'Solver', { options: FLUID_BOUNDARIES }),
-  p('emitterStrength', 'Emitter strength', 'number', 400, 'Solver', { min: 0, softMax: 4000, keyable: true, unit: 'u/s²' }),
+  p('emitterStrength', 'Emitter strength', 'number', 2000, 'Solver', { min: 0, softMax: 4000, keyable: true, unit: 'u/s²' }),
   p('buoyancy', 'Buoyancy', 'number', 0, 'Solver', { softMin: -500, softMax: 500, keyable: true, unit: 'u/s²', description: 'Push on emitted smoke along the gravity direction (negative = sinks).' }),
   p('gravityAngle', 'Gravity direction', 'number', 90, 'Solver', { unit: '°', description: 'Direction smoke rises, in the plane (90 = up).' }),
   p('forceInput', 'Scene forces as input', 'number', 0, 'Solver', { min: 0, softMax: 10, keyable: true, description: 'Scale of scene forces reaching the domain, added as body forces (0 = off).' }),

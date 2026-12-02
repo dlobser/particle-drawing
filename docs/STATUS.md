@@ -75,9 +75,27 @@ Checked in the app with synthetic pen events and pixel/sample readbacks (the age
   (non-members) target counts its group / drawing siblings; the brush Audio input during live drawing shows the value at the pen
   (fraction = 1) and is exact at pen-up (`buildChannelCurves` has totals); a Link with a delay inside a loop is still reported as a loop.
 
+## Fluid (built 2026-12-02)
+- Fluid effect on a plane or around selected strokes; emitters / walls marked from the Fluid panel or Forces menu;
+  GPU compute solver (CPU reference / fallback), Run sim with size estimate, progress, cancel; forward / backward maps at
+  half precision; strokes, particles and both targets; stale-from-frame indicator and Re-run; arrows / streamlines preview;
+  export a frame or the sequence as a vector field; caches in `.pdraw` `sims/` and in OPFS for the autosave.
+- Checked in the app (Intel Xe, GPU path): emitter + wall + carried stroke, 61 frames at 256 x 144 in 1.7-6.9 s
+  (first run per browser session can take minutes while the 17 compute pipelines compile when other tabs keep the GPU
+  process busy). The carried line moves up to ~170 units; of 4488 sampled points none crossed the wall (two went around
+  its end). Frame 40 renders the same pixel hash directly and after scrubbing forward and backward, for strokes,
+  particles and both, and with echoes; frame 0 matches the undisturbed render; the cache reloads from OPFS after a reload.
+- Cache sizes: 61 frames at 256 x 144 = 27.0 MB raw, 22.1 MB deflated (halfs compress poorly); estimate for 240 frames
+  at 256 x 256 = 189 MB, as in the spec.
+- Not done / limits: one fluid per stroke at the particle stage (strokes stage applies all); particle stage uses at most
+  16 backward maps per frame (thinned beyond); echo copies' particle stage uses the frame time; collocated cache
+  interpolation between stored frames when frame step > 1; walls are not pushed by the flow; 3D solver not started.
+  Not verified: open / wrap boundaries and MacCormack in the app (unit-tested on CPU only), keyed settings during a run
+  in the app (path shared with evaluateScene), large (1024) grids.
+
 ## Not started (next wave)
 1. Performance: 2M dots measured at ~90 ms/frame on an Intel Xe integrated GPU (target 16 ms). Check the browser is using the discrete GPU if there is one; build a compute pre-pass that evaluates each dot once instead of per vertex.
-2. Fluid (Navier-Stokes on a plane, Run sim, cached forward/backward maps): spec `forces` > "Fluid". Uses the per-frame field provider in `src/engine/forces`.
+2. (Fluid: built 2026-12-02, see below.)
 3. ~~Audio editing, audio signals, drivers and expressions~~: built (see below).
 4. Forge node (`src/forge-node`): spec `forge`. Engine depth and stroke-id passes are needed first.
 5. Imported 3D meshes as surfaces: spec `space` > "Imported 3D objects".

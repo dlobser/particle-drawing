@@ -289,3 +289,18 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   edges share the centre's). Scatter x jitter only wobbles a ribbon when its `wobble` > 0 (default 0 keeps old looks).
 - **(Smear) "Both" = bake-stage bend + per-dot pass at half strength** (`BOTH_DOT_STRENGTH`). A per-dot pass on the
   undisplaced dots is not possible after the bake moved the samples; half strength feathers without doubling the drag.
+- **(Fluid) A separate `fluid` node type, not a force kind.** It reuses the force reach rules (`forceScope`, `reachOf`,
+  `targetOverride`) but has its own modifier, because its displacement is a cache lookup with per-frame map data, not a
+  record in the 32-force table. The domain is tied to `node.surface`; reach comes from the parent / attach as for forces.
+- **(Fluid) Staggered MAC grid** instead of the collocated grid of the spec's GPU-Gems style: projection removes the
+  divergence exactly when the Jacobi solve converges and walls block flow at faces. Emitter / wall / force inputs are per
+  cell and averaged onto faces.
+- **(Fluid) Maps store displacements in domain units** (not absolute positions), so half precision is spent on the
+  motion; the forward map is a traced particle per origin cell (never steps into a wall cell), the backward map is
+  advected semi-Lagrangian. Pre-roll moves velocity only; maps reset at the start frame.
+- **(Fluid) Particle stage reads maps from the parameter buffer** (no new bindings): forward map at t + up to 16 backward
+  maps resampled to `particleResolution` (64), chosen from the scene alone so a frame packs identically however it was
+  reached. Stroke param vec4 31.w is the fluid pointer (echo's 28-31 range is otherwise unused).
+- **(Fluid) Stale is derived, not stored**: the run records input signatures; the editor compares on each revision.
+  Render-only settings (strength, target, falloff, timing) never make the cache stale.
+- **(Fluid) Emitter strength default 2000 u/s²** (400 barely moved ink across a 1920-unit frame in 2.5 s).

@@ -742,6 +742,50 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   tools `force` (Shift+F: place, drag to move, Alt+drag radius, Bind To pick) and `fieldPaint` (Shift+V),
   Forces menu. Viewport guides via `paneOverlayHooks` (`viewport3d/overlay.ts`).
 
+## Fluid — `src/engine/fluid/`, `src/engine/modifiers/fluid.mod.ts`, `src/editor/fluid/`, `src/io/sims.io.ts`
+
+* **Node** `type: 'fluid'` (`core/nodes/fluid.node.ts`): `surface` (the plane), `center` [x, y] and `size` [W, H]
+  (surface-local domain), `field` (id of its live velocity field), `sim` (cache metadata `SimMeta`, engine/fluid/cache.ts),
+  settings in `core/properties/fluid.props.ts` (owner `node:fluid`; emitter strength, viscosity, vorticity, damping,
+  buoyancy, force input, strength are keyable and sampled per frame during a run). Strokes are marked with
+  `stroke.fluid = { role: 'emitter' | 'wall', direction: along|sideways|outward, source: width|pressure|constant, amount }`.
+* **Reach** = the force rule, reusing `forceScope` / `reachOf` / `targetOverride` from `forces/prepare.ts` (`scene.ts`
+  `fluidsForStroke`): parented under the plane (default) = strokes on that plane, root = global, `attach`, `affects`,
+  `effectsOff`, `forceTarget`. Marked strokes are not carried unless `carryMarked`. The domain stays on `surface`
+  whatever the reach.
+* **Solver** (`solver.ts` CPU reference = `fluid.wgsl.ts` + `gpuSolver.ts` WebGPU, same kernels and order): staggered MAC
+  grid in grid units (cells/s), per step body forces (emitter masks, scene forces sampled on a 24x24 grid when
+  `forceInput` > 0, buoyancy on a smoke density) -> semi-Lagrangian RK2 advection (MacCormack option) -> implicit
+  viscosity (20 Jacobi) -> vorticity confinement -> boundary/wall faces -> divergence -> Jacobi pressure (default 40,
+  warm-started) -> projection -> damping -> smoke -> maps. Boundaries closed / open / wrap; wall cells fix their faces at 0.
+  GPU: one storage buffer holding every grid, a 256-byte uniform block per dispatch (dynamic offset); fixed dispatch list,
+  so a re-run is bit-identical on one machine (CPU too). `raster.ts` draws emitters / walls per frame from baked samples
+  (width, drawn-on part only via the head-time table).
+* **Cache** (`cache.ts`): per stored frame (start, start + step, ..., end) and cache cell, 6 half floats: velocity (u/s),
+  forward displacement (where ink that started at the cell centre at `start` is now) and backward displacement (where
+  the ink now at the cell centre was at `start`), units. `carry(sim, p, t, landed)` = `forward[t](backward[landed](p))`,
+  frames interpolated. Run: `run.ts` `runSim(doc, nodeId, { gpu, onProgress, signal })` (pre-roll frames are simulated, not
+  stored; maps reset at `start`); `planRun` gives grid sizes and the byte estimate. In memory: `simStore` (by `meta.id`).
+* **Use** (`apply.ts`, modifier `fluid`, order 28 = after smear, before forces): strokes target displaces baked samples;
+  particles target runs `pdFluid` per dot (`fluid.particle.wgsl.ts`) from the parameter buffer: stroke vec4 **31.w** =
+  per-stroke slot ([block, timing, amount, falloff], [falloff width, W, H, t], head-time table), block = header (domain
+  matrices, backward frame times) + forward map at t + backward maps of the stored frames the dots' landing times need
+  (<= 16), resampled to `particleResolution` (64). Timing: present from the start, or after drawn (lands when the head
+  passes, `forces/age.ts`). Any frame evaluates on its own (scrub, echoes, onion skin, accumulation).
+* **Stale** (`stale.ts`): `meta.inputs` = signatures of solver settings (+ keys), domain, scene forces (if used) and each
+  marked stroke (shape, channels, marking, reveal, keys, drawing span); `staleFrom` = start for settings/domain/forces,
+  else the earliest drawing start of a changed stroke. The old cache keeps being used, flagged in panel and overlay.
+* **Fields** (`provider.ts`): field provider `fluid` (a node's live velocity, `field.fluid = nodeId`; created with the node,
+  used by the panel's Arrows / Streamlines preview through the forces field display) and `fluidSeq` (exported sequence:
+  `frames` base64 per stored frame, `frameStart`, `frameStep`). Vectors = velocity / 100 (u/s).
+* **Files** (`io/sims.io.ts`): `sims/<simId>.bin` = "PDSM", version, meta JSON, deflated u16 halfs. Package section via
+  `registerPackageSection` (new, `io/package/pdraw.ts`: `write(doc, files)` / `read(files, doc)` around the package
+  conversion); browser autosave keeps the bins in OPFS `sims/` and loads them on demand (`setSimLoader`). Single-file
+  `.pdraw.json` saves carry the metadata only.
+* **Editor**: Fluid panel (`panels/fluid.panel.tsx` -> `fluid/FluidPanel.tsx`), Forces menu > fluid actions
+  (`actions/fluid.actions.ts`), overlay hook `fluid/overlay.ts` (domain, stale label, emitters orange with direction
+  ticks, walls red dashed), `FluidTag` in outliner rows and the Effects list (which also lists fluids reaching a stroke).
+
 ## Audio, drivers, expressions — `src/core/audio/`, `src/core/drivers/`, `src/core/expr/`, `src/editor/audio/`, `src/editor/drivers/`
 
 * **Audio model** (`core/audio/model.ts`): `settings.audio[]` tracks `{ id, name, volume, muted?, solo?, clips, band?, signals? }`,
