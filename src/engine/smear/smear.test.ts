@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { falloff, makePath, nearestOnPath, pickupAlongPath, smearPoint, type SmearParams } from './math';
+import { mat4 } from 'gl-matrix';
+import { SAMPLE_FLOATS, S_COLOR, S_POS } from '../bake/layout';
+import { smearBaked } from '../modifiers/smear.mod';
+import { falloff, makePath, nearestOnPath, pickupAlongPath, smearPoint, type SmearParams, type SmearPath } from './math';
+import type { SceneSmear } from './scene';
 
 // straight smear path along +x from 0 to 200 on the z = 0 plane, radius 10, strength 0.5
 const pts: number[] = [];
@@ -79,5 +83,82 @@ describe('smear maths', () => {
     expect(load[2]).toBeGreaterThan(load[0]);
     expect(load[9]).toBeLessThan(load[2]);
     expect(load[9]).toBeCloseTo(Math.max(0, load[2] - 0.1 * 7));
+  });
+});
+
+describe('degenerate smears (real pen: pressure 0 ends, duplicate points, taps)', () => {
+  const finite = (p: ArrayLike<number>) => Array.from(p).every(Number.isFinite);
+  const probe: [number, number, number][] = [[0, 0, 0], [1, 0.5, 0], [5, -3, 2], [50, 0, 0]];
+
+  it('zero-length, single-point and duplicate-point paths leave points finite (and in place when degenerate)', () => {
+    const paths = [
+      makePath([5, 5, 0, 5, 5, 0, 5, 5, 0], { radius: [10], strength: [0.6] }),
+      makePath([5, 5, 0], { radius: [10], strength: [0.6] }),
+      makePath([0, 0, 0, 0, 0, 0, 10, 0, 0, 10, 0, 0, 10, 0, 0, 20, 0, 0], { radius: [10], strength: [0.6] }),
+      makePath([0, 0, 0, 1e-12, 0, 0], { radius: [10], strength: [0.6] }),
+    ];
+    for (const P of paths) {
+      for (const p of probe) {
+        const r = smearPoint(P, prm(), p);
+        expect(finite(r.p)).toBe(true);
+        expect(Number.isFinite(r.w) && Number.isFinite(r.tint)).toBe(true);
+      }
+    }
+    expect(smearPoint(paths[0], prm(), [5, 5, 0]).p).toEqual([5, 5, 0]);
+    expect(smearPoint(paths[1], prm(), [5, 5, 0]).w).toBe(0);
+  });
+
+  it('zero / NaN radius and strength, NaN head or drag, NaN input: no displacement, never NaN', () => {
+    const zeroR = makePath(pts, { radius: [0], strength: [0.5] });
+    expect(smearPoint(zeroR, prm(), [50, 0, 0]).p).toEqual([50, 0, 0]);
+    const nanR = makePath(pts, { radius: [NaN], strength: [0.5] });
+    expect(smearPoint(nanR, prm(), [50, 0, 0]).p).toEqual([50, 0, 0]);
+    const nanS = makePath(pts, { radius: [10], strength: [NaN] });
+    expect(finite(smearPoint(nanS, prm(), [50, 1, 0]).p)).toBe(true);
+    for (const o of [{ head: NaN }, { dragLength: NaN }, { pinch: NaN }, { turbulence: NaN }, { dragLength: Infinity }]) {
+      const r = smearPoint(path, prm(o), [50, 2, 0]);
+      expect(finite(r.p)).toBe(true);
+    }
+    const r = smearPoint(path, prm(), [NaN, 0, 0]);
+    expect(r.w).toBe(0);
+    const nanPath = makePath([0, 0, 0, NaN, 0, 0, 20, 0, 0], { radius: [10], strength: [0.5] });
+    expect(finite(smearPoint(nanPath, prm(), [5, 1, 0]).p)).toBe(true);
+  });
+
+  it('reveal head 0 leaves the target untouched, 1 applies it (replay)', () => {
+    expect(smearPoint(path, prm({ head: 0 }), [50, 0, 0]).p).toEqual([50, 0, 0]);
+    expect(smearPoint(path, prm({ head: 1 }), [50, 0, 0]).p[0]).toBeCloseTo(100);
+  });
+});
+
+describe('smearBaked guard', () => {
+  const sample = (x: number, y: number) => {
+    const d = new Float32Array(SAMPLE_FLOATS);
+    d[S_POS] = x; d[S_POS + 1] = y; d[S_COLOR] = 0.1; d[S_COLOR + 1] = 0.2; d[S_COLOR + 2] = 0.3;
+    return d;
+  };
+  const sm = (P: SmearPath, affects: SceneSmear['affects'] = 'both'): SceneSmear =>
+    ({ es: {} as SceneSmear['es'], index: 0, path: P, params: prm(), affects, tint: 1, sig: '' });
+
+  it('displaces samples (stroke / both) and keeps them for particles, always finite', () => {
+    for (const affects of ['stroke', 'both', 'particles'] as const) {
+      const data = new Float32Array([...sample(50, 0), ...sample(60, 2), ...sample(500, 500)]);
+      smearBaked(data, 3, mat4.create(), [sm(path, affects)]);
+      expect(Array.from(data).every(Number.isFinite)).toBe(true);
+      if (affects === 'particles') expect(data[S_POS]).toBe(50);
+      else expect(data[S_POS]).toBeGreaterThan(50);
+      expect(data[2 * SAMPLE_FLOATS + S_POS]).toBe(500);
+      // carried colour tint (load 1, carried red) moves the colour, never NaN
+      expect(data[S_COLOR]).toBeGreaterThan(0.1);
+    }
+  });
+
+  it('degenerate smears and a singular model never write NaN positions', () => {
+    const degenerate = [makePath([5, 5, 0, 5, 5, 0], { radius: [10], strength: [0.6] }), makePath([0, 0, 0, NaN, NaN, 0, 9, 0, 0], { radius: [NaN], strength: [NaN] })];
+    for (const model of [mat4.create(), mat4.fromScaling(mat4.create(), [0, 0, 0])]) {
+      const data = new Float32Array([...sample(5, 5), ...sample(50, 0)]);
+      smearBaked(data, 2, model, [...degenerate.map((P) => sm(P)), sm(path)]);
+      expect(Array.from(data).every(Number.isFinite)).toBe(true);
+    }
   });
 });

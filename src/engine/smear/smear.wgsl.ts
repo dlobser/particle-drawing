@@ -49,8 +49,10 @@ fn pdSmAt(base: u32, n: u32, s: f32, k: u32) -> vec4f {
 fn pdSmearOne(base: u32, pw: vec3f) -> vec3f {
   let h0 = pdSmV(base, 0u);
   let h1 = pdSmV(base, 1u);
-  let n = u32(h0.x);
-  if (n < 2u || h0.y <= 1e-6) { return pw; }
+  // clamped: a bad record must never become an unbounded loop (GPU hang)
+  let n = min(u32(clamp(h0.x, 0.0, ${SMEAR_GPU_POINTS}.0)), ${SMEAR_GPU_POINTS}u);
+  // negated comparisons so NaN inputs fall through to "unchanged"
+  if (n < 2u || !(h0.y > 1e-6)) { return pw; }
   var bestD = 1e30;
   var s0 = 0.0;
   for (var i = 0u; i + 1u < n; i++) {
@@ -64,7 +66,7 @@ fn pdSmearOne(base: u32, pw: vec3f) -> vec3f {
   }
   let A1 = pdSmAt(base, n, s0, 1u);
   let radius = A1.w;
-  if (radius <= 1e-9 || bestD >= radius) { return pw; }
+  if (!(radius > 1e-9) || !(bestD < radius)) { return pw; }
   let w = pdSmFalloff(bestD / radius, u32(h1.z));
   let headL = h0.z;
   if (w <= 0.0 || headL < s0) { return pw; }
@@ -82,7 +84,10 @@ fn pdSmearOne(base: u32, pw: vec3f) -> vec3f {
   let nor1 = pdSmAt(base, n, s1, 2u).xyz;
   let k = 1.0 + (h1.x - 1.0) * w;
   let q = c1 + (side1 * a + nor1 * bb) * k;
-  return mix(pw, q, w);
+  let r = mix(pw, q, w);
+  // a non-finite result would hide the dot: keep it where it was
+  if (!all(abs(r) < vec3f(1e30))) { return pw; }
+  return r;
 }
 
 fn pdSmInv3(m: mat3x3f) -> mat3x3f {
@@ -97,13 +102,15 @@ fn pdSmInv3(m: mat3x3f) -> mat3x3f {
 fn pdSmear(p: vec3f, c: DotContext) -> vec3f {
   let list = u32(strokeParams[c.pslot].v[23].x);
   if (list == 0u) { return p; }
-  let count = min(u32(strokeParams[list].v[0].x), ${MAX_SMEARS_PER_STROKE}u);
+  let count = min(u32(clamp(strokeParams[list].v[0].x, 0.0, ${MAX_SMEARS_PER_STROKE}.0)), ${MAX_SMEARS_PER_STROKE}u);
   let pw0 = (c.model * vec4f(p, 1.0)).xyz;
   var pw = pw0;
   for (var i = 0u; i < count; i++) {
     pw = pdSmearOne(u32(strokeParams[list].v[1u + i].x), pw);
   }
   let M3 = mat3x3f(c.model[0].xyz, c.model[1].xyz, c.model[2].xyz);
-  return p + pdSmInv3(M3) * (pw - pw0);
+  let d = pdSmInv3(M3) * (pw - pw0);
+  if (!all(abs(d) < vec3f(1e30))) { return p; }
+  return p + d;
 }
 `;

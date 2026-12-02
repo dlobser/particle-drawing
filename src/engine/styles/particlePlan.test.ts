@@ -26,3 +26,30 @@ describe('brush stroke dot spacing (live = committed)', () => {
     expect(liveDotSpacingFor({ styles: [{ type: 'line' }] }, 4)).toBeCloseTo(0.25);
   });
 });
+
+describe('dot counts stay finite (smear regression)', () => {
+  const style = { type: 'particles', density: 0.5, maxDots: 1000000 };
+  const item = { strokeId: 'k', seed: 1, layerIndex: 0, sampleOffset: 0, sampleCount: 10, length: 200, meanWidth: 7, meanDensity: 0.8, style, lookId: 'l', model: mat4.create() };
+
+  it('a smear stroke (no dotWidth: Number(undefined) is NaN) plans by density x length x width', () => {
+    const dotWidth = Number(undefined);
+    const spacing = dotWidth > 0 ? liveDotSpacingFor({ styles: [style] }, dotWidth) : undefined;
+    expect(spacing).toBeUndefined();
+    const p = planDots({ ...item, liveDotSpacing: spacing }, style);
+    expect(p.count).toBe(Math.round(0.5 * 200 * 7 * 0.8));
+  });
+
+  it('a smeared brush stroke keeps its dots (fixed spacing over the displaced length)', () => {
+    const p = planDots({ ...item, length: 260, liveDotSpacing: liveDotSpacingFor({ styles: [style] }, 10) }, style);
+    expect(p.count).toBe(Math.floor(260 / 0.2) + 1);
+  });
+
+  it('non-finite bake statistics never produce a NaN count', () => {
+    for (const bad of [NaN, Infinity]) {
+      for (const p of [planDots({ ...item, length: bad }, style), planDots({ ...item, meanWidth: bad }, style), planDots({ ...item, length: bad, liveDotSpacing: 0.2 }, style)]) {
+        expect(Number.isFinite(p.count)).toBe(true);
+        expect(Number.isFinite(p.spacing)).toBe(true);
+      }
+    }
+  });
+});

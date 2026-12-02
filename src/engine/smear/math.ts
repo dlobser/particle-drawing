@@ -121,10 +121,11 @@ const tmp3 = [0, 0, 0], tmp1 = [0];
 
 export function smearPoint(path: SmearPath, prm: SmearParams, p: V3): SmearResult {
   const none: SmearResult = { p, w: 0, s0: 0, tint: 0 };
-  if (path.n < 2 || path.length <= 1e-9) return none;
+  // negated comparisons: a NaN length / radius / distance (degenerate pen input) leaves the point alone
+  if (path.n < 2 || !(path.length > 1e-9) || !isFinite3(p)) return none;
   const near = nearestOnPath(path, p);
   const radius = attrAt(path, path.radius, 1, near.s0, tmp1)[0];
-  if (radius <= 1e-9 || near.d >= radius) return none;
+  if (!(radius > 1e-9) || !(near.d < radius)) return none;
   const w = falloff(near.d / radius, prm.falloff);
   const headL = Math.max(0, prm.head) * path.length;
   const reached = headL >= near.s0 ? 1 : 0;
@@ -149,7 +150,16 @@ export function smearPoint(path: SmearPath, prm: SmearParams, p: V3): SmearResul
   const pz = c1[2] + (side1[2] * a + nor1[2] * b) * k;
   const m = w * reached;
   const load = attrAt(path, path.load, 1, near.s0, tmp1)[0];
-  return { p: [p[0] + (px - p[0]) * m, p[1] + (py - p[1]) * m, p[2] + (pz - p[2]) * m], w: m, s0: near.s0, tint: Math.max(0, Math.min(1, load)) * m };
+  const out: V3 = [p[0] + (px - p[0]) * m, p[1] + (py - p[1]) * m, p[2] + (pz - p[2]) * m];
+  // never hand back a non-finite position: that would hide the dot / sample (and the whole stroke's bounds)
+  if (!isFinite3(out) || !Number.isFinite(m)) return { ...none, s0: near.s0 };
+  const tint = Math.max(0, Math.min(1, load)) * m;
+  return { p: out, w: m, s0: near.s0, tint: Number.isFinite(tint) ? tint : 0 };
+}
+
+/** All three components finite. */
+export function isFinite3(p: ArrayLike<number>): boolean {
+  return Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
 }
 
 /** Build a SmearPath from points (+ optional per-point attributes). Side/normal from the surface normal. */

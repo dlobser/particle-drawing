@@ -25,8 +25,9 @@ export function planDots(item: StyleItem, style: LookStyle, densityScale = 1): D
   const density = Math.max(0, p('density')) * densityScale;
   const maxDots = Math.max(1, Math.floor(p('maxDots')));
   const lod = Math.min(1, Math.max(0.001, item.lodScale ?? 1));
-  const L = item.length;
-  const W = Math.max(0, item.meanWidth);
+  // non-finite bake statistics (a degenerate displaced bake) count as empty, never as NaN dots
+  const L = Number.isFinite(item.length) ? item.length : 0;
+  const W = Number.isFinite(item.meanWidth) ? Math.max(0, item.meanWidth) : 0;
   if (density <= 0 || W <= 0) return { count: 0, spacing: 0 };
   if (item.liveDotSpacing && L > 0) {
     // fixed spacing (the stroke being drawn and brush strokes after pen-up): dot i sits at the same arc in both,

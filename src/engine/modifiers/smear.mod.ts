@@ -16,7 +16,7 @@ import { SAMPLE_FLOATS, S_COLOR, S_POS } from '../bake/layout';
 import type { EvaluatedScene, EvaluatedStroke } from '../evaluate';
 import { STROKE_PARAM_FLOATS } from '../reveal/params';
 import { registerParamExtension, type StrokeParamTable } from '../reveal/table';
-import { attrAt, smearPoint, type SmearPath, type V3 } from '../smear/math';
+import { attrAt, isFinite3, smearPoint, type SmearPath, type V3 } from '../smear/math';
 import { isSmear, smearsFor, targetSignature, type SceneSmear } from '../smear/scene';
 import { MAX_SMEARS_PER_STROKE, SMEAR_GPU_POINTS, SMEAR_RECORD_VEC4S, SMEAR_WGSL } from '../smear/smear.wgsl';
 import { rebuildFrames } from './force.mod';
@@ -53,6 +53,8 @@ export function smearBaked(data: Float32Array, count: number, model: ArrayLike<n
         for (let c = 0; c < 3; c++) data[o + S_COLOR + c] += (rgb[c] - data[o + S_COLOR + c]) * k;
       }
     }
+    // guard: a non-finite displacement (singular model, degenerate smear) keeps the stored sample
+    if (!isFinite3(p)) continue;
     data[o + S_POS] = Mi[0] * p[0] + Mi[4] * p[1] + Mi[8] * p[2] + Mi[12];
     data[o + S_POS + 1] = Mi[1] * p[0] + Mi[5] * p[1] + Mi[9] * p[2] + Mi[13];
     data[o + S_POS + 2] = Mi[2] * p[0] + Mi[6] * p[1] + Mi[10] * p[2] + Mi[14];
