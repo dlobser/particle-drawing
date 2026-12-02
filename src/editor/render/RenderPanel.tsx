@@ -144,7 +144,8 @@ export function RenderPanel() {
   };
   const use = renderSummary(s, doc);
   const est = estimateMsPerFrame(s);
-  const camLabel = s.camera ? cams.find((c) => c.id === s.camera)?.name ?? 'camera' : `${cameraName(doc, '', frame).replace(/_/g, ' ')} (render camera)`;
+  // the shot = the camera cuts (never what a viewport happens to look through)
+  const camLabel = s.camera ? `${cams.find((c) => c.id === s.camera)?.name ?? 'camera'} (whole render, ignores cuts)` : `${cameraName(doc, '', frame).replace(/_/g, ' ')} (shot: follows cuts; at this frame)`;
   const example = frameFileName(s, { project: projectBaseName(doc), camera: 'Camera', pass: 'beauty', frame: frames[0] ?? 0 });
   const helperFfmpeg = !!q.sinks?.helper?.ffmpeg && effectiveSink() === 'helper';
   const run = async (one = false) => {
@@ -278,7 +279,7 @@ export function RenderPanel() {
       </Row>
       <p className="pd-muted" style={{ wordBreak: 'break-all' }}>{example}</p>
       <Row label="Camera">
-        <Select value={s.camera} options={[['', 'Render camera (with cuts)'], ...cams.map((c) => [c.id, c.name] as [string, string])]} onChange={(camera) => set({ camera })} />
+        <Select value={s.camera} options={[['', 'Shot (follows cuts)'], ...cams.map((c) => [c.id, c.name] as [string, string])]} onChange={(camera) => set({ camera })} />
       </Row>
 
       <div className="pd-group">Video</div>

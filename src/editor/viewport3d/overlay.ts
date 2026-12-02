@@ -1,17 +1,19 @@
 /**
  * 2D overlay drawing for the 3D panes (never rendered to files): surface guides (grid / contour
- * lines), the resolution gate with the outside dimmed, the render camera frustum in the work view,
- * and rig locators with lines to their parents.
+ * lines), the resolution gate with the outside dimmed (panes looking through a render camera), the
+ * frustums of the other cameras with their names (every pane; the camera a pane looks through is
+ * hidden), and rig locators with lines to their parents (work camera).
  */
-import type { Id, SceneNode, Vec3 } from '../../core';
-import { FIT_MARGIN, fitScale, worldToCanvas, type CameraState } from '../../engine/camera';
+import type { CameraNode, Id, SceneNode, Vec3 } from '../../core';
+import { cameraFromNode, FIT_MARGIN, fitScale, worldToCanvas, type CameraState } from '../../engine/camera';
 import type { EvaluatedScene } from '../../engine/evaluate';
-import { sceneCamera, type FrameView } from '../../engine/frameCamera';
+import type { FrameView } from '../../engine/frameCamera';
 import { frustumCorners } from '../../engine/scene/cameras';
 import { getTranslation, transformPoint, type M4 } from '../../engine/scene/xform';
 import { drawMotionPaths } from '../keys/motionPath';
 import { useEditor } from '../state/editorStore';
 import { activeSurfaceId, docStore } from '../state/session';
+import { paneLook } from './paneControl';
 import { useView3d, type PaneId } from './view3dStore';
 
 type G = CanvasRenderingContext2D;
@@ -152,6 +154,33 @@ function drawFrustum(g: G, fv: FrameView, cam: CameraState, aspect: number, dept
   polyline(g, fv, [l, tip, rr]);
 }
 
+/** Frustums of every camera but the one the pane looks through; names beside the apex when `names`. */
+function drawCameraFrustums(g: G, fv: FrameView, scene: EvaluatedScene, hide: Id | undefined, shotId: Id | undefined, selection: Set<Id>, unlocked: boolean, names: boolean) {
+  const aspect = scene.settings.width / scene.settings.height;
+  const d = dpr();
+  for (const n of docStore.doc.nodes) {
+    if (n.type !== 'camera' || n.id === hide || n.visible === false) continue;
+    const world = scene.worldMatrices.get(n.id);
+    if (!world) continue;
+    const node = (scene.nodes.get(n.id) ?? n) as CameraNode;
+    const cam = cameraFromNode(node, world, scene.settings.height);
+    const depth = Math.max(10, Number(node.focusDistance) || 1000);
+    const sel = selection.has(n.id);
+    const shot = n.id === shotId;
+    const color = sel ? '#40a0ff' : shot ? (unlocked ? '#ff3b30' : 'rgba(255,170,60,0.9)') : 'rgba(150,190,255,0.75)';
+    drawFrustum(g, fv, cam, aspect, depth, color);
+    if (!names) continue;
+    const c = worldToCanvas(getTranslation(world), fv.vp, fv.size);
+    if (!c || c[2] < fv.vp.camera.near) continue;
+    g.fillStyle = color;
+    g.beginPath();
+    g.rect(c[0] - 5 * d, c[1] - 3.5 * d, 10 * d, 7 * d);
+    g.fill();
+    g.font = `${10 * d}px sans-serif`;
+    g.fillText(shot ? `${n.name} (shot)` : n.name, c[0] + 8 * d, c[1] - 5 * d);
+  }
+}
+
 function drawLocators(g: G, fv: FrameView, scene: EvaluatedScene, selection: Set<Id>) {
   const d = dpr();
   g.lineWidth = d;
@@ -209,30 +238,30 @@ export function drawPaneOverlay(pane: PaneId, g: G, fv: FrameView, scene: Evalua
   const selection = new Set(useEditor.getState().selection);
   const activeId = activeSurfaceId();
   const home = docStore.doc.nodes.find((n) => n.type === 'surface');
+  const look = paneLook(pane, scene);
+  const camLook = look.kind === 'camera';
   // surface guides
   if (v3.guideOpacity > 0) {
     for (const n of docStore.doc.nodes) {
       if (n.type !== 'surface' || n.visible === false) continue;
       const isActive = n.id === activeId;
-      // in the render view only the active surface shows, and not the Home Plane facing the camera
-      if (pane === 'render' && (!isActive || (n.id === home?.id && n.shape === 'plane'))) continue;
+      // through a render camera only the active surface shows, and not the Home Plane facing the camera
+      if (camLook && (!isActive || (n.id === home?.id && n.shape === 'plane'))) continue;
       const w = scene.worldMatrices.get(n.id) as M4 | undefined;
-      if (w) surfaceGuides(g, fv, scene.nodes.get(n.id) ?? n, w, isActive, v3.guideOpacity * (pane === 'render' ? 0.6 : 1));
+      if (w) surfaceGuides(g, fv, scene.nodes.get(n.id) ?? n, w, isActive, v3.guideOpacity * (camLook ? 0.6 : 1));
     }
   }
   drawMotionPaths(g, fv);
   for (const hook of paneOverlayHooks) hook(pane, g, fv, scene);
-  if (pane === 'render') {
+  if (camLook) {
+    // other cameras (the one looked through is hidden), then the gate on top
+    drawCameraFrustums(g, fv, scene, look.id, look.shotId, selection, v3.renderCamUnlocked, true);
     if (v3.gate) drawGate(g, fv, v3.renderCamUnlocked, v3.overscan);
     else if (v3.renderCamUnlocked) drawGate(g, { ...fv }, true, 0);
     return;
   }
-  // work pane: render camera frustum, locators
-  if (scene.camera) {
-    const cam = sceneCamera(scene);
-    const depth = Math.max(10, (scene.camera.node.focusDistance as number) || 1000);
-    drawFrustum(g, fv, cam, scene.settings.width / scene.settings.height, depth, v3.renderCamUnlocked ? '#ff3b30' : 'rgba(255,170,60,0.9)');
-  }
+  // work camera: every camera's frustum (names come with the locators), locators
+  drawCameraFrustums(g, fv, scene, undefined, look.shotId, selection, v3.renderCamUnlocked, false);
   drawLocators(g, fv, scene, selection);
   g.fillStyle = 'rgba(255,255,255,0.7)';
   g.font = `${11 * dpr()}px sans-serif`;

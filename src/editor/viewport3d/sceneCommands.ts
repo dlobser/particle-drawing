@@ -20,7 +20,7 @@ import {
 } from '../../engine/scene/xform';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
-import { setCreateSurfaceImpl } from './paneControl';
+import { paneScene, setCreateSurfaceImpl } from './paneControl';
 import { currentScene } from './sceneCache';
 import { useView3d } from './view3dStore';
 
@@ -103,9 +103,9 @@ export function createSurface(shape: string, name: string, transform: Transform 
 }
 setCreateSurfaceImpl((shape, name, transform, extra) => createSurface(shape, name, transform, extra));
 
-/** A surface in front of the render camera sized to read well in the frame. */
+/** A surface in front of the render camera (the one the view under the cursor looks through) sized to read well in the frame. */
 export function createSurfaceInView(shape: 'plane' | 'sphere' | 'cylinder'): Id {
-  const scene = currentScene();
+  const scene = paneScene(useView3d.getState().activePane, currentScene());
   const cam = scene.camera?.world as M4 | undefined;
   const h = doc().settings.height;
   const t = identityTransform();

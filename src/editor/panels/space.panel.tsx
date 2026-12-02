@@ -5,11 +5,11 @@
  */
 import { useState } from 'react';
 import type { Id } from '../../core';
-import { sceneCamera } from '../../engine/frameCamera';
 import { useEditor } from '../state/editorStore';
 import { activeLayerId, activeSurfaceId, docStore } from '../state/session';
 import { editProperty } from '../state/edit';
-import { workCamera } from '../viewport3d/paneControl';
+import { paneCamera } from '../viewport3d/paneControl';
+import { targetPane } from '../viewport3d/lookThrough';
 import { currentScene } from '../viewport3d/sceneCache';
 import {
   changeSurfaceType, createSurfaceInView, depthMove, moveStrokesToSurface, nodeDepth, projectStrokesOntoSurface,
@@ -40,8 +40,8 @@ function SpacePanel() {
   const activeId = activeSurfaceId();
   const active = surfaces.find((s) => s.id === activeId);
   const scene = currentScene();
-  // depth compensation uses the render camera (spec), the work camera when that view is active
-  const cam = v3.activePane === 'work' && v3.layout !== 'render' ? workCamera() : sceneCamera(scene);
+  // depth compensation uses the camera of the view under the cursor (what that pane looks through)
+  const cam = paneCamera(targetPane(), scene);
   const depth = active ? nodeDepth(active.id, cam) : 0;
   const strokeIds = selection.filter((id) => doc.strokes.some((s) => s.id === id));
   const snap = (d: number) => (v3.depthSnap > 0 ? Math.max(v3.depthSnap, Math.round(d / v3.depthSnap) * v3.depthSnap) : d);

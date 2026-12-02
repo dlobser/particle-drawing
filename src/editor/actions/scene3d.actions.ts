@@ -8,7 +8,9 @@ import { AXIS_SPACES } from '../gizmo/Gizmo';
 import { useGizmoSettings } from '../gizmo/selectionGizmo';
 import { useEditor } from '../state/editorStore';
 import { activeSurfaceId, docStore, getEngine, requestRender } from '../state/session';
-import { frameRenderView, frameWork, workCamera } from '../viewport3d/paneControl';
+import { frameRenderView, frameWork, paneCamera, paneLook, workCamera } from '../viewport3d/paneControl';
+import { targetPane } from '../viewport3d/lookThrough';
+import { ensureLastFrame } from '../viewport3d/panes';
 import {
   addRenderCamera, addRig, bakeRig, createGroup, createSurfaceInView, moveStrokesToSurface, projectStrokesOntoSurface, setParent, type RigPreset,
 } from '../viewport3d/sceneCommands';
@@ -25,10 +27,12 @@ const layout = (l: ViewLayout) => {
 };
 
 function frame(ids: string[] | 'all') {
-  const s = useView3d.getState();
-  if (s.activePane === 'work' && (s.layout !== 'render' || s.maximised === 'work')) return frameWork(ids);
+  const pane = targetPane();
+  if (paneLook(pane).kind === 'work') return frameWork(ids);
+  // the engine's last frame must be this pane's (its canvas size)
+  ensureLastFrame(pane, getEngine());
   const lf = getEngine()?.lastFrame;
-  return frameRenderView(ids, lf?.size.canvasW ?? 1920, lf?.size.canvasH ?? 1080);
+  return frameRenderView(ids, lf?.size.canvasW ?? 1920, lf?.size.canvasH ?? 1080, pane);
 }
 
 const selectedStrokes = () => {
@@ -143,9 +147,7 @@ registerActions([
     enabled: () => selectedStrokes().length > 0,
     run: () => {
       const id = activeSurfaceId();
-      const s = useView3d.getState();
-      const lf = getEngine()?.lastFrame;
-      const cam = s.activePane === 'work' ? workCamera() : lf?.vp.camera;
+      const cam = paneCamera(targetPane(), currentScene());
       if (id && cam) projectStrokesOntoSurface(selectedStrokes(), id, 'view', cam);
     },
   },

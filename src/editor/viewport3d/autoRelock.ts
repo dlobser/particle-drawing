@@ -1,12 +1,10 @@
 /**
  * Render camera auto relock (spec "cameras"): once unlocked, the padlock closes again after
- * `autoRelockSeconds` (default 30) without edits to the render camera, so the shot cannot drift by
+ * `autoRelockSeconds` (default 30) without edits to a render camera, so the shot cannot drift by
  * accident. Preference `autoRelock` in useView3d (Cameras panel).
  */
 import { docStore } from '../state/session';
 import { useEditor } from '../state/editorStore';
-import { renderCameraNode } from './paneControl';
-import { currentScene } from './sceneCache';
 import { useView3d } from './view3dStore';
 
 let lastActivity = Date.now();
@@ -24,8 +22,8 @@ useView3d.subscribe((s) => {
 
 docStore.subscribe((c) => {
   if (!useView3d.getState().renderCamUnlocked) return;
-  const cam = renderCameraNode(currentScene());
-  if (cam && c.ids.has(cam.id)) lastActivity = Date.now();
+  // the padlock covers whichever render camera a view looks through: any camera edit is activity
+  if (docStore.doc.nodes.some((n) => n.type === 'camera' && c.ids.has(n.id))) lastActivity = Date.now();
 });
 
 if (typeof window !== 'undefined') {

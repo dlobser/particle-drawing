@@ -1,7 +1,8 @@
 /**
- * Work camera pane: a second canvas rendered by the same engine (one scene state) from the editor's
- * orbit camera. Alt+LMB orbit, Alt+MMB (or MMB) pan, Alt+RMB / wheel dolly. Tools work here too:
- * they get this pane's camera through their ToolContext (drawing lands on the active surface).
+ * Second pane: a second canvas rendered by the same engine (one scene state). By default it looks
+ * through the editor's orbit camera (Alt+LMB orbit, Alt+MMB (or MMB) pan, Alt+RMB / wheel dolly); its
+ * header picker can make it look through the shot or any render camera instead (paneControl.paneLook).
+ * Tools work here too: they get this pane's camera through their ToolContext.
  */
 import { useEffect, useRef } from 'react';
 import type { Engine } from '../../engine';
@@ -13,7 +14,7 @@ import { docStore, getEngine, requestRender } from '../state/session';
 import { tools, type ToolContext } from '../tools';
 import { drawPaneOverlay } from './overlay';
 import { ensureLastFrame, setPaneRenderer } from './panes';
-import { hitActiveSurface, maybeCreateFollowPage, navActive, navDown, navMove, navUp, navWheel, paneFrameView } from './paneControl';
+import { hitActiveSurface, maybeCreateFollowPage, navActive, navDown, navMove, navUp, navWheel, paneFrameView, paneRenderOptions, paneScene } from './paneControl';
 import { currentScene } from './sceneCache';
 import { useView3d } from './view3dStore';
 
@@ -35,7 +36,7 @@ export function WorkPane() {
     let navPointer: number | null = null;
 
     const frame = (): { fv: FrameView; scene: EvaluatedScene } => {
-      const scene = currentScene();
+      const scene = paneScene('work', currentScene());
       return { scene, fv: paneFrameView('work', scene, canvas.width, canvas.height) };
     };
 
@@ -71,11 +72,9 @@ export function WorkPane() {
         gpuFor = engine;
       }
       if (!gpuCtx) return;
-      const { fv } = frame();
       try {
         engine.renderFrame(useEditor.getState().frame, {
-          camera: fv.camera,
-          view: fv.vp.viewTransform,
+          ...paneRenderOptions('work', canvas.width, canvas.height),
           target: { view: gpuCtx.getCurrentTexture().createView(), width: canvas.width, height: canvas.height },
           clearColor: [0.13, 0.13, 0.15, 1],
         });
@@ -202,7 +201,7 @@ export function WorkPane() {
     canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('contextmenu', noMenu);
     const unsub = useView3d.subscribe((s, p) => {
-      if (s.work !== p.work || s.layout !== p.layout || s.maximised !== p.maximised) requestRender();
+      if (s.work !== p.work || s.layout !== p.layout || s.maximised !== p.maximised || s.look !== p.look || s.workPaneView !== p.workPaneView) requestRender();
     });
     requestRender();
     return () => {

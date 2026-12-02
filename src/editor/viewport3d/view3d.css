@@ -15,3 +15,12 @@
 .pd-vbtn-on { background: var(--pd-accent-weak); border-color: var(--pd-accent); }
 .pd-vbtn-alert { background: rgba(255, 59, 48, 0.35); border-color: #ff3b30; }
 .pd-workpane { background: #222226; }
+/* pane header: look-through picker, padlock, "viewing / shot uses" badge */
+.pd-vhead { align-items: center; flex-wrap: wrap; max-width: calc(100% - 200px); }
+.pd-vpick { max-width: 220px; }
+.pd-vbadge { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; font-size: 11px; color: #f4d9a8; background: rgba(60, 40, 10, 0.8); border: 1px solid rgba(255, 170, 60, 0.6); border-radius: 4px; white-space: nowrap; }
+.pd-vbadge strong { color: #fff; font-weight: 600; }
+.pd-vbadge-btn { min-height: 20px; padding: 0 6px; font-size: 11px; }
+.pd-vmenu { position: absolute; top: 100%; right: 0; margin-top: 2px; display: flex; flex-direction: column; min-width: 220px; background: rgba(30, 30, 34, 0.97); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 4px; z-index: 6; }
+.pd-vmenu button { text-align: left; padding: 5px 10px; background: none; border: none; color: #ddd; cursor: pointer; font-size: 12px; }
+.pd-vmenu button:hover { background: var(--pd-accent-weak); }

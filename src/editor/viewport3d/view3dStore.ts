@@ -7,7 +7,8 @@
  */
 import { create } from 'zustand';
 import type { Id } from '../../core';
-import { defaultOrbit, type OrbitCamera } from '../../engine/scene/cameras';
+import { identityView, type ViewTransform } from '../../engine/camera';
+import { defaultOrbit, type LookThrough, type OrbitCamera } from '../../engine/scene/cameras';
 
 export type ViewLayout = 'render' | 'split' | 'work';
 export type PaneId = 'render' | 'work';
@@ -30,6 +31,15 @@ export interface View3dState {
   /** Pane the pointer was last over (tools and shortcuts act on it). */
   activePane: PaneId;
   work: OrbitCamera;
+  /**
+   * What each pane looks through (view state, never in the document, not undoable): 'shot' follows
+   * the camera cuts, 'work' the orbit camera, `cam:<id>` one render camera. Saved with the other view
+   * prefs; camera ids belong to one project, so a look at a camera another project does not have
+   * falls back to the shot.
+   */
+  look: Record<PaneId, LookThrough>;
+  /** 2D view of the work pane while it looks through a render camera (the render pane uses the editor view). */
+  workPaneView: ViewTransform;
   bookmarks: Bookmark[];
   renderCamUnlocked: boolean;
   /** Active drawing surface; null = the Home Plane. */
@@ -75,6 +85,8 @@ export const useView3d = create<View3dState>()(() => ({
   splitRatio: saved.splitRatio ?? 0.5,
   activePane: 'render',
   work: saved.work ?? defaultOrbit(1080),
+  look: { render: saved.look?.render ?? 'shot', work: saved.look?.work ?? 'work' },
+  workPaneView: identityView(),
   bookmarks: saved.bookmarks ?? [],
   renderCamUnlocked: false,
   activeSurfaceId: null,
@@ -96,8 +108,8 @@ useView3d.subscribe((s) => {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => {
     try {
-      const { splitDir, splitRatio, work, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan, autoRelock, autoRelockSeconds } = s;
-      localStorage.setItem(KEY, JSON.stringify({ splitDir, splitRatio, work, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan, autoRelock, autoRelockSeconds }));
+      const { splitDir, splitRatio, work, look, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan, autoRelock, autoRelockSeconds } = s;
+      localStorage.setItem(KEY, JSON.stringify({ splitDir, splitRatio, work, look, bookmarks, followMode, followPivot, depthSnap, widthMode, guideOpacity, overscan, autoRelock, autoRelockSeconds }));
     } catch {
       /* storage blocked */
     }

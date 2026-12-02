@@ -8,6 +8,7 @@ import { quickView, cameraCuts, type QuickView } from '../../engine/scene/camera
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
 import { currentScene } from '../viewport3d/sceneCache';
+import { lookedCamera, lookThroughCamera, targetPane } from '../viewport3d/lookThrough';
 import { addRenderCamera, addRig, bakeRig, setCameraCut } from '../viewport3d/sceneCommands';
 import { useView3d, type ViewLayout } from '../viewport3d/view3dStore';
 import { NumberField } from '../widgets/NumberField';
@@ -31,6 +32,10 @@ function CamerasPanel() {
   const doc = docStore.doc;
   const cams = doc.nodes.filter((n) => n.type === 'camera') as CameraNode[];
   const active = currentScene().camera?.node;
+  // camera the view under the cursor looks through (its row is highlighted)
+  const lookPane = targetPane();
+  useView3d((s) => s.look);
+  const viewed = lookedCamera(lookPane);
   const cuts = cameraCuts(doc.settings);
   const set = (patch: Partial<typeof v3>) => {
     useView3d.setState(patch);
@@ -46,7 +51,7 @@ function CamerasPanel() {
         ))}
         <button className="pd-btn pd-small" onClick={() => set({ splitDir: v3.splitDir === 'row' ? 'column' : 'row' })}>{v3.splitDir === 'row' ? 'side by side' : 'stacked'}</button>
       </div>
-      <p className="pd-muted">Tap Space over a view to maximise it. Alt+LMB orbit, Alt+MMB pan, Alt+RMB / wheel dolly (work view; render view only when unlocked).</p>
+      <p className="pd-muted">Each view picks its camera in its header (Shot follows the cuts). ▶ = the shot's camera at this frame. Tap Space over a view to maximise it. Alt+LMB orbit, Alt+MMB pan, Alt+RMB / wheel dolly (work view; render view only when unlocked).</p>
 
       <div className="pd-group">Render camera {active ? `: ${active.name}` : ''}</div>
       <Row label="Padlock">
@@ -74,9 +79,10 @@ function CamerasPanel() {
 
       <div className="pd-group">Cameras and cuts</div>
       {cams.map((c) => (
-        <div key={c.id} className="pd-row">
+        <div key={c.id} className="pd-row" style={c.id === viewed ? { background: 'rgba(58,142,230,0.25)', borderRadius: 3 } : undefined} title={c.id === viewed ? `The ${lookPane} view looks through this camera` : undefined}>
           <label className="pd-label">{c.id === active?.id ? '▶ ' : ''}{c.name}</label>
           <div className="pd-buttons">
+            <button className={`pd-btn pd-small ${c.id === viewed ? 'pd-ws-active' : ''}`} onClick={() => lookThroughCamera(c.id, lookPane)} title="Look through this camera in the view under the cursor (view only: no cut, no undo step)">👁 Look</button>
             <button className="pd-btn pd-small" onClick={() => setCameraCut(frame, c.id)} title="Cut to this camera at the current frame">Cut here</button>
             <button className="pd-btn pd-small" onClick={() => useEditor.getState().setSelection([c.id])}>Select</button>
           </div>

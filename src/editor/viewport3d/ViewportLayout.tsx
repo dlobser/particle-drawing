@@ -1,7 +1,8 @@
 /**
  * Viewport layouts (spec "cameras"): render only (default), split with a draggable divider (side by
  * side or stacked), work only. Tap Space over a view to maximise it, tap again to restore.
- * The small bar in the corner holds the layout buttons and the render camera padlock.
+ * The layout buttons sit top right; each pane has a header top left (PaneHeader: the look-through
+ * camera picker, the padlock, the "viewing / shot uses" badge).
  */
 import { useEffect, useRef } from 'react';
 import './view3d.css';
@@ -12,6 +13,7 @@ import { docStore, requestRender } from '../state/session';
 import { setCameraLockCheck } from '../gizmo/selectionGizmo';
 import { useView3d, visiblePanes, type ViewLayout } from './view3dStore';
 import { WorkPane } from './WorkPane';
+import { PaneHeader } from './PaneHeader';
 
 let installed = false;
 /** Session wiring: relock the render camera and reset the active surface when a file loads. */
@@ -29,7 +31,6 @@ export function ViewportLayout() {
   const maximised = useView3d((s) => s.maximised);
   const splitDir = useView3d((s) => s.splitDir);
   const ratio = useView3d((s) => s.splitRatio);
-  const unlocked = useView3d((s) => s.renderCamUnlocked);
   const panes = visiblePanes({ layout, maximised });
   const boxRef = useRef<HTMLDivElement>(null);
   useEditor((s) => s.revision);
@@ -94,21 +95,18 @@ export function ViewportLayout() {
     <div className={`pd-vlayout pd-vlayout-${splitDir}`} ref={boxRef}>
       <div className="pd-vpane" style={{ display: showRender ? 'flex' : 'none', flex: split ? `${ratio} 1 0` : '1 1 0' }} onPointerEnter={() => useView3d.setState({ activePane: 'render' })}>
         <Viewport />
-        <div className="pd-vbar">
-          <button className={`pd-vbtn ${unlocked ? 'pd-vbtn-alert' : ''}`} title={unlocked ? 'Render camera unlocked: click to lock' : 'Render camera locked: click to unlock'} onClick={() => useView3d.setState({ renderCamUnlocked: !unlocked })}>
-            {unlocked ? '🔓' : '🔒'}
-          </button>
-        </div>
+        <PaneHeader pane="render" />
       </div>
       {split ? <div className={`pd-vdivider pd-vdivider-${splitDir}`} onPointerDown={startDivider} onDoubleClick={() => useView3d.setState({ splitDir: splitDir === 'row' ? 'column' : 'row' })} title="Drag to resize; double-click to stack / side by side" /> : null}
       {showWork ? (
         <div className="pd-vpane" style={{ flex: split ? `${1 - ratio} 1 0` : '1 1 0' }} onPointerEnter={() => useView3d.setState({ activePane: 'work' })}>
           <WorkPane />
+          <PaneHeader pane="work" />
         </div>
       ) : null}
       <div className="pd-vlayout-bar">
         {(['render', 'split', 'work'] as ViewLayout[]).map((l) => (
-          <button key={l} className={`pd-vbtn ${layout === l && !maximised ? 'pd-vbtn-on' : ''}`} onClick={() => setLayout(l)} title={`${l === 'render' ? 'Render camera only' : l === 'split' ? 'Split: render + work camera' : 'Work camera only'}`}>
+          <button key={l} className={`pd-vbtn ${layout === l && !maximised ? 'pd-vbtn-on' : ''}`} onClick={() => setLayout(l)} title={`${l === 'render' ? 'One view (the render pane)' : l === 'split' ? 'Split: two views, each with its own camera' : 'One view (the work pane)'}`}>
             {l === 'render' ? 'Render' : l === 'split' ? 'Split' : 'Work'}
           </button>
         ))}

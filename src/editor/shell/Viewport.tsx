@@ -9,7 +9,7 @@ import { rotateViewAt, worldToCanvas, zoomViewAt } from '../../engine/camera';
 import { evaluateScene } from '../../engine/evaluate';
 import { drawPaneOverlay } from '../viewport3d/overlay';
 import { ensureLastFrame, markRendered, renderWorkPane, setPaneRenderer } from '../viewport3d/panes';
-import { hitActiveSurface, maybeCreateFollowPage, navActive, navDown, navMove, navUp, navWheel, paneFrameView } from '../viewport3d/paneControl';
+import { hitActiveSurface, maybeCreateFollowPage, navActive, navDown, navMove, navUp, navWheel, paneFrameView, paneRenderOptions, paneScene } from '../viewport3d/paneControl';
 import { useView3d } from '../viewport3d/view3dStore';
 import { useEditor } from '../state/editorStore';
 import { consumeRenderRequest, docStore, getEngine, playbackDriver, requestRender, setEngine } from '../state/session';
@@ -45,9 +45,11 @@ export function Viewport() {
     let fvCache: { fv: FrameView; scene: ReturnType<typeof evaluateScene> } | null = null;
     const getFrame = () => {
       const st = useEditor.getState();
-      const key = `${st.revision}|${st.frame}|${canvas.width}x${canvas.height}|${JSON.stringify(st.view)}`;
+      const v3 = useView3d.getState();
+      const look = v3.look.render;
+      const key = `${st.revision}|${st.frame}|${canvas.width}x${canvas.height}|${JSON.stringify(st.view)}|${look}|${look === 'work' ? JSON.stringify(v3.work) : ''}`;
       if (!fvCache || key !== fvKey) {
-        const scene = evaluateScene(docStore.doc, st.frame);
+        const scene = paneScene('render', evaluateScene(docStore.doc, st.frame));
         fvCache = { scene, fv: paneFrameView('render', scene, canvas.width, canvas.height) };
         fvKey = key;
       }
@@ -134,7 +136,7 @@ export function Viewport() {
       if (engine) renderWorkPane(engine, 'before');
       if (engine) {
         try {
-          const stats = engine.renderFrame(s.frame, { view: s.view });
+          const stats = engine.renderFrame(s.frame, paneRenderOptions('render', canvas.width, canvas.height));
           markRendered('render');
           if (now - lastStatus > 250) {
             lastStatus = now;
@@ -150,7 +152,7 @@ export function Viewport() {
     raf = requestAnimationFrame(loop);
     // re-render this pane on demand (the work pane may have rendered last; picking uses the last frame)
     setPaneRenderer('render', (e) => {
-      e.renderFrame(useEditor.getState().frame, { view: useEditor.getState().view });
+      e.renderFrame(useEditor.getState().frame, paneRenderOptions('render', canvas.width, canvas.height));
       drawOverlay();
     });
 
@@ -295,6 +297,9 @@ export function Viewport() {
       }
       if (s.selection !== prev.selection || s.view !== prev.view || s.frame !== prev.frame) requestRender();
     });
+    const unsubLook = useView3d.subscribe((s, p) => {
+      if (s.look !== p.look || (s.look.render === 'work' && s.work !== p.work)) requestRender();
+    });
 
     return () => {
       disposed = true;
@@ -302,6 +307,7 @@ export function Viewport() {
       setPaneRenderer('render', null);
       ro.disconnect();
       unsubTool();
+      unsubLook();
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);

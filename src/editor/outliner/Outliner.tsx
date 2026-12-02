@@ -1,6 +1,7 @@
 /**
  * Outliner panel (spec "outliner"): tree By Layer or By Surface, columns (visibility, lock, solo,
- * colour tag, Look swatch, keyed marker), rename (double-click), drag to regroup / reparent / move
+ * colour tag, Look swatch, keyed marker), rename (double-click; cameras: double-click looks through
+ * the camera, Ctrl+double-click renames), drag to regroup / reparent / move
  * between drawings, search, select similar, selection sets, isolate, groups. Selection is the
  * editor selection, so the viewport and the outliner follow each other.
  */
@@ -11,6 +12,7 @@ import { FluidTag } from '../fluid/tags';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { moveStrokesToSurface } from '../viewport3d/sceneCommands';
+import { lookThroughCamera } from '../viewport3d/lookThrough';
 import {
   cycleTag, deleteSelectionSet, groupSelection, isolated, moveToDrawing, recallSelectionSet, rename, reparent, saveSelectionSet,
   selectionSets, setGroup, toggleIsolate, toggleLayerVisible, toggleLock, toggleSolo, toggleVisible,
@@ -157,7 +159,13 @@ export function Outliner() {
               }}
               data-pd-sel={isSel ? '1' : undefined}
               onClick={(e) => click(e, it)}
-              onDoubleClick={() => it.id && it.kind !== 'folder' && setEditing(it.key)}
+              onDoubleClick={(e) => {
+                if (!it.id || it.kind === 'folder') return;
+                // a camera: look through it in the view under the cursor (Ctrl+double-click renames)
+                if (it.kind === 'node' && o?.type === 'camera' && !(e.ctrlKey || e.metaKey)) lookThroughCamera(it.id);
+                else setEditing(it.key);
+              }}
+              title={it.kind === 'node' && o?.type === 'camera' ? 'Double-click: look through this camera · Ctrl+double-click: rename' : undefined}
               style={{
                 display: 'flex', alignItems: 'center', gap: 2, padding: '1px 4px', paddingLeft: 4 + depth * 12, cursor: 'default',
                 background: isSel ? 'rgba(58,142,230,0.35)' : dragOver === it.key ? 'rgba(255,170,40,0.25)' : undefined,

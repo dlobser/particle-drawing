@@ -3,17 +3,22 @@
  * (viewport3d/WorkPane.tsx): which camera a pane shows, ray -> active surface hits, Alt navigation
  * (Maya: Alt+LMB orbit, Alt+MMB pan, Alt+RMB / wheel dolly), framing, and the follow-view page.
  *
- * Render pane: while the render camera is locked, navigation moves only the 2D view transform
- * (Alt+LMB rotates the view, Alt+MMB pans it, Alt+RMB zooms it). Unlocked, the same gestures move
- * the camera node through commands (one drag = one undo step).
+ * Look through: each pane shows the camera chosen in its header (useView3d().look: the shot = camera
+ * cuts, one render camera, or the work camera). Everything per pane (frame view for tools and
+ * picking, render options, overlays, navigation, follow pages) goes through paneLook / paneScene.
+ *
+ * Looking through a render camera: while the padlock is locked, navigation moves only the pane's 2D
+ * view (Alt+LMB rotates the view, Alt+MMB pans it, Alt+RMB zooms it). Unlocked, the same gestures
+ * move that camera node through commands (one drag = one undo step).
  */
 import { setProperty, type CameraNode, type Id, type SceneNode, type Vec3 } from '../../core';
 import {
   canvasRay, FIT_MARGIN, identityView, projectionMatrix, rotateViewAt, worldToCanvas, zoomViewAt, type CameraState, type FrameSize, type ViewTransform,
 } from '../../engine/camera';
+import type { RenderOptions } from '../../engine';
 import type { EvaluatedScene } from '../../engine/evaluate';
-import { frameView, sceneCamera, type FrameView } from '../../engine/frameCamera';
-import { boundsSphere, frameDistance, orbitCameraState, type OrbitCamera } from '../../engine/scene/cameras';
+import { frameView, sceneCamera, sceneWithCamera, type FrameView } from '../../engine/frameCamera';
+import { boundsSphere, frameDistance, orbitCameraState, resolveLook, type OrbitCamera, type ResolvedLook } from '../../engine/scene/cameras';
 import { depthOf, localFromWorld } from '../../engine/scene/depth';
 import { axisAngleMat } from '../gizmo/math';
 import { intersectSurface, shapeFor, type SurfaceParams } from '../../engine/scene/surfaces';
@@ -34,11 +39,53 @@ export function workCamera(): CameraState {
   return orbitCameraState(useView3d.getState().work);
 }
 
+/** What a pane looks through at the scene's frame (shot / one render camera / work camera). */
+export function paneLook(pane: PaneId, scene: EvaluatedScene = currentScene()): ResolvedLook {
+  return resolveLook(useView3d.getState().look[pane], docStore.doc.nodes, scene.settings, scene.frame);
+}
+
+/** The scene as the pane sees it: `scene.camera` is the camera the pane looks through (shot unchanged). */
+export function paneScene(pane: PaneId, scene: EvaluatedScene = currentScene()): EvaluatedScene {
+  const r = paneLook(pane, scene);
+  return r.kind === 'camera' && !r.followsShot ? sceneWithCamera(scene, r.id) : scene;
+}
+
+/** 2D view of a pane: the work camera fills the pane; render cameras use the pane's pan / zoom / rotate. */
+export function paneView(pane: PaneId, r: ResolvedLook, w: number, h: number, frameW: number, frameH: number): ViewTransform {
+  if (r.kind === 'work') return workView(w, h, frameW, frameH);
+  return pane === 'render' ? useEditor.getState().view : useView3d.getState().workPaneView;
+}
+
+function setPaneView(pane: PaneId, fn: (v: ViewTransform) => ViewTransform) {
+  if (pane === 'render') useEditor.getState().setView(fn);
+  else useView3d.setState((s) => ({ workPaneView: fn(s.workPaneView) }));
+}
+
 export function paneFrameView(pane: PaneId, scene: EvaluatedScene, w: number, h: number): FrameView {
-  if (pane === 'work') {
-    return frameView(scene, w, h, workView(w, h, scene.settings.width, scene.settings.height), workCamera());
-  }
-  return frameView(scene, w, h, useEditor.getState().view);
+  const r = paneLook(pane, scene);
+  const view = paneView(pane, r, w, h, scene.settings.width, scene.settings.height);
+  if (r.kind === 'work') return frameView(scene, w, h, view, workCamera());
+  return frameView(paneScene(pane, scene), w, h, view);
+}
+
+/** engine.renderFrame options for a pane (camera / look-through camera id / 2D view). */
+export function paneRenderOptions(pane: PaneId, w: number, h: number): Pick<RenderOptions, 'camera' | 'cameraId' | 'view'> {
+  const scene = currentScene();
+  const r = paneLook(pane, scene);
+  const view = paneView(pane, r, w, h, scene.settings.width, scene.settings.height);
+  if (r.kind === 'work') return { camera: workCamera(), view };
+  return { view, cameraId: r.followsShot ? undefined : r.id };
+}
+
+/** Short label of what a pane looks through, e.g. "Camera 2" or "Work camera". */
+export function lookLabel(r: ResolvedLook): string {
+  if (r.kind === 'work') return 'Work camera';
+  return cameraName(r.id);
+}
+
+export function cameraName(id: Id | undefined): string {
+  if (!id) return 'Default camera';
+  return docStore.doc.nodes.find((n) => n.id === id)?.name ?? 'camera';
 }
 
 /** Ray-cast a canvas pixel onto the active surface (silhouette fallback when it misses). */
@@ -77,12 +124,14 @@ interface NavState {
   kind: 'orbit' | 'pan' | 'dolly';
   x: number;
   y: number;
-  /** For render camera moves inside one gesture. */
-  camGesture: boolean;
+  /** The pane looks through the work (orbit) camera. */
+  workLook: boolean;
+  /** Render camera moved by this gesture (unlocked), else null (locked: the 2D view moves). */
+  camId: Id | null;
 }
 let nav: NavState | null = null;
 
-/** Render camera node shown in the render pane at the current frame. */
+/** Render camera node the cuts pick at the scene's frame (the shot camera). */
 export function renderCameraNode(scene: EvaluatedScene): CameraNode | undefined {
   return scene.camera?.node;
 }
@@ -97,12 +146,15 @@ function size(fv: FrameView): FrameSize {
 
 /** Start Alt navigation (or plain middle-drag in the work pane). Returns true when consumed. */
 export function navDown(pane: PaneId, e: PointerEvent, px: number, py: number): boolean {
-  const workPlain = pane === 'work' && e.button === 1 && !e.altKey;
-  if (!e.altKey && !workPlain) return false;
+  const r = paneLook(pane);
+  const workLook = r.kind === 'work';
+  // plain middle drag: the work pane (any camera) and any pane looking through the work camera
+  const plainMiddle = (pane === 'work' || workLook) && e.button === 1 && !e.altKey;
+  if (!e.altKey && !plainMiddle) return false;
   const kind: NavState['kind'] = e.button === 0 ? 'orbit' : e.button === 1 ? 'pan' : 'dolly';
-  const camGesture = pane === 'render' && !renderCamLocked() && !!currentScene().camera;
-  if (camGesture) docStore.beginGesture(kind === 'orbit' ? 'Tumble camera' : kind === 'pan' ? 'Track camera' : 'Dolly camera');
-  nav = { pane, kind, x: px, y: py, camGesture };
+  const camId = r.kind === 'camera' && r.id && !renderCamLocked() && !plainMiddle ? r.id : null;
+  if (camId) docStore.beginGesture(kind === 'orbit' ? 'Tumble camera' : kind === 'pan' ? 'Track camera' : 'Dolly camera');
+  nav = { pane, kind, x: px, y: py, workLook, camId };
   return true;
 }
 
@@ -116,43 +168,47 @@ export function navMove(px: number, py: number, fv: FrameView): void {
   const dx = px - n.x, dy = py - n.y;
   n.x = px;
   n.y = py;
-  if (n.pane === 'work') {
+  if (n.workLook) {
     useView3d.setState((s) => ({ work: moveOrbit(s.work, n.kind, dx, dy, fv) }));
-  } else if (n.camGesture) {
-    moveRenderCamera(n.kind, dx, dy, fv);
+  } else if (n.camId) {
+    moveRenderCamera(n.camId, n.kind, dx, dy, fv);
   } else {
-    const st = useEditor.getState();
     const sz = size(fv);
-    if (n.kind === 'pan') st.setView((v) => ({ ...v, panX: v.panX + dx, panY: v.panY + dy }));
-    else if (n.kind === 'dolly') st.setView((v) => zoomViewAt(v, Math.exp((dx - dy) * 0.005), sz.canvasW / 2, sz.canvasH / 2, sz));
-    else st.setView((v) => rotateViewAt(v, dx * 0.005, sz.canvasW / 2, sz.canvasH / 2, sz));
+    if (n.kind === 'pan') setPaneView(n.pane, (v) => ({ ...v, panX: v.panX + dx, panY: v.panY + dy }));
+    else if (n.kind === 'dolly') setPaneView(n.pane, (v) => zoomViewAt(v, Math.exp((dx - dy) * 0.005), sz.canvasW / 2, sz.canvasH / 2, sz));
+    else setPaneView(n.pane, (v) => rotateViewAt(v, dx * 0.005, sz.canvasW / 2, sz.canvasH / 2, sz));
   }
   requestRender();
 }
 
 export function navUp(): boolean {
   if (!nav) return false;
-  if (nav.camGesture) docStore.endGesture();
+  if (nav.camId) docStore.endGesture();
   nav = null;
   return true;
 }
 
 export function navWheel(pane: PaneId, e: WheelEvent, px: number, py: number, fv: FrameView): boolean {
   const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
-  if (pane === 'work') {
+  const r = paneLook(pane);
+  if (r.kind === 'work') {
     useView3d.setState((s) => ({ work: { ...s.work, distance: Math.max(1, s.work.distance / factor) } }));
     requestRender();
     return true;
   }
-  if (e.altKey && !renderCamLocked() && currentScene().camera) {
+  if (e.altKey && !renderCamLocked() && r.id) {
     docStore.beginGesture('Dolly camera');
-    moveRenderCamera('dolly', 0, (1 - factor) * 300, fv);
+    moveRenderCamera(r.id, 'dolly', 0, (1 - factor) * 300, fv);
     docStore.endGesture();
     requestRender();
     return true;
   }
-  void px;
-  void py;
+  if (pane === 'work') {
+    // work pane looking through a render camera: the wheel zooms its 2D view at the cursor
+    useView3d.setState((s) => ({ workPaneView: zoomViewAt(s.workPaneView, factor, px, py, fv.size) }));
+    requestRender();
+    return true;
+  }
   return false;
 }
 
@@ -166,14 +222,12 @@ function moveOrbit(o: OrbitCamera, kind: NavState['kind'], dx: number, dy: numbe
   return { ...o, target: add(o.target, add(scale(right, -dx * upp), scale(up, dy * upp))) };
 }
 
-/** Move the (unlocked) render camera node: tumble about the focus point, track, dolly. */
-function moveRenderCamera(kind: NavState['kind'], dx: number, dy: number, fv: FrameView): void {
+/** Move an (unlocked) render camera node: tumble about the focus point, track, dolly. */
+function moveRenderCamera(camId: Id, kind: NavState['kind'], dx: number, dy: number, fv: FrameView): void {
   const scene = currentScene();
-  const cam = scene.camera;
-  if (!cam) return;
-  const node = docStore.doc.nodes.find((n) => n.id === cam.node.id) as CameraNode | undefined;
-  if (!node) return;
-  const W = cam.world as M4;
+  const node = docStore.doc.nodes.find((n) => n.id === camId) as CameraNode | undefined;
+  const W = scene.worldMatrices.get(camId) as M4 | undefined;
+  if (!node || !W) return;
   const pos = getTranslation(W);
   const fwd = scale(axisOf(W, 2), -1);
   const focus = Math.max(1, (node.focusDistance as number) || 1000);
@@ -231,12 +285,13 @@ export function frameWork(ids: Id[] | 'all'): boolean {
   return true;
 }
 
-/** F / A in the render pane: fit the 2D view to the selection (the camera does not move). */
-export function frameRenderView(ids: Id[] | 'all', canvasW: number, canvasH: number): boolean {
+/** F / A in a pane looking through a render camera: fit the pane's 2D view to the selection (the camera does not move). */
+export function frameRenderView(ids: Id[] | 'all', canvasW: number, canvasH: number, pane: PaneId = 'render'): boolean {
   const scene = currentScene();
   const pts = framingPoints(scene, ids);
   if (!pts.length) return false;
-  const base = frameView(scene, canvasW, canvasH, identityView(), sceneCamera(scene));
+  const ps = paneScene(pane, scene);
+  const base = frameView(ps, canvasW, canvasH, identityView(), sceneCamera(ps));
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) {
     const c = worldToCanvas(p, base.vp, base.size);
@@ -247,16 +302,16 @@ export function frameRenderView(ids: Id[] | 'all', canvasW: number, canvasH: num
   const w = Math.max(20, x1 - x0), h = Math.max(20, y1 - y0);
   const zoom = Math.min(64, Math.max(0.05, Math.min(canvasW / w, canvasH / h) * 0.8));
   const cx = (x0 + x1) / 2 - canvasW / 2, cy = (y0 + y1) / 2 - canvasH / 2;
-  useEditor.getState().setView({ ...identityView(), zoom, panX: -cx * zoom, panY: -cy * zoom });
+  setPaneView(pane, () => ({ ...identityView(), zoom, panX: -cx * zoom, panY: -cy * zoom }));
   requestRender();
   return true;
 }
 
 // ---------------------------------------------------------------- follow-view page
 
-/** Camera shown by a pane. */
+/** Camera shown by a pane (its look-through choice). */
 export function paneCamera(pane: PaneId, scene: EvaluatedScene): CameraState {
-  return pane === 'work' ? workCamera() : sceneCamera(scene);
+  return paneLook(pane, scene).kind === 'work' ? workCamera() : sceneCamera(paneScene(pane, scene));
 }
 
 const viewKey = (cam: CameraState) => Array.from(cam.world).map((v) => v.toFixed(3)).join(',');
