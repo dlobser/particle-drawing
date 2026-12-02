@@ -43,6 +43,12 @@ export interface EvaluatedScene {
    * `scene/hierarchy.ts` strokeParentMatrix). Use this instead of `worldMatrices.get(stroke.surface)`.
    */
   strokeParentWorld(stroke: Stroke): mat4;
+  /** Evaluated (keyed) layers by document index (scene expanders: tweens). */
+  layers?: Layer[];
+  /** Every evaluated stroke by id, visible or not (keyed copies). */
+  strokeById?: Map<Id, Stroke>;
+  /** Model matrix of any evaluated stroke (surface world x group x own transform). */
+  strokeModel?(stroke: Stroke): mat4;
 }
 
 /** A value shown in place of the evaluated one (an edited-but-not-keyed property). */
@@ -238,6 +244,9 @@ export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
 
   const strokeParentWorld = (s: Stroke) => hierarchy.strokeParentWorld(s);
   const scene: EvaluatedScene = { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()), strokeParentWorld };
+  scene.layers = doc.layers.map((l) => pick(l));
+  scene.strokeById = strokeById;
+  scene.strokeModel = (s: Stroke) => hierarchy.strokeModel(s);
   for (const expand of sceneExpanders) expand(scene, doc);
   return scene;
 }

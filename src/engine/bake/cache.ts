@@ -60,7 +60,9 @@ export class BakeCache {
     const timeDep = mods.some((m) => (typeof m.timeDependent === 'function' ? m.timeDependent(es.stroke, ctx) : !!m.timeDependent));
     let e = this.entries.get(id);
     // animated strokes re-bake only when a keyed bake input changed (transform / reveal / dash never do)
-    const fingerprint = es.animated ? bakeFingerprint(es.stroke, bakeAffectingTrackPaths(ctx.doc, ctx.scene).get(id)) : '';
+    let fingerprint = es.animated ? bakeFingerprint(es.stroke, bakeAffectingTrackPaths(ctx.doc, ctx.scene).get(id)) : '';
+    // computed strokes (tween in-betweens, morphs: core/tween) carry a hash of their computed shape
+    if (typeof es.stroke.__bakeKey === 'string') fingerprint += `|bk:${es.stroke.__bakeKey}`;
     if (e && !this.dirty.has(id) && !timeDep && e.fingerprint === fingerprint) {
       // copies are cheap matrices: refresh every frame so moving/keying a frame node needs no re-bake
       if (e.baked.copies.length || mods.some((m) => m.copies)) e.baked.copies = mods.flatMap((m) => m.copies?.(es.stroke, ctx) ?? []);

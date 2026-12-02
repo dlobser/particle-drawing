@@ -127,8 +127,6 @@ describe('layer tween (option 3)', () => {
   });
 
   it('pairing is stored by id and survives reordering strokes', () => {
-    const A = [stroke(line(0, 0, 10, 0), { id: 'a1' }), stroke(line(0, 50, 10, 50), { id: 'a2' })];
-    const B = [stroke(line(0, 0, 10, 0), { id: 'b1' }), stroke(line(0, 50, 10, 50), { id: 'b2' })];
     const stored = pairByOrder(['a1', 'a2'], ['b1', 'b2']);
     expect(stored).toEqual([['a1', 'b1'], ['a2', 'b2']]);
     // reorder B: established pairs hold
