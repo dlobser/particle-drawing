@@ -388,7 +388,7 @@ class WebGpuEngine implements Engine {
     this.context.configure({ device, format, alphaMode: 'premultiplied' });
     canvasOwners.set(canvas, this);
     device.addEventListener('uncapturederror', (e) => console.error('[engine] WebGPU error:', (e as GPUUncapturedErrorEvent).error.message));
-    void device.lost.then((info) => console.error('[engine] device lost:', info.message));
+    void device.lost.then((info) => info.reason !== 'destroyed' && console.error('[engine] device lost:', info.message));
 
     this.sprites = new SpriteAtlas(device);
     this.sprites.onLoaded = () => {

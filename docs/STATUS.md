@@ -93,8 +93,54 @@ Checked in the app with synthetic pen events and pixel/sample readbacks (the age
   Not verified: open / wrap boundaries and MacCormack in the app (unit-tested on CPU only), keyed settings during a run
   in the app (path shared with evaluateScene), large (1024) grids.
 
+## Performance (2026-12-02)
+**This machine has an NVIDIA RTX 40-series (Lovelace) GPU, but the Claude browser pane runs WebGPU on the Intel
+Xe (gen-12lp).** Chrome logs: "The powerPreference option is currently ignored when calling requestAdapter() on
+Windows" (crbug.com/369219127), so the engine's `powerPreference: 'high-performance'` request does not help there.
+**Force the discrete GPU:** Windows Settings > System > Display > Graphics > find (or Browse to) chrome.exe / msedge.exe
+> Options > High performance > Save, then quit the browser completely and reopen it. Check the status strip (`GPU ...`)
+or Help > About Particle Drawing for the adapter in use (also logged as `[engine] WebGPU adapter: ...`). Headless
+Chrome on this machine picks the NVIDIA GPU by itself.
+
+What changed (details in ARCHITECTURE.md "Dot pre-pass", "Automatic image cache"):
+- **Automatic image cache** (`engine/tilecache/`): unchanged strokes draw from cached per-layer run images, only
+  changing strokes live; a new stroke is folded into the image under it incrementally after 400 ms; Look edits
+  un-bake only that Look's strokes; pan/zoom/rotate re-use images and refine when idle; playback caches each frame
+  (512 MB LRU). Status strip: `Cache cached/total`, hover for hits/renders/memory, click to tint cached (green) vs
+  live (red) strokes. Replaces layer Auto bake on the canvas; manual bakes unchanged; file renders never use it.
+- **Dot pre-pass** (`engine/dotpass/`): a compute shader evaluates each dot once; pixel hashes unchanged.
+- **Onion ghosts** re-use their images while the view moves.
+- Adapter request, adapter name in the status strip and Help > About, GPU timestamp frame timer (`GPU x ms`).
+
+Measured with `src/engine/dotpass/bench.ts` (1920x1080, synthetic wave strokes, separate engine; ms per frame =
+render + wait for the GPU, frames one at a time; "live" = every dot every frame, no caches; "before" = layer Auto
+bake off, its default). Intel numbers vary ~15% between runs (other processes share the GPU):
+
+| Scene (1920x1080) | Intel Xe before | Intel Xe after | RTX 40 before | RTX 40 after |
+|---|---|---|---|---|
+| 1M dots, all live | 54-70 ms | 33 ms | 6.7 ms | 4.7 ms |
+| 2M dots, all live | 104-122 ms | 57-70 ms | 8.7 ms (2.2 queued) | 4.8 ms (1.9 queued) |
+| 2M dots, still frame | 104 ms | 4.2 ms | 8.7 ms | 2.0 ms |
+| 2M dots, pan or zoom every frame | 33 ms (30% LOD) | 3.9 ms | - | 2.4-3.6 ms |
+| 2M dots + pen stroke being drawn | ~104 ms | 4.1 ms | - | 4.7 ms |
+| 2M dots, one stroke edited every frame | ~35 ms (every dot at 30% LOD) | 4.3 ms | - | 6.0 ms |
+| 2M dots, playback (held drawing) | 104 ms | 3.8-4.0 ms | - | 3.5 ms |
+| 2M dots, playback, boil grain: loop 1 / loop 2 | 104 ms | 72 / 3.9 ms | - | 5.7 / 3.7 ms |
+| First frame (CPU curve bake of 100 strokes + one image) | - | 57 ms | - | 98 ms |
+
+Remaining bottleneck, Intel Xe, everything live (2M dots): the per-dot pre-pass (~40 ms, ALU/latency in the dot
+evaluation: noise, sample interpolation, profile tables) then ~12 ms of quad drawing; not fill (the same scene at
+320x180 costs the same). CPU per frame is ~0.7 ms (1-2 ms while a stroke is edited). Cached frames are a few
+full-canvas composites (~1-3 ms GPU). Not done: half-resolution / point paths for sub-1.5 px dots and overdraw caps
+(measured not fill-bound, so no gain expected here), f16 dot storage, overlap-aware run splitting (a Look used by
+every other stroke leaves most strokes live while it is edited, at 30% level of detail).
+
+Bench from the dev server console: `const b = await import('/src/engine/dotpass/bench.ts'); b.formatBench(await
+b.benchInPage(b.createDocument(), { strokes: 100 }))` (100 strokes = 2M dots; `b.particlePath.mode = 'vertex'` for
+the old path; `scenarios: ['live','still','pan','zoom','drawing','edit','play','cold']`, `boil: true`).
+
 ## Not started (next wave)
-1. Performance: 2M dots measured at ~90 ms/frame on an Intel Xe integrated GPU (target 16 ms). Check the browser is using the discrete GPU if there is one; build a compute pre-pass that evaluates each dot once instead of per vertex.
+1. Performance: done 2026-12-02, see "Performance" above. Left: live drawing of millions of changing dots on an integrated GPU (orbiting, a Look used by everything being edited).
 2. (Fluid: built 2026-12-02, see below.)
 3. ~~Audio editing, audio signals, drivers and expressions~~: built (see below).
 4. Forge node (`src/forge-node`): spec `forge`. Engine depth and stroke-id passes are needed first.
