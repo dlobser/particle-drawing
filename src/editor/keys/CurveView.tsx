@@ -11,6 +11,7 @@
 import { useSharedKeyAxis } from '../frames/timeView';
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '../../core';
+import { drivenValueAt, isDriven } from '../../core/drivers';
 import { evaluateTrackObject, EXTRAPOLATIONS, keySlope, type Extrapolation, type Keyframe, type TrackLike } from '../../curves/keyframes';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
@@ -134,6 +135,14 @@ export function CurveView() {
       if (buf?.length) plot(g, size.w, (t) => valToY(c, getV(evaluateTrackObject({ ...tl, keys: buf }, t)!, c.comp)), axis, 'rgba(180,180,180,0.45)', [4, 4]);
       if (!c.track.keys.length) continue;
       plot(g, size.w, (t) => valToY(c, getV(evaluateTrackObject(tl, t)!, c.comp)), axis, c.track.mute ? 'rgba(150,150,150,0.5)' : c.color);
+      // driven result over the keyed curve (spec "drivers": a second, lighter curve)
+      if (isDriven(docStore.doc, c.track.target, c.track.path)) {
+        const dd = docStore.doc;
+        plot(g, size.w, (t) => {
+          const r = drivenValueAt(dd, c.track.target, c.track.path, t).value;
+          return typeof r === 'number' ? valToY(c, r) : valToY(c, getV(evaluateTrackObject(tl, t)!, c.comp));
+        }, axis, 'rgba(201,160,255,0.6)');
+      }
       if (ks.speedOverlay) {
         const eps = 0.05;
         plot(g, size.w, (t) => H - 4 - Math.abs(getV(evaluateTrackObject(tl, t + eps)!, c.comp) - getV(evaluateTrackObject(tl, t - eps)!, c.comp)) / (2 * eps) * vax.ppv * 4, axis, 'rgba(255,255,255,0.35)', [2, 3]);
