@@ -27,8 +27,8 @@ export type WorkspaceLayout = Record<DockAreaId, AreaLayout>;
  */
 export function defaultLayout(ws: WorkspaceId): WorkspaceLayout {
   const right: Record<WorkspaceId, string> = { draw: 'brush', edit: 'outliner', animate: 'inspector', render: 'cameras' };
-  // Draw: tall enough for the Frames toolbar, ruler and a few layer rows at 900 px window height
-  const bottom: Record<WorkspaceId, number> = { draw: 200, edit: 220, animate: 320, render: 160 };
+  // Draw: tall enough for the two-row Frames toolbar, range bar, ruler and three layer rows at 900 px
+  const bottom: Record<WorkspaceId, number> = { draw: 264, edit: 220, animate: 320, render: 160 };
   return {
     left: { size: 240, collapsed: false },
     right: { size: ws === 'draw' ? 300 : 320, collapsed: false, active: right[ws] },

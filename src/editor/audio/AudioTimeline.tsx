@@ -21,7 +21,7 @@ import { importAudioFile, isAudioFile, onAudioReady, pickAndImportAudio, removeA
 import { useFrames } from '../frames/framesState';
 import { setScrubbing } from '../frames/playback';
 import { drawPlayhead, drawRuler, type TimeAxis } from '../frames/ruler';
-import { rulerMarkers } from '../frames/timeView';
+import { rulerMarkers, useTimeArea, useTimeWheel } from '../frames/timeView';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { NumberField } from '../widgets/NumberField';
@@ -174,6 +174,10 @@ export function AudioTimeline() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
+  // shared time view: wheel over ruler / clips zooms at the cursor (Shift pans); the heads scroll tracks
+  const timeRef = useRef<HTMLDivElement>(null);
+  useTimeArea(timeRef);
+  useTimeWheel(timeRef, 'audio');
   const snapLine = useRef<number | null>(null);
   const drawRef = useRef<() => void>(() => {});
   const [dropHint, setDropHint] = useState(false);
@@ -469,6 +473,7 @@ export function AudioTimeline() {
       onDrop={(e) => void onDrop(e)}
     >
       <div className="pda-bar">
+        <span className="pda-group">
         <button className="pd-btn" title="Import a sound as a new track (WAV, MP3, OGG); or drop files onto the timeline" onClick={pickAndImportAudio}>♪+</button>
         <button className="pd-btn" title="New empty audio track" onClick={() => newTrackOp()}>+ Track</button>
         <button className="pd-btn" title="Split at the playhead (S)" onClick={splitAtPlayheadOp}>Split</button>
@@ -478,6 +483,7 @@ export function AudioTimeline() {
           <input type="checkbox" checked={snap} onChange={(e) => useAudioUi.getState().set({ snap: e.target.checked })} /> Snap
         </label>
         <button className="pd-btn" title="Drop a marker at the playhead (Shift+M): tap in time with playback" onClick={tapMarkerOp}>Tap ◆</button>
+        </span>
         <span className="pda-sep" />
         <ClipBar />
       </div>
@@ -486,7 +492,7 @@ export function AudioTimeline() {
           <div style={{ height: RULER_H }} />
           {rows.map((r) => (r.kind === 'track' ? <TrackHeader key={r.track.id} track={r.track} lanes={!!lanes[r.track.id]} /> : <LaneHeader key={r.track.id + r.signal} track={r.track} signal={r.signal} />))}
         </div>
-        <div className="pda-canvases">
+        <div className="pda-canvases" ref={timeRef}>
           <canvas ref={rulerRef} className="pda-ruler"
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -504,13 +510,6 @@ export function AudioTimeline() {
           />
           <canvas ref={canvasRef} tabIndex={0} className="pda-canvas" style={{ height: totalH }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onKeyDown={onKey}
-            onWheel={(e) => {
-              const fs = useFrames.getState();
-              if (e.ctrlKey) {
-                const ppf = Math.min(200, Math.max(0.5, fs.pxPerFrame * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-                fs.setPrefs({ pxPerFrame: ppf });
-              } else useFrames.setState({ scrollX: Math.max(-10, fs.scrollX + (e.deltaY + e.deltaX) / fs.pxPerFrame / 2) });
-            }}
           />
           {dropHint ? <div className="pda-drop">Drop sound files: onto a track to add clips, below the tracks for a new track</div> : null}
         </div>

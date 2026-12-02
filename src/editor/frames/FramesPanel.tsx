@@ -3,7 +3,7 @@
  * time ruler with markers and in/out marks, playhead, playback and onion-skin controls, audio rows
  * with waveforms. The cell area and ruler are canvas-drawn.
  */
-import { rulerMarkers } from './timeView';
+import { rulerMarkers, useTimeArea, useTimeWheel } from './timeView';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Layer } from '../../core';
 import { LAYER_BEHAVIORS, LAYER_COLOR_TAGS } from '../../core/properties/frames.props';
@@ -61,6 +61,9 @@ function Toolbar({ onToggleOnionPop }: { onToggleOnionPop(): void }) {
   const o = f.onion;
   return (
     <div className="pdf-toolbar">
+      {/* row 1: transport, frame, loop / range / marks, fps and length. Row 2: onion, drawings, layers.
+          Each row wraps between its groups (never inside one) when the panel is narrow. */}
+      <div className="pdf-row">
       <div className="pdf-group">
         <Btn title="First frame / in mark (Home)" onClick={() => ops.goToEdge('start')}>⏮</Btn>
         <Btn title="Previous drawing (Alt+Left)" onClick={() => ops.stepDrawingOp(-1)}>⟨</Btn>
@@ -109,6 +112,8 @@ function Toolbar({ onToggleOnionPop }: { onToggleOnionPop(): void }) {
           <NumberField value={s.frames} min={1} integer onChange={(v, ph) => ph !== 'change' && ph !== 'start' && ops.setProjectFrames(v)} title="Frame count" />
         </div>
       </div>
+      </div>
+      <div className="pdf-row">
       <div className="pdf-group">
         <Btn title="Onion skin on/off (O)" on={o.enabled} onClick={() => f.setOnion({ enabled: !o.enabled })}>Onion</Btn>
         <Btn title="Fewer back (Alt+-)" onClick={() => f.setOnion({ prev: o.prev - 1 })}>−</Btn>
@@ -136,6 +141,7 @@ function Toolbar({ onToggleOnionPop }: { onToggleOnionPop(): void }) {
         <Btn title="Merge layer down" onClick={ops.mergeDownOp}>Merge</Btn>
         <Btn title="Delete layer" onClick={() => ops.deleteLayerOp()}>Del</Btn>
         <Btn title="Import audio (WAV, MP3, OGG)" onClick={pickAndImportAudio}>♪+</Btn>
+      </div>
       </div>
     </div>
   );
@@ -451,6 +457,7 @@ export function FramesPanel() {
   const rulerRef = useRef<HTMLCanvasElement>(null);
   const cellsRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const rulerWrapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const drawRef = useRef<() => void>(() => {});
   const rowList = rows();
@@ -481,6 +488,10 @@ export function FramesPanel() {
     };
   }, []);
   useEffect(() => drawRef.current(), [revision, rowList.length]);
+  // shared time view: the range bar lines up with the cells; wheel over ruler / cells zooms at the cursor
+  useTimeArea(wrapRef);
+  useTimeWheel(rulerWrapRef, 'frames');
+  useTimeWheel(wrapRef, 'frames');
 
   const axis = (): TimeAxis => ({ scrollX: useFrames.getState().scrollX, pxPerFrame: useFrames.getState().pxPerFrame });
 
@@ -833,22 +844,6 @@ export function FramesPanel() {
     ops.newDrawingOp();
   };
 
-  const onWheel = (e: React.WheelEvent) => {
-    const fs = useFrames.getState();
-    if (e.ctrlKey || e.metaKey) {
-      const c = cellsRef.current!;
-      const [x] = local(e, c);
-      const at = x / fs.pxPerFrame + fs.scrollX;
-      const ppf = Math.max(2, Math.min(60, fs.pxPerFrame * Math.exp(-e.deltaY * 0.0015)));
-      fs.setPrefs({ pxPerFrame: ppf });
-      useFrames.setState({ scrollX: Math.max(0, at - x / ppf) });
-      e.preventDefault();
-    } else if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-      const dx = (e.shiftKey ? e.deltaY : e.deltaX) / fs.pxPerFrame;
-      useFrames.setState({ scrollX: Math.max(0, fs.scrollX + dx) });
-    }
-  };
-
   // keep the playhead visible while playing / stepping
   useEffect(
     () =>
@@ -885,12 +880,12 @@ export function FramesPanel() {
     <div className="pdf-root">
       <Toolbar onToggleOnionPop={() => setPop((v) => !v)} />
       {pop && <OnionPop onClose={() => setPop(false)} />}
-      <div className="pdf-body" onWheel={onWheel}>
+      <div className="pdf-body">
         <div className="pdf-grid">
           <div className="pdf-corner">
             <span className="pdf-label">Layers</span>
           </div>
-          <div className="pdf-ruler-wrap">
+          <div className="pdf-ruler-wrap" ref={rulerWrapRef}>
             <canvas
               ref={rulerRef}
               onPointerDown={onRulerDown}

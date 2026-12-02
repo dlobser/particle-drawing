@@ -1,6 +1,7 @@
 /* Audio tab of the Timeline (AudioTimeline.tsx) */
 .pda { display: flex; flex-direction: column; height: 100%; min-height: 0; position: relative; }
 .pda-bar { display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-bottom: 1px solid var(--pd-border); flex-wrap: wrap; font-size: 11px; }
+.pda-group { display: inline-flex; flex: none; align-items: center; gap: 4px; }
 .pda-sep { width: 1px; height: 18px; background: var(--pd-border); margin: 0 4px; }
 .pda-field { display: inline-flex; align-items: center; gap: 3px; color: var(--pd-muted); font-size: 11px; }
 .pda-body { flex: 1; min-height: 0; display: flex; overflow: auto; }

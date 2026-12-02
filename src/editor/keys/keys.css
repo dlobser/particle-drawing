@@ -1,6 +1,9 @@
 /* Dope sheet, curve view, key buttons and the Animate On dialog. */
 .pd-keys { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.pd-keys-toolbar { display: flex; flex-wrap: nowrap; overflow-x: auto; flex: none; align-items: center; gap: 4px; padding: 3px 6px; border-bottom: 1px solid var(--pd-border); }
+.pd-keys-toolbar { display: flex; flex-wrap: wrap; flex: none; align-items: center; gap: 4px 6px; padding: 3px 6px; border-bottom: 1px solid var(--pd-border); }
+/* a toolbar group: stays on one line, the toolbar wraps between groups so every control is visible */
+.pd-tgroup { display: inline-flex; flex: none; align-items: center; gap: 4px; padding-right: 6px; border-right: 1px solid var(--pd-border); }
+.pd-tgroup:last-child { border-right: 0; }
 .pd-keys-toolbar button, .pd-animon button { background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 3px; padding: 1px 7px; cursor: pointer; min-height: 22px; }
 .pd-keys-toolbar button:hover, .pd-animon button:hover { border-color: var(--pd-accent); }
 .pd-keys-toolbar label { display: inline-flex; align-items: center; gap: 3px; color: var(--pd-muted); }

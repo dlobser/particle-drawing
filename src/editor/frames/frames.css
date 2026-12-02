@@ -1,8 +1,10 @@
 /* Frames panel (timeline). Prefixed pdf- to stay out of other panels' way. */
 /* fills the Timeline tab body exactly (a negative margin here was clipped by that body: toolbar cut off) */
 .pdf-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-/* one row that scrolls sideways: a wrapped second row ate the whole thin Draw strip (no layer rows left) */
-.pdf-toolbar { display: flex; flex-wrap: nowrap; flex: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; align-items: center; gap: 4px 6px; padding: 4px 6px; border-bottom: 1px solid var(--pd-border); background: var(--pd-panel); }
+/* every button visible, no sideways scrolling: two rows of groups (.pdf-row) that wrap between groups
+   (never inside one); more rows only when the panel is very narrow. The body below takes what is left. */
+.pdf-toolbar { display: flex; flex-wrap: wrap; flex: none; align-items: center; gap: 4px 12px; padding: 4px 6px; border-bottom: 1px solid var(--pd-border); background: var(--pd-panel); }
+.pdf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .pdf-group { flex: none; display: flex; align-items: center; gap: 3px; padding-right: 6px; border-right: 1px solid var(--pd-border); }
 .pdf-group:last-child { border-right: 0; }
 .pdf-btn { min-width: 24px; height: 22px; padding: 0 5px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 4px; cursor: pointer; font-size: 11px; line-height: 1; }
@@ -37,3 +39,23 @@
 .pdf-step { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--pd-muted); }
 .pdf-step input[type='number'] { width: 30px; padding: 0; background: var(--pd-bg); border: 1px solid var(--pd-border); border-radius: 3px; color: var(--pd-text); font-size: 10px; text-align: center; }
 .pdf-step.pdf-override input[type='number'] { border-color: var(--pd-key); }
+
+/* Range bar (RangeBar.tsx): whole project track, visible-range thumb with pen-sized end handles */
+.pdr { flex: none; display: flex; align-items: center; height: 22px; border-top: 1px solid var(--pd-border); background: var(--pd-panel); user-select: none; touch-action: none; }
+.pdr-gutter { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px; box-sizing: border-box; overflow: hidden; white-space: nowrap; }
+.pdr-fit { height: 18px; }
+.pdr-fit:disabled { opacity: 0.45; cursor: default; }
+.pdr-info { color: var(--pd-muted); font-size: 10px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.pdr-track { position: relative; flex: none; height: 16px; background: var(--pd-bg); border: 1px solid var(--pd-border); border-radius: 4px; box-sizing: border-box; cursor: pointer; }
+.pdr-tick { position: absolute; top: 2px; bottom: 2px; width: 1px; pointer-events: none; opacity: 0.55; }
+.pdr-playhead { background: #ff5a4f; width: 2px; margin-left: -1px; opacity: 0.8; }
+.pdr-in, .pdr-out { background: #5a96ff; }
+.pdr-marker { background: var(--pd-key, #f2b33d); opacity: 0.4; }
+.pdr-thumb { position: absolute; top: 0; bottom: 0; box-sizing: border-box; background: rgba(120,160,220,0.22); border: 1px solid rgba(140,180,240,0.6); border-radius: 3px; cursor: grab; }
+.pdr-thumb:active { cursor: grabbing; }
+.pdr-thumb.pdr-whole { background: rgba(120,160,220,0.12); }
+.pdr-handle { position: absolute; top: 0; bottom: 0; background: rgba(160,195,245,0.35); cursor: ew-resize; }
+.pdr-handle::after { content: ''; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-left: 1px solid rgba(255,255,255,0.55); border-right: 1px solid rgba(255,255,255,0.55); width: 1px; }
+.pdr-handle:hover { background: var(--pd-accent, #4a9eff); }
+.pdr-left { left: 0; border-radius: 2px 0 0 2px; }
+.pdr-right { right: 0; border-radius: 0 2px 2px 0; }

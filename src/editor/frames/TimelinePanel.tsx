@@ -1,7 +1,8 @@
 /**
  * The Timeline panel (spec "workspace"): three tabs - Frames, Dope sheet, Curves - sharing one time
  * ruler, playhead and zoom/scroll (frames/timeView.ts). The active tab is remembered per workspace
- * (Draw opens on Frames, Animate on the Dope sheet).
+ * (Draw opens on Frames, Animate on the Dope sheet). The range bar at the bottom (RangeBar.tsx) pans and
+ * zooms that shared view in every tab; the wheel mapping is frames/timeZoom.ts wheelAction.
  */
 import { create } from 'zustand';
 import { AudioTimeline } from '../audio/AudioTimeline';
@@ -10,6 +11,7 @@ import { DopeSheet } from '../keys/DopeSheet';
 import { useEditor } from '../state/editorStore';
 import type { WorkspaceId } from '../state/workspaces';
 import { FramesPanel } from './FramesPanel';
+import { RangeBar } from './RangeBar';
 
 export type TimelineTab = 'frames' | 'dopesheet' | 'curves' | 'audio';
 
@@ -48,7 +50,7 @@ export function TimelinePanel() {
   const tab = useTimelineTabs((s) => s.tabs[ws]) ?? DEFAULTS[ws];
   const Body = tab === 'dopesheet' ? DopeSheet : tab === 'curves' ? CurveView : tab === 'audio' ? AudioTimeline : FramesPanel;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+    <div className="pd-timeline" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div className="pd-tabs" role="tablist" style={{ borderBottom: '1px solid var(--pd-border)', paddingTop: 2 }}>
         {TABS.map((t) => (
           <button
@@ -66,6 +68,7 @@ export function TimelinePanel() {
       <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' }}>
         <Body />
       </div>
+      <RangeBar />
     </div>
   );
 }

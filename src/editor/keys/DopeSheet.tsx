@@ -5,12 +5,12 @@
  * drag keys to move (snaps to frames, keys, markers and the playhead; hold Shift while dragging to
  * invert snapping); Alt-drag duplicates; the selection box's side handles scale timing about the
  * other end (Ctrl: about the playhead). Summary dots select/move every key beneath on that frame.
- * Ruler: click/drag to scrub. Wheel scrolls rows, Ctrl+wheel zooms time, Shift+wheel pans time,
- * middle-drag pans. Keys: Delete, arrows nudge (Shift x10), Ctrl+C/X/V, Ctrl+Shift+V paste replace,
+ * Ruler: click/drag to scrub. Wheel over the ruler / keys zooms time at the cursor (Ctrl+wheel and
+ * trackpad pinch too), Shift+wheel pans time, wheel over the row names scrolls rows; middle-drag pans. Keys: Delete, arrows nudge (Shift x10), Ctrl+C/X/V, Ctrl+Shift+V paste replace,
  * Ctrl+Alt+V paste reversed, Ctrl+D duplicate, Ctrl+A select all, F frame selection, Home frame all,
  * M toggle a local snap marker at the playhead (project markers from the Frames panel also snap).
  */
-import { useSharedKeyAxis } from '../frames/timeView';
+import { useSharedKeyAxis, useTimeArea, useTimeWheel } from '../frames/timeView';
 import { useEffect, useRef, useState } from 'react';
 import './keys.css';
 import type { Track } from '../../core';
@@ -23,7 +23,7 @@ import { useKeys } from './keyStore';
 import { buildRows, keyColor, keyTimes, type Row } from './model';
 import { duplicateKeys, moveKeys, scaleKeys, tracksEdit } from './ops';
 import {
-  drawFrameGrid, drawPlayhead, drawRuler, fitCanvas, frameToX, readColors, snapFrame, xToFrame, zoomAxis, type TimeAxis,
+  drawFrameGrid, drawPlayhead, drawRuler, fitCanvas, frameToX, readColors, snapFrame, xToFrame, type TimeAxis,
 } from './timeRuler';
 
 const ROW_H = 20;
@@ -59,6 +59,8 @@ export function DopeSheet() {
   const drag = useRef<Drag | null>(null);
   const [, force] = useState(0);
   const dots = useRef<{ row: Row; dots: Dot[] }[]>([]);
+  useTimeArea(wrapRef);
+  useTimeWheel(wrapRef, 'dopesheet');
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -319,11 +321,9 @@ export function DopeSheet() {
     e.stopPropagation();
   };
 
+  // wheel over the row names scrolls rows (the time area's wheel is frames/timeView.ts useTimeWheel)
   const onWheel = (e: React.WheelEvent) => {
-    const [x] = local(e, e.currentTarget);
-    if (e.ctrlKey) setAxis(zoomAxis(axis, x, e.deltaY < 0 ? 1.15 : 1 / 1.15));
-    else if (e.shiftKey) setAxis({ ...axis, start: axis.start + (e.deltaY / axis.ppf) * 0.5 });
-    else setScroll((s) => Math.max(0, Math.min(Math.max(0, rows.length * ROW_H - contentH + ROW_H), s + e.deltaY * 0.5)));
+    setScroll((s) => Math.max(0, Math.min(Math.max(0, rows.length * ROW_H - contentH + ROW_H), s + e.deltaY * 0.5)));
   };
 
   // ruler scrub
@@ -355,12 +355,15 @@ export function DopeSheet() {
   return (
     <div className="pd-keys">
       <div className="pd-keys-toolbar">
+        <span className="pd-tgroup">
         <label title="Auto key: changing an animated property sets a key"><input type="checkbox" checked={ks.autoKey} onChange={(e) => ks.set({ autoKey: e.target.checked })} /> Auto key</label>
         <label title="Auto key also keys properties that are not animated yet"><input type="checkbox" checked={ks.autoKeyAll} onChange={(e) => ks.set({ autoKeyAll: e.target.checked })} /> any</label>
-        <span className="pd-sep" />
+        </span>
+        <span className="pd-tgroup">
         <label title="Snap to frames, keys, markers and playhead (hold Shift while dragging to invert)"><input type="checkbox" checked={ks.snap} onChange={(e) => ks.set({ snap: e.target.checked })} /> Snap</label>
         <label title="Ripple: moving or scaling keys pushes later keys along"><input type="checkbox" checked={ks.ripple} onChange={(e) => ks.set({ ripple: e.target.checked })} /> Ripple</label>
-        <span className="pd-sep" />
+        </span>
+        <span className="pd-tgroup">
         <button onClick={() => copySelectedKeys()} title="Copy (Ctrl+C)">Copy</button>
         <button onClick={() => pasteAtPlayhead()} title="Paste at playhead (Ctrl+V)">Paste</button>
         <select className="pd-select" value="" onChange={(e) => {
@@ -376,16 +379,19 @@ export function DopeSheet() {
           <option value="objects">Paste onto selected objects</option>
         </select>
         <button onClick={deleteSelectedKeys} title="Delete keys (Delete)">Delete</button>
-        <span className="pd-sep" />
+        </span>
+        <span className="pd-tgroup">
         <button onClick={() => staggerSelected(stagger)} title="Offset the selected keys of each object by N frames, in selection order">Stagger</button>
         <input className="pd-num-small" type="number" value={stagger} onChange={(e) => setStagger(Number(e.target.value) || 0)} title="Frames per object" />
-        <span className="pd-sep" />
+        </span>
+        <span className="pd-tgroup">
         <button onClick={() => ks.set({ pinned: [...new Set([...ks.pinned, ...useEditor.getState().selection])] })} title="Keep the selected objects in the dope sheet">Pin</button>
         <button onClick={() => ks.set({ pinned: [] })} title="Unpin all">Unpin</button>
         <input className="pd-text pd-keys-filter" placeholder="Filter properties" value={ks.filter} onChange={(e) => ks.set({ filter: e.target.value })} />
         <label title="Show only the selected (and pinned) objects; off lists every animated object"><input type="checkbox" checked={ks.onlySelected} onChange={(e) => ks.set({ onlySelected: e.target.checked })} /> Only selected</label>
         <label title="Hide objects that have no keys"><input type="checkbox" checked={ks.onlyKeyed} onChange={(e) => ks.set({ onlyKeyed: e.target.checked })} /> Only keyed</label>
         <button onClick={frameAll} title="Frame all (Home)">All</button>
+      </span>
       </div>
       <div className="pd-keys-main">
         <div className="pd-keys-names" style={{ width: NAMES_W }}>
@@ -443,7 +449,6 @@ export function DopeSheet() {
             }}
             onPointerMove={(e) => drag.current?.kind === 'scrub' && scrubTo(e)}
             onPointerUp={() => (drag.current = null)}
-            onWheel={onWheel}
           />
           <canvas
             ref={canvasRef}
@@ -453,7 +458,6 @@ export function DopeSheet() {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onKeyDown={onKeyDown}
-            onWheel={onWheel}
           />
         </div>
       </div>

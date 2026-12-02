@@ -46,6 +46,9 @@ export interface FramesState extends FramesPrefs {
   clip: CellClip | null;
   /** First visible frame (timeline horizontal scroll). */
   scrollX: number;
+  /** Width (px) of the active tab's time area and its left offset in the Timeline panel (range bar, zoom limits). */
+  viewW: number;
+  viewLeft: number;
   setOnion(patch: Partial<OnionSettings>): void;
   setPrefs(patch: Partial<FramesPrefs>): void;
   setSelection(sel: CellSelection | null): void;
@@ -94,6 +97,8 @@ export const useFrames = create<FramesState>()((set, get) => ({
   selection: null,
   clip: null,
   scrollX: 0,
+  viewW: 0,
+  viewLeft: 0,
   setOnion(patch) {
     const o = { ...get().onion, ...patch };
     o.prev = Math.max(0, Math.min(MAX_ONION_STEPS, Math.round(o.prev)));

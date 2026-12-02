@@ -5,10 +5,11 @@
  * Drag keys to move (Shift locks to the dominant axis); drag tangent handles of selected keys
  * (broken keys move one side; weighted keys also change handle length); drag empty space to box
  * select, then the transform box's handles scale time (sides) or value (top/bottom), inside moves.
- * Double-click a curve inserts a key without changing its shape. Wheel zooms both axes,
- * Shift+wheel time only, Ctrl+wheel value only; middle-drag pans. A frame all, F frame selection.
+ * Double-click a curve inserts a key without changing its shape. Wheel zooms time at the cursor (as in
+ * every Timeline tab), Ctrl+wheel zooms values at the cursor, Shift+wheel pans time; wheel over the
+ * curve list scrolls it; middle-drag pans. A frame all, F frame selection.
  */
-import { useSharedKeyAxis } from '../frames/timeView';
+import { useSharedKeyAxis, useTimeArea, useTimeWheel } from '../frames/timeView';
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '../../core';
 import { drivenValueAt, isDriven } from '../../core/drivers';
@@ -68,6 +69,18 @@ export function CurveView() {
   const drag = useRef<Drag | null>(null);
   const handles = useRef<Handle[]>([]);
   const [, force] = useState(0);
+  useTimeArea(wrapRef);
+  // wheel: time zoom / Shift pan (shared mapping); Ctrl+wheel: value zoom about the value under the cursor
+  useTimeWheel(wrapRef, 'curves', (factor, e) => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const y = e.clientY - c.getBoundingClientRect().top;
+    setVax((va) => {
+      const v = va.top - y / va.ppv;
+      const ppv = Math.max(1e-4, va.ppv * factor);
+      return { ppv, top: v + y / ppv };
+    });
+  });
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -446,21 +459,6 @@ export function CurveView() {
     e.stopPropagation();
   };
 
-  const onWheel = (e: React.WheelEvent) => {
-    const [x, y] = local(e, e.currentTarget);
-    const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-    if (!e.ctrlKey) {
-      const t = xToFrame(axis, x);
-      const ppf = Math.min(200, Math.max(0.3, axis.ppf * f));
-      setAxis({ ppf, start: t - x / ppf });
-    }
-    if (!e.shiftKey) {
-      const v = vax.top - y / vax.ppv;
-      const ppv = Math.max(1e-4, vax.ppv * f);
-      setVax({ ppv, top: v + y / ppv });
-    }
-  };
-
   // ---- toolbar actions
   const sel = ks.selected;
   const op = (label: string, fn: (doc: typeof docStore.doc) => void) => sel.size && runKeyOp(label, fn);
@@ -486,6 +484,7 @@ export function CurveView() {
   return (
     <div className="pd-keys">
       <div className="pd-keys-toolbar">
+        <span className="pd-tgroup">
         <select className="pd-select" value="" title="Tangents of selected keys" onChange={(e) => { const v = e.target.value as TangentChoice; e.target.value = ''; if (v) op(`Tangents: ${v}`, (d) => setTangents(d, sel, v)); }}>
           <option value="">Tangent…</option>
           {(['auto', 'autoClamped', 'smooth', 'flat', 'linear', 'stepped', 'free', 'broken', 'unified', 'weighted', 'unweighted'] as const).map((m) => <option key={m} value={m}>{m}</option>)}
@@ -512,14 +511,16 @@ export function CurveView() {
           <option value="offset">Offset (amount)</option>
         </select>
         <input className="pd-num-small" type="number" step="0.01" value={param} onChange={(e) => setParam(Number(e.target.value))} title="Amount for curve tools" />
-        <span className="pd-sep" />
+        </span>
+        <span className="pd-tgroup">
         <label>F <input key={`t${first?.key.id}${first?.key.t}`} className="pd-num-small" defaultValue={first ? +first.key.t.toFixed(3) : ''} disabled={!first} onKeyDown={(e) => e.key === 'Enter' && setTyped('t', Number(e.currentTarget.value))} onBlur={(e) => setTyped('t', Number(e.currentTarget.value))} /></label>
         <label>V <input key={`v${first?.key.id}${String(first?.key.v)}`} className="pd-num-small" defaultValue={first ? +getV(first.key.v, firstComp).toFixed(4) : ''} disabled={!first} onKeyDown={(e) => e.key === 'Enter' && setTyped('v', Number(e.currentTarget.value))} onBlur={(e) => setTyped('v', Number(e.currentTarget.value))} /></label>
         <button title="Add a key at the playhead on every shown curve" onClick={() => {
           const ids = visibleTracks.map((r) => r.track!.id);
           runKeyOp('Key shown curves', (doc) => { for (const tr of doc.tracks) if (ids.includes(tr.id) && !tr.lock && tr.keys.length) insertKeyPreserving(tr, frame); });
         }}>Key all</button>
-        <span className="pd-sep" />
+        </span>
+        <span className="pd-tgroup">
         <select className="pd-select" value="" title="Before the first key" onChange={(e) => { const v = e.target.value as Extrapolation; e.target.value = ''; if (v) setExtrap('pre', v); }}>
           <option value="">Before…</option>
           {EXTRAPOLATIONS.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -528,7 +529,8 @@ export function CurveView() {
           <option value="">After…</option>
           {EXTRAPOLATIONS.map((m) => <option key={m} value={m}>{m}</option>)}
         </select>
-        <span className="pd-sep" />
+        </span>
+        <span className="pd-tgroup">
         <button title="Buffer: snapshot the shown curves" onClick={() => { const b = new Map(ks.buffer); for (const r of visibleTracks) b.set(r.track!.id, structuredClone(r.track!.keys)); ks.set({ buffer: b }); }}>Snapshot</button>
         <button title="Swap the shown curves with their buffer" onClick={() => {
           const b = new Map(ks.buffer);
@@ -545,11 +547,12 @@ export function CurveView() {
         <label title="Normalised view: every curve scaled to 0..1"><input type="checkbox" checked={ks.normalized} onChange={(e) => ks.set({ normalized: e.target.checked })} /> Norm</label>
         <label title="Speed overlay (slope)"><input type="checkbox" checked={ks.speedOverlay} onChange={(e) => ks.set({ speedOverlay: e.target.checked })} /> Speed</label>
         <button onClick={() => frameKeys(false)} title="Frame all (A)">All</button>
+      </span>
       </div>
       <div className="pd-keys-main">
         <div className="pd-keys-names" style={{ width: LIST_W }}>
           <div style={{ height: RULER_H }} className="pd-keys-names-head">Curves {chosen.size ? `(${chosen.size})` : '(all)'}</div>
-          <div className="pd-keys-names-list">
+          <div className="pd-keys-names-list" style={{ overflowY: 'auto' }}>
             {rows.map((row: Row) => (
               <div key={row.id} className={`pd-keys-row pd-keys-${row.kind} ${row.tracks.length && row.tracks.every((t) => chosen.has(t.id)) ? 'pd-keys-chosen' : ''}`} style={{ height: 20, paddingLeft: 4 + row.depth * 10 }}
                 onClick={(e) => {
@@ -569,7 +572,7 @@ export function CurveView() {
             onPointerMove={(e) => { if (drag.current?.kind !== 'scrub') return; const [x] = local(e, e.currentTarget); useEditor.getState().setFrame(Math.max(0, Math.round(xToFrame(axis, x)))); }}
             onPointerUp={() => (drag.current = null)} />
           <canvas ref={canvasRef} tabIndex={0} className="pd-keys-canvas" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-            onDoubleClick={onDoubleClick} onKeyDown={onKeyDown} onWheel={onWheel} />
+            onDoubleClick={onDoubleClick} onKeyDown={onKeyDown} />
         </div>
       </div>
     </div>

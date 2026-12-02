@@ -64,6 +64,9 @@ function initialLayout(): Record<WorkspaceId, WorkspaceLayout> {
   const saved = loadJson<Record<WorkspaceId, WorkspaceLayout>>(LAYOUT_KEY);
   const out = {} as Record<WorkspaceId, WorkspaceLayout>;
   for (const w of WORKSPACES) out[w.id] = { ...defaultLayout(w.id), ...(saved?.[w.id] ?? {}) };
+  // the Frames toolbar wraps to two rows and a range bar sits under the timeline: a Draw strip still at the
+  // old 200 px default (never resized) grows to the new default so layer rows are not squeezed out
+  if (saved?.draw?.bottom?.size === 200) out.draw = { ...out.draw, bottom: { ...out.draw.bottom, size: defaultLayout('draw').bottom.size } };
   return out;
 }
 
