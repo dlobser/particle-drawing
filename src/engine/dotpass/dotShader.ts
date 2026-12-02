@@ -32,13 +32,23 @@ struct Dot {
 };
 `;
 
-export function dotComputeShader(common: string, modifierCode: string, modifierApply: string): string {
+/**
+ * Two variants of the pre-pass: 'plain' has no modifier hooks and handles strokes whose parameter slot
+ * is 0 (no reveal / dash / forces / smear / depth of field: every modifier hook is a no-op there), 'full'
+ * composes the hooks and handles the others. The plain shader is much smaller (registers, occupancy),
+ * which is most strokes. Modifier WGSL must leave p unchanged for pslot 0.
+ */
+export function dotComputeShader(common: string, modifierCode: string, modifierApply: string, variant: 'plain' | 'full' = 'full'): string {
+  const plain = variant === 'plain';
   return /* wgsl */ `
 ${common}
 ${PARTICLE_PARAMS_WGSL}
 ${DOT_STRUCT}
+struct DotRange { base: u32, end: u32, pad0: u32, pad1: u32 };
 @group(1) @binding(2) var<storage, read_write> dots: array<Dot>;
-${modifierCode}
+@group(1) @binding(3) var<uniform> range: DotRange;
+
+${plain ? '' : modifierCode}
 ${PARTICLE_HELPERS_WGSL}
 
 fn worldOf(m: mat4x4f, p: vec3f) -> vec3f { return (m * vec4f(p, 1.0)).xyz; }
@@ -51,11 +61,12 @@ fn hide(ii: u32) {
 
 @compute @workgroup_size(${DOT_WORKGROUP})
 fn cs(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: vec3u) {
-  let ii = gid.x + gid.y * nwg.x * ${DOT_WORKGROUP}u;
-  if (ii >= arrayLength(&dots)) { return; }
+  let ii = range.base + gid.x + gid.y * nwg.x * ${DOT_WORKGROUP}u;
+  if (ii >= range.end || ii >= arrayLength(&dots)) { return; }
   let k = findRecord(ii);
   let rec = strokes[k];
   if (ii < rec.first) { return; }
+  if (${plain ? 'rec.pslot != 0u' : 'rec.pslot == 0u'}) { return; }
   let i = ii - rec.first;
   if (i >= rec.count) { return; }
   let P = plooks[rec.param];
@@ -101,7 +112,7 @@ fn cs(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: v
   ctx.normal = S.normal;
   ctx.pslot = rec.pslot;
   ctx.model = rec.model;
-  ${modifierApply}
+  ${plain ? '' : modifierApply}
 
   let viewPos = F.view * (rec.model * vec4f(p, 1.0));
   let clipC = F.proj * viewPos;
