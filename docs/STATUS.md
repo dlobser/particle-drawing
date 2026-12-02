@@ -36,10 +36,23 @@ Bookmark: git tag `pause-2026-12-01`. At that tag typecheck, 370 tests and the b
 - Console shows "getCurrentTexture ... context is not configured" from `engine.ts` renderFrame for a few frames at load or when the canvas has no size (hidden or tiny tab). Rendering recovers. Guard the render loop until the context is configured.
 - Agents' test data had piled up in the browser autosave (560 strokes, over 32 forces). It was cleared at pause; the app now starts with an empty document.
 
+## Audio editing, audio signals, drivers, expressions (built 2026-12-02)
+- Verified in the app (dev server, synthetic pointer/drag events, pane hidden so no screenshots): a generated 120 BPM WAV dropped on the
+  Timeline's Audio tab becomes a track + clip; a stroke's `Width x` driven by the track level (key button menu > Audio) doubles at
+  beats and repeats exactly when scrubbing back and forth; a Swirl force's Strength typed as `= value * audio("beats", "level")`
+  (stored as `@id`) follows the level per frame in the engine scene; dragging Strength's label onto Radius made a Link; the reverse
+  drag made a loop shown under both fields ("Loop: Swirl strength -> Swirl radius -> Swirl strength", base values used); split at
+  playhead, tap marker, bake to keys (240 keys, drivers removed) and their undo work. Autosave left as an empty document.
+- Not verified visually: the Audio tab canvas (waveforms, fade handles, signal lanes), the Drivers panel layout, the driven curve
+  in the Curves tab, sound output while scrubbing, Mix audio to WAV download, audio in an exported MP4 (now uses the core mixdown).
+- Stubbed / limits: no spectrogram view; driven properties appear in the Curves tab only when they also have keys; Index on a single
+  (non-members) target counts its group / drawing siblings; the brush Audio input during live drawing shows the value at the pen
+  (fraction = 1) and is exact at pen-up (`buildChannelCurves` has totals); a Link with a delay inside a loop is still reported as a loop.
+
 ## Not started (next wave)
 1. Performance: 2M dots measured at ~90 ms/frame on an Intel Xe integrated GPU (target 16 ms). Check the browser is using the discrete GPU if there is one; build a compute pre-pass that evaluates each dot once instead of per vertex.
 2. Fluid (Navier-Stokes on a plane, Run sim, cached forward/backward maps): spec `forces` > "Fluid". Uses the per-frame field provider in `src/engine/forces`.
-3. Audio editing (clips, trim, split, fades) and audio signals; drivers and expressions: spec `drivers`, `frames` > "Audio on the timeline".
+3. ~~Audio editing, audio signals, drivers and expressions~~: built (see below).
 4. Forge node (`src/forge-node`): spec `forge`. Engine depth and stroke-id passes are needed first.
 5. Imported 3D meshes as surfaces: spec `space` > "Imported 3D objects".
 6. Simulated mode, lattice, collide (forces).

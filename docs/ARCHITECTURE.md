@@ -101,6 +101,8 @@ fields, buffers`. Every object has a permanent `id` (`newId(prefix)`).
   Keys are edited through `tracksEdit(label, fn)` (`src/editor/keys/ops.ts`), which snapshots tracks.
 * Draw-on / dashes: `stroke.reveal` and `stroke.dash` (props in `reveal.props.ts`, `dash.props.ts`),
   evaluated per dot / fragment on the GPU via the per-stroke parameter block (see Engine details).
+* Drivers: `doc.drivers: [{ id, target, path, stack: [{ id, type, enabled, amount, mode, ...settings }], members? }]` beside
+  tracks (see "Audio, drivers, expressions"). Missing in older files (normalised to `[]`).
 * Animate On setup records: `doc.animateOn: [{ id, strokes, settings, keys: [{ id, target, t, v }] }]`
   (`src/editor/animateon/setup.ts`). A re-run on the same strokes replaces exactly the keys a record lists.
 
@@ -510,7 +512,8 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   projects use `createDocument({ exposure: 1 })`; `ensureDrawingAt(..., autoHold)` makes 1-frame drawings
   unless the `autoHold` preference is on. `cellState(layer, f)` = start | held | empty | pre | post. Settings: `startNumber`,
   `rangeIn`/`rangeOut` (in/out marks, optional), `markers: [{ frame, label, color?, length? }]`,
-  `audio: [{ id, name, asset, offset, volume, muted? }]` (sound file in `doc.assets` as a data URL).
+  `audio: [{ id, name, volume, muted?, solo?, clips: [...] }]` (clips and signals: see "Audio, drivers, expressions"; sound
+  files stay untouched in `doc.assets` as data URLs; older files have `{ asset, offset }` and no clips).
 * Current frame and play/pause stay in `useEditor` (`frame`, `playing`) for every timeline view.
   `frames/playback.ts` drives playback (sets `playbackDriver.external` so the viewport does not advance
   frames itself); options (loop/ping-pong/once, in-out range, real-time vs every frame, direction) are
@@ -734,3 +737,42 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
 * Editor: Forces panel (list, add by type, reach, settings, follow, fields), Effects panel, Echo panel,
   tools `force` (Shift+F: place, drag to move, Alt+drag radius, Bind To pick) and `fieldPaint` (Shift+V),
   Forces menu. Viewport guides via `paneOverlayHooks` (`viewport3d/overlay.ts`).
+
+## Audio, drivers, expressions — `src/core/audio/`, `src/core/drivers/`, `src/core/expr/`, `src/editor/audio/`, `src/editor/drivers/`
+
+* **Audio model** (`core/audio/model.ts`): `settings.audio[]` tracks `{ id, name, volume, muted?, solo?, clips, band?, signals? }`,
+  clips `{ id, asset, start (frame), in (s), length (s), gain?, fadeIn?, fadeOut? }`. Pure edits: `trimClip`, `slipClip`,
+  `splitClip`, `duplicateClip`, `setFade`, `snapFrame` / `snapCandidates`; `clipsOf(track)` reads legacy single-sound tracks.
+  Track volume is keyable at `settings` path `audioVolume.<trackId>` (`trackVolumeAt`).
+* **Decoded samples** (`core/audio/pcm.ts`): `setDecodedAudio(assetId, { sampleRate, channels })` / `decodedAudio(id)`. The
+  editor decodes every used sound on load and change (`editor/audio/setup.ts`, `frames/audio.ts decodeAsset`); file renders
+  decode in `io/render/audio.ts`. Anything needing samples reads this registry (no Web Audio in core).
+* **Mixdown** (`core/audio/mix.ts`): `renderAudioMix(doc, { first, last }, { sampleRate? }) -> { sampleRate, channels } | null`
+  (clips, fades, gain, keyed volume, mute / solo), `encodeWav16(mix)`. The video export calls it through `renderAudio`
+  (`io/render/audio.ts`); Render > Mix audio to WAV downloads it.
+* **Signals** (`core/audio/signals.ts`): `signalAt(doc, trackIdOrName, 'level'|'low'|'mid'|'high'|'band'|'beat', frame)` -> 0..1,
+  analysed from the samples per frame, then gain / threshold / attack / release from `track.signals[signal]`; cached per track
+  and recomputed when clips, band, fps or samples change. Brush dynamics input `audio`: `brush.audio = { track, signal, from, to }`
+  (seconds laid from stroke start to end, `core/audio/brushInput.ts`, document from `setAudioDocumentProvider`).
+* **Drivers** (`core/drivers/`): a property's final value = base (keyed at t, else stored, else registry default) through its
+  stack. Types audio / noise / wave / random / link / index / expression (`types.ts`, defaults in `createDriver`). Step:
+  `v + amount * (combine(mode, v, s) - v)`. `driverGraph(doc)`: nodes `target|path` (members entries expand to each inheriting
+  stroke), edges from Link sources and prop() references, `order` (sources first), `cycles` (key -> "Loop: A -> B -> A"),
+  `dependents(keys)`; cached per signature. `evaluateDrivers(doc, t, { baseAt })` -> `{ values, errors }`;
+  `drivenValueAt(doc, target, path, t)` -> `{ value, error }`; `isDriven`. Paths `channels.<name>` give a Curve1D sampled at 33
+  points with `u`. `stroke.channelMul.*` / `channelOffset.hue` (props in `drivers.props.ts`) scale the evaluated channels.
+  **Engine hook**: `evaluateScene` runs `applyDriverStacks` after tracks + pending overrides and before group reveal; driven
+  stroke paths are added to the bake fingerprint (`engine/bake/bakeKey.ts`).
+* **Expressions** (`core/expr/`): `parseExpression` (hand-written tokenizer + recursive descent, no eval / Function, no member
+  access, depth and length limits), `evaluateExpression(src, env)`, `expressionError(src)`, `checkExpression`; names and
+  functions are the spec table (`EXPR_VARIABLES`, `EXPR_FUNCTIONS`). References are stored as `@id`:
+  `toStoredExpression(display, resolve)` / `toDisplayExpression(stored, nameOf)`; `expressionReferences` lists literal
+  prop()/audio() references (graph edges). Add a function: an entry in `MATH` (pure) or `WORLD` + a case in `evalExpr` and a
+  hook on `ExprEnv` filled in `core/drivers/evaluate.ts`.
+* **Editor**: Timeline tab **Audio** (`editor/audio/AudioTimeline.tsx`; ops with undo in `editor/audio/ops.ts`, `editAudio(label,
+  fn, mergeKey)` snapshots `settings.audio`). Key button (`keys/KeyButton.tsx`) shows `ƒ` when driven; right-click / Alt-click
+  opens `drivers/DriverMenu.tsx`. Drivers panel (`drivers/DriversPanel.tsx`, focus in `useDriverUi`). Driver commands in
+  `drivers/ops.ts` (`addDriver`, `patchDriver`, `setExpression`, `linkProperties`, `bakeToKeys`, `editDrivers(label, fn)`).
+  `PropertyList` rows: `= formula` in number fields (`NumberField` props `expression` / `onExpression`), labels draggable for
+  Link (`drivers/fieldSupport.tsx PropLabel`), errors under the field (`DriverRowNote`). Curves tab draws the driven result
+  as a lighter curve over keyed tracks.

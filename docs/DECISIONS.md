@@ -249,3 +249,33 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   collapse in the vertex stage instead of being compacted (atomic compaction would reorder dots and change
   blending; a deterministic scan was not worth it at these counts). Camera-facing dots store view-space centre
   and axes so the vertex stage repeats the old arithmetic exactly (pixel hashes unchanged).
+- **(Drivers) One step formula for every mode**: `v + amount * (combine(mode, v, s) - v)`. For `add` amount is a gain on
+  the signal; for multiply/replace/min/max it blends from no effect (0) to the full combine (1). Signals: noise / wave
+  -1..1 (pulse 0..1), audio 0..1 through range in / curve / range out, link = source value (remapped only when a
+  range or curve is set), index = curve over index/(count-1) into `range`.
+- **(Drivers) Graph built per signature, evaluated lazily with a memo per (node, time)**: Link delays, `valueAt()` and
+  prop() at other times need values at other times, so a fixed per-frame topological pass was not enough. Loops are
+  found statically (Tarjan) from Link sources and literal prop() references and fall back to the base value with the
+  names in the error; a runtime guard catches computed references. `dependents()` gives what to recompute.
+- **(Drivers) Members entries**: `members: true` on a group / surface / layer target drives the same path on each
+  inheriting stroke (inherited stacks run before the stroke's own). Properties that already inherit (group transform,
+  group reveal head, layer opacity) need no members entry: their driven copy reaches the strokes through evaluation.
+- **(Drivers) Channel curves**: `channels.<name>` paths run the stack at 33 points along the line (with `u`) and
+  replace the evaluated copy's curve. Whole-stroke `channelMul.*` / `channelOffset.hue` (keyable, drivable) scale the
+  evaluated copy's channels, so the bake needed no change; driven paths join the bake fingerprint (`bakeKey.ts`).
+- **(Drivers) Driven values are clamped to the property's min/max and rounded for int properties.**
+- **(Expressions) Stored with `@id` object references**, shown with the quoted current name; conversion rewrites tokens
+  so formatting is kept. `parent`, `camera`, `self` are object values for prop(); `time` / valueAt / marker() are in
+  seconds, `frame` in frames; `noise(x)` is -1..1, `random(x)` 0..1, both fixed-seed hashes (optional 2nd arg = seed);
+  `amount` is the driver's amount; division by zero gives 0. Function tables are null-prototype objects.
+- **(Audio) Clips in `settings.audio[].clips`**, legacy `{ asset, offset }` tracks read as one clip (id `<track>~0`) and
+  are converted on the first edit. Track volume keys live on the settings target at `audioVolume.<trackId>` (stable
+  under reordering). Fades are linear. Mixdown, playback gain automation and signals share `clipEnvelope`.
+- **(Audio) Decoded samples are a core registry** (`core/audio/pcm.ts`) filled by the editor (Web Audio decode) and by
+  the file render (OfflineAudioContext), so signals / drivers / mixdown stay pure functions of the samples.
+- **(Audio) Signals**: mono mix of the track's clips (clip gain and fades, not track volume) at 16 kHz; RBJ biquads
+  (low < 200 Hz, mid 200-2000, high > 2000, band = track band, default 60-150 Hz); RMS per frame normalised by the track
+  maximum; beats = onset of 0.6 low + 0.4 level over a 1/3 s mean, peak-picked with a 1/8 s gap. Smoothing is one-pole
+  per frame (attack / release in frames); beat default release 5 frames.
+- **(Audio) The Audio tab is a fourth Timeline tab** (Frames / Dope sheet / Curves / Audio) sharing the time view; the
+  Frames tab keeps a read-only clip row per track. Tap marker = Shift+M (marker label "beat").
