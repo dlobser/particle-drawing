@@ -21,6 +21,8 @@ import {
 } from './keyActions';
 import { useKeys } from './keyStore';
 import { buildRows, keyColor, keyTimes, type Row } from './model';
+import { effectsReachingStroke } from '../effects/effects';
+import { currentScene } from '../viewport3d/sceneCache';
 import { duplicateKeys, moveKeys, scaleKeys, tracksEdit } from './ops';
 import {
   drawFrameGrid, drawPlayhead, drawRuler, fitCanvas, frameToX, readColors, snapFrame, xToFrame, type TimeAxis,
@@ -71,7 +73,10 @@ export function DopeSheet() {
   }, []);
 
   const objects = shownObjects();
-  const rows = buildRows(docStore.doc, { objects, collapsed: ks.collapsed, filter: ks.filter, layers: true, onlyKeyed: ks.onlyKeyed });
+  const rows = buildRows(docStore.doc, {
+    objects, collapsed: ks.collapsed, filter: ks.filter, layers: true, onlyKeyed: ks.onlyKeyed,
+    effectsFor: (id) => effectsReachingStroke(docStore.doc, currentScene(), id).map((e) => ({ id: e.id, label: `${e.name} · ${e.attached}` })),
+  });
   const contentH = size.h - RULER_H;
   // project markers (settings.markers, written by the Frames panel) plus any local ones
   const docMarkers = Array.isArray(docStore.doc.settings.markers) ? (docStore.doc.settings.markers as { frame?: number }[]).map((m) => Number(m?.frame)).filter(Number.isFinite) : [];
@@ -401,13 +406,15 @@ export function DopeSheet() {
               {rows.map((row) => (
                 <div key={row.id} className={`pd-keys-row pd-keys-${row.kind}`} style={{ height: ROW_H, paddingLeft: 4 + row.depth * 12 }}>
                   {row.parent ? (
-                    <button className="pd-keys-tw" onClick={() => toggleCollapse(row)}>{ks.collapsed.has(row.id) ? '▸' : '▾'}</button>
+                    <button className="pd-keys-tw" onClick={() => toggleCollapse(row)}>{ks.collapsed.has(row.id) !== !!row.invertCollapse ? '▸' : '▾'}</button>
                   ) : <span className="pd-keys-tw" />}
                   {row.kind === 'prop' || row.kind === 'comp' ? <span className="pd-keys-swatch" style={{ background: row.color }} /> : null}
                   <span
                     className="pd-keys-label"
-                    title="Click: select all keys on this row"
-                    onClick={(e) => useKeys.getState().select(row.tracks.flatMap((t) => t.keys.map((k) => k.id!).filter(Boolean)), e.shiftKey ? 'add' : 'replace')}
+                    title={row.kind === 'effect' ? 'Click: select this effect (Inspector, its keys)' : 'Click: select all keys on this row'}
+                    onClick={(e) => row.kind === 'effect' && row.target
+                      ? useEditor.getState().setSelection([row.target])
+                      : useKeys.getState().select(row.tracks.flatMap((t) => t.keys.map((k) => k.id!).filter(Boolean)), e.shiftKey ? 'add' : 'replace')}
                   >
                     {row.label}
                   </span>

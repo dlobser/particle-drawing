@@ -4,7 +4,7 @@
  */
 import { findById, locate, resolveProperty, SETTINGS_ID, type Id, type PDDocument, type Track } from '../../core';
 
-export type RowKind = 'summary' | 'layer' | 'object' | 'group' | 'prop' | 'comp';
+export type RowKind = 'summary' | 'layer' | 'object' | 'group' | 'prop' | 'comp' | 'effects' | 'effect';
 
 export interface Row {
   id: string;
@@ -22,6 +22,8 @@ export interface Row {
   color: string;
   /** Layer rows: the layer whose drawings show as blocks (cel timing next to key timing). */
   layerId?: Id;
+  /** Closed unless its id is in `collapsed` (the "Effects reaching this stroke" summary starts closed). */
+  invertCollapse?: boolean;
 }
 
 const COMP = ['X', 'Y', 'Z', 'W'];
@@ -66,6 +68,8 @@ export interface RowOptions {
   layers?: boolean;
   /** Skip objects without tracks. */
   onlyKeyed?: boolean;
+  /** Effects reaching a stroke (forces, fluids): a closed summary row under the stroke linking to them. */
+  effectsFor?: (strokeId: Id) => { id: Id; label: string }[];
 }
 
 export function buildRows(doc: PDDocument, o: RowOptions): Row[] {
@@ -94,7 +98,10 @@ export function buildRows(doc: PDDocument, o: RowOptions): Row[] {
       g.get(d.prop)!.items.push({ comp: d.comp, track: t });
     }
     if (!groups.size) {
-      if (!filter && !o.onlyKeyed) rows.push(objRow);
+      if (!filter && !o.onlyKeyed) {
+        rows.push(objRow);
+        pushEffects(target);
+      }
       continue;
     }
     rows.push(objRow);
@@ -124,8 +131,24 @@ export function buildRows(doc: PDDocument, o: RowOptions): Row[] {
       objRow.tracks.push(...gRow.tracks);
     }
     summary.tracks.push(...objRow.tracks);
+    pushEffects(target);
   }
   return rows;
+
+  function pushEffects(target: Id) {
+    if (!o.effectsFor || !doc.strokes.some((s) => s.id === target) || o.collapsed.has(`o:${target}`)) return;
+    const fx = o.effectsFor(target);
+    if (!fx.length) return;
+    const head: Row = {
+      id: `fx:${target}`, kind: 'effects', depth: 1, label: `Effects reaching this stroke (${fx.length})`, tracks: [], target, parent: true, color: '#c08cff', invertCollapse: true,
+    };
+    rows.push(head);
+    for (const e of fx) {
+      const tracks = doc.tracks.filter((t) => t.target === e.id);
+      head.tracks.push(...tracks);
+      if (o.collapsed.has(head.id)) rows.push({ id: `fx:${target}:${e.id}`, kind: 'effect', depth: 2, label: e.label, tracks, target: e.id, parent: false, color: '#c08cff' });
+    }
+  }
 }
 
 /** Distinct key times of a set of tracks (for summary dots), with the key ids at each time. */
