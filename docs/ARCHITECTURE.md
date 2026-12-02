@@ -245,9 +245,17 @@ registerActions([
 Edit/Animate/Render the Maya set; each set has a small preset table (`PRESETS`) and user overrides
 (Edit > Preferences: Keymap, localStorage). Commands are `action:<id>` / `tool:<id>`. Menus, tool tooltips and
 the keyboard read `actionShortcut(a, ws)` / `toolShortcut(t, ws)`. On a shared key an enabled action wins.
-The Timeline is one bottom panel (`timeline`, tabs Frames / Dope sheet / Curves, `frames/TimelinePanel.tsx`).
+The Timeline is one bottom panel (`timeline`, tabs Frames / Dope sheet / Curves / Audio, `frames/TimelinePanel.tsx`).
+All tabs share one time view (`useFrames.scrollX / pxPerFrame`): change it only through `frames/timeView.ts`
+(`setTimeView`, `zoomTimeAt`, `panTime`, `fitTime`, `setTimeRange`), which clamps zoom from "whole project fits"
+to 80 px/frame (`frames/timeZoom.ts`, pure + tested). A tab calls `useTimeArea(ref)` on its time area (reports
+width / left offset for the range bar, `frames/RangeBar.tsx`) and `useTimeWheel(ref, tab)` for the shared wheel
+mapping (`timeZoom.ts wheelAction`: wheel = zoom time at cursor, Shift = pan, Ctrl/pinch = zoom time, Curves:
+Ctrl = value zoom; the left column keeps its own row scrolling).
 
-`ActionContext`: `store`, `engine`, `workspace`. Optional `enabled(ctx)`. Shortcut syntax
+`ActionContext`: `store`, `engine`, `workspace`. Optional `enabled(ctx)`. Optional `submenu(ctx)` returns
+`SubmenuItem[]` (`{ id, label, checked?, disabled?, swatch?, run() }`) shown when the menu item is hovered
+(e.g. Stroke > Assign Look, `look.actions.ts`); `run` is then unused. Shortcut syntax
 `Ctrl+Shift+Z` (Ctrl also matches Cmd), single keys like `[`, `Delete`. Actions win over tool
 shortcuts. Shortcuts are ignored while typing in inputs. Menus are ordered File, Edit, View,
 Stroke, Animate, Render, Help, then any new menu names.

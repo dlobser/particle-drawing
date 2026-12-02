@@ -324,3 +324,14 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   pose (CPU, per frame). Bindings are derived (cached), not saved, so evaluation stays a pure function of (document, time).
 - **(Mesh) Invisible blocker = opt-in depth buffer**: the depth-ordering mechanism stays painter's; only scenes with a blocker
   get a read-only depth attachment for stroke passes (and lose the image cache / bakes on those frames).
+- **(Timeline) Range bar + wheel = zoom**: the wheel over any Timeline tab's time area zooms time at the cursor (Shift pans,
+  Ctrl/pinch zooms time; in Curves Ctrl zooms values), the left column scrolls rows. Zoom limits are "whole project fits"
+  to 80 px/frame; scroll is clamped to the project. The range bar sits at the bottom of the Timeline, aligned with the
+  active tab's time area. Draw strip default height 200 -> 264 px (a saved 200 is migrated) so the two-row toolbar,
+  ruler and range bar leave three layer rows.
+- **(Looks) Assignment**: a Look shelf in the Look panel (click = assign to the selection or use for new strokes); New Look
+  copies the default Look's cross-section curves into a fresh particle style; deleting a Look moves its strokes to the
+  project default Look (which cannot be deleted) and clears layer / group references. There is no outliner row menu, so
+  Look assignment from the outliner is not added.
+- **(Select tool) Box select**: press on empty canvas and drag; hits = strokes on the current frame whose projected outline
+  (vertex or segment) touches the box, updated live while dragging.

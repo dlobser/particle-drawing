@@ -82,7 +82,7 @@ function Toolbar({ onToggleOnionPop }: { onToggleOnionPop(): void }) {
         </span>
       </div>
       <div className="pdf-group">
-        <select className="pd-select pd-small" title="Loop mode" value={f.loop} onChange={(e) => f.setPrefs({ loop: e.target.value as never })}>
+        <select className="pd-select pd-small pdf-loop" title="Loop mode" value={f.loop} onChange={(e) => f.setPrefs({ loop: e.target.value as never })}>
           <option value="loop">Loop</option>
           <option value="pingpong">Ping-pong</option>
           <option value="once">Once</option>

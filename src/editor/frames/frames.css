@@ -3,16 +3,17 @@
 .pdf-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 /* every button visible, no sideways scrolling: two rows of groups (.pdf-row) that wrap between groups
    (never inside one); more rows only when the panel is very narrow. The body below takes what is left. */
-.pdf-toolbar { display: flex; flex-wrap: wrap; flex: none; align-items: center; gap: 4px 12px; padding: 4px 6px; border-bottom: 1px solid var(--pd-border); background: var(--pd-panel); }
-.pdf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
-.pdf-group { flex: none; display: flex; align-items: center; gap: 3px; padding-right: 6px; border-right: 1px solid var(--pd-border); }
+.pdf-toolbar { display: flex; flex-wrap: wrap; flex: none; align-items: center; gap: 4px 10px; padding: 4px 6px; border-bottom: 1px solid var(--pd-border); background: var(--pd-panel); }
+.pdf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; min-width: 0; }
+.pdf-group { flex: none; display: flex; align-items: center; gap: 2px; padding-right: 5px; border-right: 1px solid var(--pd-border); }
 .pdf-group:last-child { border-right: 0; }
-.pdf-btn { min-width: 24px; height: 22px; padding: 0 5px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 4px; cursor: pointer; font-size: 11px; line-height: 1; }
+.pdf-btn { min-width: 22px; height: 22px; padding: 0 4px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 4px; cursor: pointer; font-size: 11px; line-height: 1; }
 .pdf-btn:hover { border-color: var(--pd-accent); }
 .pdf-btn.pdf-on { background: var(--pd-accent-weak); border-color: var(--pd-accent); }
 .pdf-label { color: var(--pd-muted); font-size: 11px; }
-.pdf-time { min-width: 76px; padding: 2px 6px; font: 12px ui-monospace, Menlo, Consolas, monospace; text-align: center; background: var(--pd-bg); border: 1px solid var(--pd-border); border-radius: 4px; cursor: pointer; }
-.pdf-num { width: 52px; }
+.pdf-time { min-width: 60px; padding: 2px 6px; font: 12px ui-monospace, Menlo, Consolas, monospace; text-align: center; background: var(--pd-bg); border: 1px solid var(--pd-border); border-radius: 4px; cursor: pointer; }
+.pdf-num { width: 44px; }
+.pdf-loop { width: 76px; }
 .pdf-count { min-width: 16px; text-align: center; font-variant-numeric: tabular-nums; }
 .pdf-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .pdf-grid { display: grid; grid-template-columns: 210px 1fr; }
