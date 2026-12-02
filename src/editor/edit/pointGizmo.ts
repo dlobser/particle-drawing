@@ -56,7 +56,9 @@ export const pointGizmo = new Gizmo({
   begin(label) {
     const es = useEditState.getState();
     whole = es.level === 'stroke';
-    originals = selectedStrokes();
+    // Snapshot, not references: commands mutate document strokes in place, so live references
+    // would already hold the moved points on the next update and the drag would compound.
+    originals = selectedStrokes().map((s) => structuredClone(s));
     const t = identityTransform();
     t.t = es.pivot ?? selectionCentre() ?? [0, 0, 0];
     virtual = t;

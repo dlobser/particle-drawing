@@ -235,7 +235,7 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
   if (es.level === 'point') {
     const hh = hitHandle(ctx, x, y);
     if (hh) {
-      drag = { kind: 'handle', id: hh.id, index: hh.index, side: hh.side, original: strokeOf(hh.id)! };
+      drag = { kind: 'handle', id: hh.id, index: hh.index, side: hh.side, original: structuredClone(strokeOf(hh.id)!) };
       docStore.beginGesture('Move handle');
       return;
     }
@@ -255,7 +255,7 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
       setPointsFor(next);
       if (mode !== 'remove') {
         // drag moves all selected points (in the surface plane)
-        const originals = new Map(selectedStrokes().map((s) => [s.id, s]));
+        const originals = new Map(selectedStrokes().map((s) => [s.id, structuredClone(s)]));
         drag = { kind: 'move', start: [x, y], originals, whole: false };
         docStore.beginGesture('Move points');
       }
@@ -263,7 +263,7 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
     }
     const hw = hitWidth(ctx, x, y);
     if (hw) {
-      drag = { kind: 'width', id: hw.s.id, index: hw.h.index, u: hw.h.u, anchor: hw.h.anchor, side: hw.h.side, original: hw.s };
+      drag = { kind: 'width', id: hw.s.id, index: hw.h.index, u: hw.h.u, anchor: hw.h.anchor, side: hw.h.side, original: structuredClone(hw.s) };
       docStore.beginGesture('Edit width');
       return;
     }
@@ -272,7 +272,7 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
         if (!isNurbsCurve(s.curve)) continue;
         const on = nearCurve(ctx, s, x, y);
         if (on) {
-          drag = { kind: 'editPoint', id: s.id, from: on, original: s };
+          drag = { kind: 'editPoint', id: s.id, from: on, original: structuredClone(s) };
           docStore.beginGesture('Move edit point');
           return;
         }
@@ -290,7 +290,7 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
       if (s) setPointsFor({ ...es.points, [id]: [...Array(editPoints(s).length).keys()] });
     }
     if (es.level === 'stroke' && mode !== 'remove') {
-      const originals = new Map(selectedStrokes().map((s) => [s.id, s]));
+      const originals = new Map(selectedStrokes().map((s) => [s.id, structuredClone(s)]));
       drag = { kind: 'move', start: [x, y], originals, whole: true };
       docStore.beginGesture('Move strokes');
     }
