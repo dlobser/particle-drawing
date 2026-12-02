@@ -54,7 +54,7 @@ registerProperties([
   { owner: O, path: 'depth.dof.maxSpread', label: 'Max spread', type: 'number', default: 200, min: 0, unit: 'units', keyable: true, group: DOF },
   { owner: O, path: 'depth.dof.minJiggle', label: 'Min jiggle', type: 'number', default: 0, min: 0, max: 1, keyable: true, group: DOF },
   { owner: O, path: 'depth.dof.focusDistance', label: 'Focus distance', type: 'number', default: 0, min: 0, unit: 'units', keyable: true, group: DOF,
-    description: '0 = the render camera\'s focus distance.' },
+    description: 'Distance from the render camera to the sharp plane, in units. 0 = the camera\'s own focus distance (the home plane, about 1575 units away in a default project). A surface\'s distance is its Depth in the Space panel.' },
   { owner: O, path: 'depth.dof.focusTarget', label: 'Focus target (node id)', type: 'string', default: '', keyable: false, group: DOF },
   {
     owner: O, path: 'depth.dof.spread', label: 'Spread', type: 'enum', default: 'sphere', keyable: false, group: DOF,

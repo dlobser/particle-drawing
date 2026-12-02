@@ -69,12 +69,17 @@ export function depthFrame(scene: EvaluatedScene): DepthFrame {
     const tgt = String(rp<string>(scene, 'depth.dof.focusTarget') ?? '');
     const tw = tgt ? (scene.worldMatrices.get(tgt) as ArrayLike<number> | undefined) : undefined;
     if (tw) fd = (tw[12] - pos[0]) * fwd[0] + (tw[13] - pos[1]) * fwd[1] + (tw[14] - pos[2]) * fwd[2];
-    if (!(fd > 0)) fd = Math.hypot(pos[0], pos[1], pos[2]) || 1575;
+    // Reference distance for "constant in pixels" spread: the camera's distance to the scene origin
+    // (the home plane), NOT the focus distance. Tying it to the focus distance made a small focus
+    // distance multiply the spread by viewDepth / focusDistance (hundreds of times), which threw
+    // every dot off screen.
+    const home = Math.hypot(pos[0], pos[1], pos[2]) || 1575;
+    if (!(fd > 0)) fd = home;
     dof = {
       focusPoint: [pos[0] + fwd[0] * fd, pos[1] + fwd[1] * fd, pos[2] + fwd[2] * fd], focusNormal: fwd,
       nearRange: num(scene, 'depth.dof.focusRange'), farRange: Math.max(num(scene, 'depth.dof.focusRange') + 1e-3, num(scene, 'depth.dof.falloff')),
       amountFar: num(scene, 'depth.dof.aperture'), amountNear: num(scene, 'depth.dof.nearAperture'),
-      maxSpread: num(scene, 'depth.dof.maxSpread'), minJiggle: num(scene, 'depth.dof.minJiggle'), refDistance: fd,
+      maxSpread: num(scene, 'depth.dof.maxSpread'), minJiggle: num(scene, 'depth.dof.minJiggle'), refDistance: home,
       spread: rp<string>(scene, 'depth.dof.spread') === 'disc' ? 1 : 0,
       bokeh: ({ ring: 1, hexagon: 2 } as Record<string, number>)[String(rp<string>(scene, 'depth.dof.bokeh'))] ?? 0,
       conserve: rp<boolean>(scene, 'depth.dof.conserveInk') === true, sizeGrowth: num(scene, 'depth.dof.sizeGrowth'),
