@@ -59,6 +59,9 @@ import { ImageStore, type CacheImage } from './tilecache/store';
 import { paramExtensions } from './reveal/table';
 import { STROKE_PARAM_FLOATS } from './reveal/params';
 import { liveDotSpacingFor, planDots } from './styles/particlePlan';
+import { FeedbackPass, feedbackSettings, forceWarpGrid, planFeedback, planeProjectors, type FeedbackSettings } from './feedback/feedback';
+import { prepareForces } from './forces/prepare';
+import { toHalf } from './fluid/half';
 
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
@@ -308,6 +311,14 @@ interface Content {
   /** Image cache draws placed in the draw order: draw group index -> image (see IMAGE_GROUP). */
   imageGroups?: Map<number, ImageDraw>;
   bakedStrokes: number;
+}
+
+/** Feedback layers of the frame being rendered (engine feedbackFrame). */
+interface FeedbackFrame {
+  frame: number;
+  /** Layers whose step this frame starts a new trail (no history). */
+  reset: Set<number>;
+  layers: Map<number, { key: string; s: FeedbackSettings }>;
 }
 
 interface ContentOptions {
@@ -573,6 +584,9 @@ class WebGpuEngine implements Engine {
     const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? acc.passes : 1) : undefined;
     if (!useCache && isCanvas) this.cacheStats = undefined;
 
+    // feedback trails: step the layers' history up to the previous frame (before the main content is prepared)
+    this.fb = this.feedbackFrame(doc, scene, view, opts.camera, width, height, isCanvas, final);
+
     // 2 bake curves, 3 modifiers, items in draw order
     const content = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: lod * quality, live: !final, exclude: bakeRes.exclude, cached });
     content.bakeDraws = bakeRes.draws;
@@ -613,6 +627,7 @@ class WebGpuEngine implements Engine {
       }
     }
     this.pool.releaseAll();
+    this.fb = null;
     if (timed) this.gpuTimer!.end();
 
     let dots = 0, segments = 0, fill = 0;
@@ -919,9 +934,29 @@ class WebGpuEngine implements Engine {
     if (onion) this.onion.encode(pass, false);
     const layers = new Set(this.layerList(c));
     if (layerImages) for (const li of layerImages.keys()) layers.add(li);
+    const fb = this.fb;
+    if (fb) {
+      for (const li of fb.layers.keys()) layers.add(li); // a trail outlives its strokes
+      this.feedbackPass!.beginSubmit();
+    }
     for (const li of [...layers].sort((a, b) => a - b)) {
       const L = this.layerInfo(c, li);
       const img = layerImages?.get(li);
+      const fl = fb?.layers.get(li);
+      if (fl) {
+        // feedback trail: the layer into its own target, then out(f) = layer OVER warp(out(f - 1)) x decay
+        pass.end();
+        const tex = this.pool.get(c.size.canvasW, c.size.canvasH, LAYER_FORMAT, 'layer');
+        const has = !!img || c.byLayer.has(li) || c.bakeDraws.has(li);
+        const lp = encoder.beginRenderPass({ label: 'feedback layer', colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+        if (img) this.compositor.fullscreen(lp, LAYER_FORMAT, 'normal', img.view, [img.scale, img.scale, img.scale, img.scale]);
+        else if (has) this.encodeLayer(lp, c, li, LAYER_FORMAT);
+        lp.end();
+        const out = this.feedbackPass!.step(encoder, fl.key, fb!.frame, tex, fl.s, this.feedbackWarp(fl.key, c, fl.s), fb!.reset.has(li));
+        pass = begin(true);
+        this.compositor.fullscreen(pass, format, L.blend, out.createView(), [L.opacity, L.opacity, L.opacity, L.opacity]);
+        continue;
+      }
       if (img) {
         const k = img.scale * L.opacity;
         this.compositor.fullscreen(pass, format, L.blend, img.view, [k, k, k, k]);
@@ -941,6 +976,94 @@ class WebGpuEngine implements Engine {
     }
     if (onion) this.onion.encode(pass, true);
     pass.end();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // feedback trails (feedback/feedback.ts; spec "echo" > Feedback)
+
+  /**
+   * Feedback layers of this frame. Each render context (canvas / file render / other offscreen) keeps its
+   * own history per layer. Playback steps one frame; any other jump, a resize, a 2D view change (canvas) or
+   * a document change (file renders) restarts at the range start minus the layer's pre-roll (the canvas
+   * steps at most 240 frames back) and renders the frames before this one here; drawLayers steps this frame.
+   */
+  private feedbackFrame(
+    doc: PDDocument, scene: EvaluatedScene, view: ViewTransform, camera: CameraState | undefined,
+    width: number, height: number, isCanvas: boolean, final: boolean,
+  ): FeedbackFrame | null {
+    const layers = new Map<number, { key: string; s: FeedbackSettings }>();
+    const prefix = isCanvas ? 'canvas' : final ? 'final' : 'offscreen';
+    doc.layers.forEach((layer, li) => {
+      if (layer.visible === false) return;
+      const ev = scene.strokes.find((x) => x.layerIndex === li)?.layer ?? layer;
+      const fs = feedbackSettings(ev);
+      if (fs) layers.set(li, { key: `${prefix}|${layer.id}`, s: fs });
+    });
+    if (!layers.size) {
+      this.feedbackPass?.dropUnused(new Set()); // no trails this frame: free their targets
+      return null;
+    }
+    const fp = (this.feedbackPass ??= new FeedbackPass(this.device, LAYER_FORMAT));
+    const frame = scene.frame;
+    // canvas: the 2D view (pan / zoom / rotate) moves pixels, so it is part of the history signature
+    const sig = isCanvas ? `${width}x${height}|${JSON.stringify(view)}` : `${width}x${height}|${final ? this.contentEpoch : 0}`;
+    const rangeStart = typeof doc.settings.rangeIn === 'number' ? doc.settings.rangeIn : 0;
+    const reset = new Set<number>();
+    const history = new Map<number, { li: number; key: string; s: FeedbackSettings; reset: boolean }[]>();
+    for (const [li, l] of layers) {
+      const plan = planFeedback(fp.lastFrame(l.key, sig, width, height), frame, rangeStart, l.s.preRoll, isCanvas ? 240 : Infinity);
+      const before = plan.frames.filter((f) => f < frame);
+      if (plan.reset && !before.length) reset.add(li);
+      before.forEach((f, i) => {
+        const list = history.get(f) ?? [];
+        list.push({ li, key: l.key, s: l.s, reset: plan.reset && i === 0 });
+        history.set(f, list);
+      });
+    }
+    for (const f of [...history.keys()].sort((a, b) => a - b)) this.renderFeedbackHistory(doc, f, history.get(f)!, width, height, view, camera);
+    for (const l of layers.values()) fp.setSignature(l.key, sig);
+    return { frame, reset, layers };
+  }
+
+  /** Render the feedback layers at an earlier frame and step their trails (one submission). */
+  private renderFeedbackHistory(
+    doc: PDDocument, f: number, list: { li: number; key: string; s: FeedbackSettings; reset: boolean }[],
+    width: number, height: number, view: ViewTransform, camera: CameraState | undefined,
+  ) {
+    const fp = this.feedbackPass!;
+    const scene = evaluateScene(doc, f);
+    const fv = frameView(scene, width, height, view, camera);
+    const c = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: 1, live: false });
+    this.prepareContent(doc, c, f);
+    this.writeFrameUniform(fv.vp, fv.size, scene, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 });
+    const encoder = this.device.createCommandEncoder({ label: `feedback history ${f}` });
+    this.encodeCompute(encoder);
+    fp.beginSubmit();
+    for (const x of list) {
+      const tex = this.pool.get(fv.size.canvasW, fv.size.canvasH, LAYER_FORMAT, 'layer');
+      const lp = encoder.beginRenderPass({ label: 'feedback history layer', colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+      if (c.byLayer.has(x.li) || c.bakeDraws.has(x.li)) this.encodeLayer(lp, c, x.li, LAYER_FORMAT);
+      lp.end();
+      fp.step(encoder, x.key, f, tex, x.s, this.feedbackWarp(x.key, c, x.s), x.reset);
+    }
+    this.submit(encoder);
+    this.pool.releaseAll();
+  }
+
+  /** Force-projected warp grid (scene forces at the frame, projected onto the world z = 0 plane), or undefined. */
+  private feedbackWarp(key: string, c: Content, s: FeedbackSettings): GPUTexture | undefined {
+    if (!s.forceWarp || !this.doc) return undefined;
+    const prepared = prepareForces(this.doc, c.scene);
+    if (!prepared.forces.length) return undefined;
+    const GX = 32, GY = 18;
+    const { unproject, project } = planeProjectors(c.vp.viewProj as Float32Array, c.vp.invViewProj as Float32Array);
+    const grid = forceWarpGrid(prepared, GX, GY, s.forceWarp, unproject, project);
+    const half = new Uint16Array(grid.length);
+    for (let i = 0; i < grid.length; i++) half[i] = toHalf(grid[i]);
+    let tex = this.fbWarp.get(key);
+    if (!tex) this.fbWarp.set(key, (tex = this.device.createTexture({ label: 'feedback warp', size: [GX, GY], format: 'rg16float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })));
+    this.device.queue.writeTexture({ texture: tex }, half, { bytesPerRow: GX * 4 }, [GX, GY]);
+    return tex;
   }
 
   private submit(encoder: GPUCommandEncoder) {
@@ -1509,6 +1632,11 @@ class WebGpuEngine implements Engine {
   private imageCacheOn = false;
   /** Render quality multipliers of the frame being rendered (RenderOptions densityScale / tessellation). */
   private quality = { densityScale: 1, tessellation: 1 };
+  /** Feedback trails (feedback/feedback.ts): ping-pong state per layer and render context. */
+  private feedbackPass: FeedbackPass | null = null;
+  /** Feedback layers of the frame being rendered (set in renderFrame, used by drawLayers). */
+  private fb: FeedbackFrame | null = null;
+  private fbWarp = new Map<string, GPUTexture>();
   /** Last canvas camera / 2D view change (navigation); manipulator edits only set lastMotion. */
   private lastViewMotion = -1e9;
   private cacheStats: ImageCacheStats | undefined;
@@ -1736,6 +1864,8 @@ class WebGpuEngine implements Engine {
     if (this.redrawTimer) clearTimeout(this.redrawTimer);
     this.disposeProgressive();
     this.onion.destroy();
+    this.feedbackPass?.destroy();
+    for (const t of this.fbWarp.values()) t.destroy();
     this.gpuTimer?.destroy();
     for (const r of this.renderers.values()) r.destroy();
     this.sprites.destroy();
