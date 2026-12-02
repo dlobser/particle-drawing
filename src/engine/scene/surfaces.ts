@@ -13,6 +13,7 @@
  */
 import type { SceneNode, Vec3 } from '../../core/types';
 import { cross, dot, m4inv, normalize, transformDir, transformNormal, transformPoint } from './xform';
+import { MeshShape } from './mesh/shape';
 
 export interface LocalRay {
   origin: Vec3;
@@ -213,6 +214,9 @@ export function shapeFor(params: SurfaceParams): SurfaceShape {
       return new SphereShape(side);
     case 'cylinder':
       return new CylinderShape(side, params.extent ?? 'infinite', params.halfHeight ?? 1);
+    case 'mesh':
+      // imported model (engine/scene/mesh): BVH ray casts, closest point, interpolated normals
+      return new MeshShape(params);
     default:
       return new PlaneShape();
   }

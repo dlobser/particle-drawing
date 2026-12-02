@@ -11,7 +11,8 @@ import { registerModifier } from './registry';
 
 function surfaceShape(stroke: Stroke, nodes: Map<string, { shape?: unknown }>): SurfaceParams | null {
   const n = nodes.get(stroke.surface) as unknown as SurfaceParams | undefined;
-  if (!n || !n.shape || n.shape === 'plane') return null;
+  // meshes: meshBind.mod.ts sets normals from the mesh (and follows deformation)
+  if (!n || !n.shape || n.shape === 'plane' || n.shape === 'mesh') return null;
   return n;
 }
 
