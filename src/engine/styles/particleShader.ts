@@ -182,6 +182,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
     rgb = hsv2rgb(hsv);
   }
   rgb = rgb * max(0.0, 1.0 + P.valueJitter * (r2.w * 2.0 - 1.0));
+  if (F.debugTint > 0.5) { rgb = mix(rgb, vec3f(1.0, 0.12, 0.08), 0.7); }
 
   // sprite cell in a grid atlas: random per dot, or a flipbook with a random start per dot
   var uv = corner * 0.5 + 0.5;

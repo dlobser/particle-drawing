@@ -84,25 +84,76 @@ export async function timeFrames(engine: Engine, label: string, frames: number, 
   return { label, dots, width: w, height: h, ms, cpuMs: cpu / frames, frames, adapter: (engine as { adapterName?: string }).adapterName };
 }
 
+/** Scenarios timed by benchInPage. */
+export type BenchScenario = 'live' | 'still' | 'pan' | 'zoom' | 'drawing' | 'edit' | 'cold';
+
 /**
  * Create a separate engine on a detached canvas, load a bench copy of `base` with `strokes` strokes
- * and time a still frame (`frames` renders). Returns the result and destroys the engine.
+ * and time scenarios (`frames` renders each). Returns the results and destroys the engine.
+ *  live: no caches (every dot every frame); still: image cache steady state; pan: the 2D view moves
+ *  every frame; zoom: zooms every frame; drawing: a pen stroke grows on top; edit: one stroke in the
+ *  middle changes every frame (a Look slider / manipulator); cold: first frame after loading.
  */
-export async function benchInPage(base: PDDocument, o: { strokes?: number; width?: number; height?: number; frames?: number; lod?: number; autoBake?: boolean } = {}): Promise<BenchResult[]> {
+export async function benchInPage(
+  base: PDDocument,
+  o: { strokes?: number; width?: number; height?: number; frames?: number; lod?: number; autoBake?: boolean; scenarios?: BenchScenario[] } = {},
+): Promise<BenchResult[]> {
   const { createEngine } = await import('../engine');
   const canvas = document.createElement('canvas');
   canvas.width = o.width ?? 1920;
   canvas.height = o.height ?? 1080;
   const engine = await createEngine(canvas);
+  const n = o.frames ?? 60;
+  const view = (panX = 0, zoom = 1) => ({ view: { panX, panY: 0, zoom, rotation: 0, flip: false } });
   try {
-    engine.setDocument(benchDocument(base, o.strokes ?? 300, 0, o.autoBake ?? false));
+    const doc = benchDocument(base, o.strokes ?? 300, 0, o.autoBake ?? false);
+    engine.setDocument(doc);
     const out: BenchResult[] = [];
-    out.push(await timeFrames(engine, 'still (cache allowed)', o.frames ?? 60, 0, {}));
-    out.push(await timeFrames(engine, 'live (no caches)', o.frames ?? 60, 0, { useBakes: false, lod: o.lod ?? 1, ...({ imageCache: false } as RenderOptions) }));
-    out.push(await timeFrames(engine, 'pan', o.frames ?? 60, 0, {}, (i) => ({ view: { panX: i * 3, panY: 0, zoom: 1, rotation: 0, flip: false } })));
+    const set = o.scenarios ?? ['cold', 'live', 'still', 'pan', 'zoom', 'drawing', 'edit'];
+    for (const sc of set) {
+      if (sc === 'cold') {
+        engine.setDocument(doc);
+        const t0 = performance.now();
+        const st = engine.renderFrame(0, view());
+        await engine.device.queue.onSubmittedWorkDone();
+        out.push({ label: 'cold (first frame)', dots: st.dots, width: canvas.width, height: canvas.height, ms: performance.now() - t0, cpuMs: st.cpuMs, frames: 1, adapter: engine.adapterName });
+      }
+      if (sc === 'live') out.push(await timeFrames(engine, 'live (no caches)', n, 0, { ...view(), lod: o.lod ?? 1, imageCache: false }));
+      if (sc === 'still') out.push(await timeFrames(engine, 'still', n, 0, view()));
+      if (sc === 'pan') out.push(await timeFrames(engine, 'pan every frame', n, 0, {}, (i) => view(i * 3)));
+      if (sc === 'zoom') out.push(await timeFrames(engine, 'zoom every frame', n, 0, {}, (i) => view(0, 1 + i * 0.01)));
+      if (sc === 'drawing') {
+        const surface = doc.strokes[0]?.surface ?? '';
+        engine.live.begin({ surfaceId: surface, lookId: doc.settings.defaultLook, layerId: doc.layers[0].id, color: [0.9, 0.2, 0.1, 1], seed: 7, baseWidth: 24 });
+        let k = 0;
+        const r = await timeFrames(engine, 'drawing (pen stroke on top)', n, 0, view(), () => {
+          for (let j = 0; j < 4; j++, k++) engine.live.append([-700 + k * 4, Math.sin(k * 0.05) * 200, 0], { pressure: 0.8 } as never);
+          return {};
+        });
+        engine.live.end();
+        out.push(r);
+      }
+      if (sc === 'edit') {
+        const target = doc.strokes[Math.floor(doc.strokes.length / 2)];
+        const r = await timeFrames(engine, 'edit one stroke every frame', n, 0, view(), (i) => {
+          (target.color as number[])[0] = 0.5 + 0.4 * Math.sin(i);
+          engine.invalidate([target.id]);
+          return {};
+        });
+        out.push(r);
+      }
+    }
     return out;
   } finally {
     engine.destroy();
     engine.device.destroy();
   }
 }
+
+/** One-line summary of bench results. */
+export function formatBench(r: BenchResult[]): string {
+  return r.map((x) => `${x.label}: ${x.ms.toFixed(1)} ms (cpu ${x.cpuMs.toFixed(1)}), ${x.dots.toLocaleString()} live dots, ${x.width}x${x.height}`).join(String.fromCharCode(10));
+}
+
+/** The engine factory, re-exported so console snippets get the current (hot-reloaded) module. */
+export { createEngine } from '../engine';

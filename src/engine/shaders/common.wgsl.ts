@@ -18,7 +18,8 @@ struct Frame {
   dotScale: f32,
   /** Particle opacity multiplier (interactive level of detail compensation). */
   dotAlpha: f32,
-  pad1: f32,
+  /** Image cache debug view: > 0.5 tints live particles red. */
+  debugTint: f32,
   pad2: f32,
 };
 
