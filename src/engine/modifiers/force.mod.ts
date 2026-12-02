@@ -21,6 +21,7 @@ import { FORCES_WGSL } from '../forces/forces.wgsl';
 import { STROKE_PARAM_FLOATS, P_EXT_FORCES } from '../reveal/params';
 import { registerParamExtension, type StrokeParamTable } from '../reveal/table';
 import { registerModifier, type ModifierContext } from './registry';
+import { particleForcesTimeDependent } from '../tilecache/timeDependence';
 
 /** Set on echo copies by echo.mod.ts. */
 export interface EchoForceInfo {
@@ -187,6 +188,11 @@ let reserved: { table: StrokeParamTable; generation: number; base: number; frame
 registerParamExtension({
   id: 'forces',
   needsSlot: (stroke) => (infos.get(stroke)?.sf.particles.length ?? 0) > 0,
+  timeDependent(stroke) {
+    const info = infos.get(stroke);
+    if (!info) return false;
+    return particleForcesTimeDependent(info.sf.particles.map((f) => f.particleSlot), info.ages, info.time, info.frame.fps);
+  },
   pack(table, slot, stroke) {
     const info = infos.get(stroke);
     if (!info || !info.sf.particles.length) return;
@@ -206,3 +212,4 @@ registerParamExtension({
     for (let i = 0; i < AGE_TABLE; i++) table.data[o + 4 + i] = info.ages[i];
   },
 });
+

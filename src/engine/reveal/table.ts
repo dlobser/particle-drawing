@@ -11,6 +11,11 @@ export interface ParamExtension {
   id: string;
   needsSlot(stroke: Stroke): boolean;
   pack(table: StrokeParamTable, slot: number, stroke: Stroke): void;
+  /**
+   * Whether what this extension packs makes the stroke's picture change with the frame time by itself
+   * (the shaders read F.time), for the caches (tilecache/timeDependence.ts). Missing = always (conservative).
+   */
+  timeDependent?(stroke: Stroke): boolean;
 }
 export const paramExtensions: ParamExtension[] = [];
 export function registerParamExtension(e: ParamExtension): void {
