@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "preview": "vite preview",
-    "helper": "node server/helper.mjs"
+    "helper": "node server/helper.mjs",
+    "help:inventory": "node scripts/help-inventory.mjs",
+    "help:build": "node scripts/help-build.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.3",
