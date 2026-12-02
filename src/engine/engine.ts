@@ -478,7 +478,8 @@ class WebGpuEngine implements Engine {
     if (!doc) return;
     if (list.some((id) => id === 'settings' || [doc.looks, doc.curves, doc.nodes, doc.assets].some((c) => c.some((o) => o.id === id)))) this.onionEpoch++;
     // a manipulator moving strokes or nodes: interactive level of detail (not for structural edits)
-    if (!structural && list.length && list.length < 2000 && list.some((id) => doc.nodes.some((n) => n.id === id) || doc.strokes.some((s) => s.id === id))) {
+    // (a Look slider too: its strokes draw live at level of detail while it moves, image cache keeps the rest)
+    if (!structural && list.length && list.length < 2000 && list.some((id) => doc.nodes.some((n) => n.id === id) || doc.strokes.some((s) => s.id === id) || doc.looks.some((l) => l.id === id))) {
       this.lastMotion = performance.now();
     }
     if (structural) {
@@ -1486,8 +1487,11 @@ class WebGpuEngine implements Engine {
     this.onNeedsRedraw?.();
   }
 
-  /** Dependency hash of a Look as resolved (params + the curves it names). Cached per Look object. */
-  private lookHashes = new WeakMap<Look, string>();
+  /**
+   * Dependency hash of a Look as resolved (params + the curves it names). Cached per Look object for one
+   * frame only: commands edit Looks in place.
+   */
+  private lookHashes = new Map<Look, string>();
   private lookHash(doc: PDDocument, look: Look): string {
     let h = this.lookHashes.get(look);
     if (h) return h;
@@ -1536,6 +1540,7 @@ class WebGpuEngine implements Engine {
       const b = this.cache.get(es, ctx).baked;
       const off = Math.floor(b.count / 2) * SAMPLE_FLOATS;
       return [b.data[off], b.data[off + 1], b.data[off + 2]];
+    this.lookHashes.clear();
     });
     type Pending = { es: EvaluatedStroke; h: Hasher; ext: boolean; cs: CacheStroke };
     const pending: Pending[] = [];
@@ -1600,7 +1605,7 @@ class WebGpuEngine implements Engine {
     this.lastRuns = [];
     const tint: [number, number, number, number] = this.cacheDebug ? [0.45, 1, 0.45, 1] : [1, 1, 1, 1];
     for (const [li, strokes] of byLayer) {
-      const runs = planRuns(strokes, { isolated: layerFlags.get(li)?.isolated ?? false, maxRuns: 4, minRunCost: 12000 });
+      const runs = planRuns(strokes, { isolated: layerFlags.get(li)?.isolated ?? false, maxRuns: 8, minRunCost: 12000 });
       this.lastRuns.push({ layer: li, runs: runs.map((r) => ({ kind: r.kind, strokes: r.ids.length, cost: r.cost, animated: r.frameDependent })) });
       for (const run of runs) {
         if (run.kind === 'live') {

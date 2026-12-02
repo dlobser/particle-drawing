@@ -233,3 +233,19 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   bakes (`engine.holdBakes`) and releases them on pointer up (one re-bake then, for depth effects that
   read the model matrix). Updates are one batched command per pointer update and at most one per
   animation frame (`gizmo/directDrag.ts`).
+- **(Perf) Automatic image cache replaces auto bake on the canvas** (`engine/tilecache/`): instead of a per-layer
+  bake the artist turns on, every canvas frame draws unchanged strokes from cached run images and only changing
+  ("hot") strokes live. Granularity is runs of consecutive strokes per layer (not single strokes, not screen
+  tiles): a run is one full-canvas composite, at most 8 per layer, so a mid-stack edit costs below + live +
+  above. Images are canvas-space with a 10% margin (not project-frame view bakes) so strokes outside the frame
+  are cached too and the composite is texel-exact; 2D view changes re-use images transformed and refine when
+  idle. Images use the canvas format (8-bit, like the canvas) to halve memory; budget 512 MB LRU (no setting
+  yet). Manual bakes keep their own records and images. Known difference: ~15 of 0.5M pixels differ from a live
+  render (tiny dots whose edges sit exactly on pixel centres; the image projection is scaled by 1/(1+margin)).
+- **(Perf) Hot = edit, not animation**: a stroke turns live when a command touches it or its dependency hash
+  changes while the frame number stays the same; a hash that changes with the frame (playback) just selects
+  another cached image. Hot strokes settle 400 ms after the last change.
+- **(Perf) Dot pre-pass without compaction**: one compute thread per dot writes an 80-byte dot; hidden dots
+  collapse in the vertex stage instead of being compacted (atomic compaction would reorder dots and change
+  blending; a deterministic scan was not worth it at these counts). Camera-facing dots store view-space centre
+  and axes so the vertex stage repeats the old arithmetic exactly (pixel hashes unchanged).

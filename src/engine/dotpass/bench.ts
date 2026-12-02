@@ -44,6 +44,8 @@ export function benchDocument(base: PDDocument, count: number, frame = 0, autoBa
   const drawing = layer?.drawings.find((d) => frame >= d.start && frame < d.start + d.length) ?? layer?.drawings[0];
   if (!layer || !drawing) throw new Error('bench: the document needs a layer with a drawing');
   const surface = doc.strokes[0]?.surface ?? (doc.nodes.find((n) => n.type === 'plane')?.id as string) ?? '';
+  // held for the playback scenario
+  (drawing as { length: number }).length = Math.max(drawing.length, 48);
   for (let i = 0; i < count; i++) {
     const s = benchStroke(i, surface, doc.settings.defaultLook);
     doc.strokes.push(s);
@@ -95,7 +97,7 @@ export async function timeFrames(engine: Engine, label: string, frames: number, 
 }
 
 /** Scenarios timed by benchInPage. */
-export type BenchScenario = 'live' | 'still' | 'pan' | 'zoom' | 'drawing' | 'edit' | 'cold';
+export type BenchScenario = 'live' | 'still' | 'pan' | 'zoom' | 'drawing' | 'edit' | 'cold' | 'play';
 
 /**
  * Create a separate engine on a detached canvas, load a bench copy of `base` with `strokes` strokes
@@ -106,7 +108,7 @@ export type BenchScenario = 'live' | 'still' | 'pan' | 'zoom' | 'drawing' | 'edi
  */
 export async function benchInPage(
   base: PDDocument,
-  o: { strokes?: number; width?: number; height?: number; frames?: number; lod?: number; autoBake?: boolean; scenarios?: BenchScenario[] } = {},
+  o: { strokes?: number; width?: number; height?: number; frames?: number; lod?: number; autoBake?: boolean; scenarios?: BenchScenario[]; boil?: boolean } = {},
 ): Promise<BenchResult[]> {
   const { createEngine } = await import('../engine');
   const canvas = document.createElement('canvas');
@@ -117,6 +119,11 @@ export async function benchInPage(
   const view = (panX = 0, zoom = 1) => ({ view: { panX, panY: 0, zoom, rotation: 0, flip: false } });
   try {
     const doc = benchDocument(base, o.strokes ?? 300, 0, o.autoBake ?? false);
+    if (o.boil) {
+      // animated grain: every frame is a different picture (one cached image per frame)
+      const look = doc.looks.find((l) => l.id === doc.settings.defaultLook);
+      for (const st of look?.styles ?? []) if (st.type === 'particles') (st as Record<string, unknown>).grain = { ...((st as Record<string, unknown>).grain as object), mode: 'boil', hold: 1 };
+    }
     engine.setDocument(doc);
     const out: BenchResult[] = [];
     const set = o.scenarios ?? ['cold', 'live', 'still', 'pan', 'zoom', 'drawing', 'edit'];
@@ -147,6 +154,20 @@ export async function benchInPage(
         engine.live.end();
         out.push(r);
       }
+      if (sc === 'play') {
+        // two loops over 24 frames: the first renders (and caches) each frame, the second plays from images
+        for (const loop of [1, 2]) {
+          let cpu = 0, dots = 0;
+          const t0 = performance.now();
+          for (let f = 0; f < 24; f++) {
+            const st = engine.renderFrame(f, view());
+            cpu += st.cpuMs;
+            dots = Math.max(dots, st.dots);
+            await engine.device.queue.onSubmittedWorkDone();
+          }
+          out.push({ label: `playback loop ${loop}${o.boil ? ' (boil grain)' : ''}`, dots, width: canvas.width, height: canvas.height, ms: (performance.now() - t0) / 24, cpuMs: cpu / 24, frames: 24, gpuMs: engine.stats.gpuMs, adapter: engine.adapterName });
+        }
+      }
       if (sc === 'edit') {
         const target = doc.strokes[Math.floor(doc.strokes.length / 2)];
         const r = await timeFrames(engine, 'edit one stroke every frame', n, 0, view(), (i) => {
@@ -175,3 +196,5 @@ export { createEngine } from '../engine';
 export { particlePath } from '../styles/particles.style';
 /** Onion source hook (bench scenes with ghosts). */
 export { setOnionSource, defaultOnionSettings } from '../onion';
+/** A fresh document to build bench scenes on (production builds have no window.__pd). */
+export { createDocument } from '../../core/defaults';

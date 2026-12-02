@@ -399,6 +399,41 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   random or flipbook), size-across-width curve, facing camera or flat on surface, rotation fixed/random/
   aligned (+offset), stretch along/across, hue/sat/brightness ranges, gradient across width, conserve ink,
   noise space line/world. 4-vertex triangle strip per dot, one instanced draw per draw group.
+* **Dot pre-pass** (`dotpass/dotShader.ts`, used by `styles/particles.style.ts`): the style's `compute()`
+  runs one compute thread per dot (same maths as the old vertex stage, modifier WGSL hooks included) and
+  writes an 80-byte dot (view-space centre + half axes for camera-facing dots, world centre + axes for
+  surface-flat ones, premultiplied colour, atlas cell, sprite layer) into a dot buffer; the vertex stage
+  only expands the quad (`F.proj * (centre + corner * axes)`, the same arithmetic as before: pixel hashes
+  are unchanged). Hidden / faded / off-screen dots get colour.a < 0 and collapse; no compaction, so dot
+  order and blending stay deterministic. `particlePath.mode = 'vertex'` switches back (A/B checks); the
+  vertex path is also used when the dot buffer would exceed the storage binding limit. Every prepare that
+  draws particles must call the style's `compute` after the frame uniform write (the engine's
+  `encodeCompute` does, in every path).
+* **Automatic image cache** (`tilecache/`, `engine.resolveImageCache`): canvas renders (not final, not
+  `imageCache: false`) draw strokes that are not changing from cached images and only changing strokes
+  live. Per stroke a dependency hash (`tilecache/deps.ts` `Hasher`): baked samples (re-hashed when the bake
+  version changes), model matrices + copies, its packed parameter blocks (reveal, dash, forces, depth,
+  smear; strokes with parameter extensions also hash the shared reserved slots and the time), the resolved
+  Look (JSON + the curves it names), seed, layer; plus the frame when the Look / dashes / extensions vary
+  with time. Global inputs (camera without the 2D view, canvas size, passes, accumulation settings, project
+  seed, GPU resource epoch for loaded sprites / textures, canvas format) form the image camera key.
+  *Hot* strokes (invalidated by a command, or hash changed while the frame stayed the same) draw live and
+  settle 400 ms after their last change (`HotTracker`). `planRuns` splits each layer's strokes (draw order)
+  into cached runs and live strokes (at most 8 runs, runs under 12k dots live, non-normal blends only at the
+  bottom of an isolated layer). Each cached run is one image (`tilecache/store.ts`: canvas + 10% margin, canvas
+  format, LRU 512 MB) drawn as a draw group of type `__image__` at its place in the order (`Content.imageGroups`,
+  `encodeLayer`). A new image whose members extend a cached image's members is drawn incrementally (copy +
+  the remaining strokes). Images are keyed by (run content, camera key, 2D view); while the 2D view moves an
+  image of another view is shown transformed (`viewDelta`), then re-rendered when idle (exact whole-pixel pans
+  inside the margin are kept). Camera orbit with no image falls back to live at level of detail. Animated runs
+  get one image per frame (the playback frame cache, bounded by the LRU). Final renders and `target` renders
+  never use it. `layer.autoBake` is ignored on the canvas (the cache supersedes it); manual bakes still
+  exclude their strokes first. Stats: `engine.stats.cache` (status strip `Cache n/m`, click = debug tint:
+  cached images green, live particles red via `F.debugTint`). Bench: `dotpass/bench.ts`.
+* **Onion ghosts** are cached the same way: images with a margin keyed by the camera without the 2D view,
+  transformed while navigating, re-rendered when idle (`onion/ghosts.ts` `GhostView`).
+* **GPU timing**: with `timestamp-query`, `gpu/timer.ts` brackets each canvas frame with two timestamp
+  writes (all submits of the frame); `stats.gpuMs` is its smoothed span. `engine.adapterName` names the GPU.
 * Live stroke (`engine.live.begin/append/end`): pen points are resampled incrementally into their own
   arena range; only the changed tail uploads. Dots use a fixed spacing while drawing so they do not
   shift as the stroke grows.
