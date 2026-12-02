@@ -35,10 +35,15 @@ function firstFrame(doc: PDDocument, id: Id): number {
   for (const l of doc.layers) for (const d of l.drawings) if (d.strokes.includes(id)) return d.start;
   return 0;
 }
+/** Frames the stroke's drawing covers (visibility changes the masks). */
+function drawingSpan(doc: PDDocument, id: Id): [number, number, boolean] {
+  for (const l of doc.layers) for (const d of l.drawings) if (d.strokes.includes(id)) return [d.start, d.length, l.visible !== false];
+  return [0, 0, false];
+}
 
 export function strokeSig(doc: PDDocument, s: Stroke): string {
   const S = s as unknown as Record<string, unknown>;
-  return hash(JSON.stringify([s.curve, s.channels, S.fluid, S.reveal, S.transform, s.surface, S.group, S.visible, tracksOf(doc, s.id), firstFrame(doc, s.id)]));
+  return hash(JSON.stringify([s.curve, s.channels, S.fluid, S.reveal, S.transform, s.surface, S.group, S.visible, tracksOf(doc, s.id), drawingSpan(doc, s.id)]));
 }
 
 export function simInputs(doc: PDDocument, node: SceneNode, usesForces: boolean): SimInputs {

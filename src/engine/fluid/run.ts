@@ -66,8 +66,8 @@ export interface RunOptions {
   gpu?: (w: number, h: number) => FluidBackend | null;
   onProgress?(done: number, total: number, frame: number): void;
   signal?: AbortSignal;
-  /** Yield to the event loop every n frames (UI stays responsive). Default 1. */
-  yieldEvery?: number;
+  /** Yield to the event loop when this long (ms) has passed since the last yield. Default 30. */
+  yieldMs?: number;
 }
 
 export interface RunPlan {
@@ -172,6 +172,19 @@ export function encodeFrame(f: SimFields, simW: number, simH: number, w: number,
   }
 }
 
+/** Yield to the event loop without timer clamping (hidden tabs clamp setTimeout to 1 s). */
+function yieldToUi(): Promise<void> {
+  if (typeof MessageChannel === 'undefined') return new Promise((r) => setTimeout(r, 0));
+  return new Promise((r) => {
+    const c = new MessageChannel();
+    c.port1.onmessage = () => {
+      c.port1.close();
+      r();
+    };
+    c.port2.postMessage(0);
+  });
+}
+
 export class SimCancelled extends Error {
   constructor() {
     super('Sim cancelled');
@@ -198,6 +211,7 @@ export async function runSim(doc: PDDocument, nodeId: Id, opts: RunOptions = {})
   const first = plan.start - s0.preRoll;
   const total = plan.end - first + 1;
   const cellsPerUnit = simW / domain.size[0];
+  let lastYield = performance.now();
   try {
     for (let f = first; f <= plan.end; f++) {
       if (opts.signal?.aborted) throw new SimCancelled();
@@ -215,7 +229,10 @@ export async function runSim(doc: PDDocument, nodeId: Id, opts: RunOptions = {})
         for (let k = 0; k < s0.substeps; k++) backend.step(P);
       }
       opts.onProgress?.(f - first + 1, total, f);
-      if ((f - first) % (opts.yieldEvery ?? 1) === 0) await new Promise((r) => setTimeout(r, 0));
+      if (performance.now() - lastYield > (opts.yieldMs ?? 30)) {
+        await yieldToUi();
+        lastYield = performance.now();
+      }
     }
   } finally {
     backend.destroy();
