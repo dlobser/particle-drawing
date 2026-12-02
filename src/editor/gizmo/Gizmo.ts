@@ -28,7 +28,7 @@ import {
   add, axisOf, composeTransform, decomposeTRS, dot, fromTRS, getTranslation, m4, m4inv, m4mul, matrixToTransform, normalize, pivotOf, scale, setPivotKeepWorld,
   sub, transformDir, transformPoint, type M4,
 } from '../../engine/scene/xform';
-import { axisAngleMat, axisParam, constrainToDominant, distSeg2, pointInPoly2, rayPlane, signedAngle, snapTo } from './math';
+import { axisAngleMat, axisParamScreen, constrainToDominant, distSeg2, pointInPoly2, rayPlane, signedAngle, snapTo } from './math';
 
 export type GizmoMode = 'move' | 'rotate' | 'scale' | 'universal';
 export type AxisSpace = 'object' | 'parent' | 'world' | 'view' | 'surface';
@@ -100,6 +100,16 @@ interface Drag {
   axes: [Vec3, Vec3, Vec3];
   startRay: Ray;
   startPx: [number, number];
+  /**
+   * The view at pointer-down. Every move is computed in it (pointer-down -> current pointer), so
+   * the drag cannot feed back through a view that changes with what is being moved (a camera, or
+   * a camera constrained to the target).
+   */
+  view: GizmoView;
+  /** World point the move plane goes through: the grabbed point (direct drag) or the origin. */
+  planePoint: Vec3;
+  /** Axis length in world units at pointer-down (screen-space axis tracking). */
+  span: number;
   startHit: Vec3 | null;
   startParam: number | null;
   pivot: boolean;
@@ -286,14 +296,16 @@ export class Gizmo {
   }
 
   /**
-   * Start a free move (camera-facing plane through the manipulator) from any pixel, e.g. when the
-   * user drags a selected stroke itself instead of a handle. Same callbacks as a handle drag.
+   * Start a free move from any pixel, e.g. when the user drags a selected stroke itself instead of
+   * a handle. `grab` is the world point under the pointer (on the stroke): the move slides on the
+   * camera-facing plane through it, so that point stays exactly under the pointer. Omitted: the
+   * plane goes through the manipulator. Same callbacks as a handle drag.
    */
-  dragFree(px: number, py: number, view: GizmoView, mods: GizmoMods = {}): boolean {
-    return this.pointerDown(px, py, view, mods, 'mfree');
+  dragFree(px: number, py: number, view: GizmoView, mods: GizmoMods = {}, grab?: Vec3 | null): boolean {
+    return this.pointerDown(px, py, view, mods, 'mfree', grab ?? undefined);
   }
 
-  pointerDown(px: number, py: number, view: GizmoView, mods: GizmoMods = {}, force?: HandleId): boolean {
+  pointerDown(px: number, py: number, view: GizmoView, mods: GizmoMods = {}, force?: HandleId, grab?: Vec3): boolean {
     const t = this.cb.getTarget();
     if (!t) return false;
     let handle = force ?? this.hitTest(px, py, view);
@@ -312,6 +324,9 @@ export class Gizmo {
       axes,
       startRay: ray,
       startPx: [px, py],
+      view: { vp: view.vp, size: { ...view.size } },
+      planePoint: handle === 'mfree' && grab && !pivot ? [grab[0], grab[1], grab[2]] : origin,
+      span: this.sizePx * this.unitsPerPx(origin, view),
       startHit: null,
       startParam: null,
       pivot,
@@ -319,14 +334,20 @@ export class Gizmo {
     };
     const d = this.drag;
     const ax = axisIndex(handle);
-    if (handle === 'mx' || handle === 'my' || handle === 'mz') d.startParam = axisParam(ray, origin, axes[ax]);
-    else if (handle.startsWith('m')) d.startHit = rayPlane(ray, origin, this.planeNormal(handle, axes, view, origin));
+    if (handle === 'mx' || handle === 'my' || handle === 'mz') d.startParam = this.axisAt(px, py, d, axes[ax]);
+    else if (handle.startsWith('m')) d.startHit = rayPlane(ray, d.planePoint, this.planeNormal(handle, axes, view, origin));
     else if (handle === 'rx' || handle === 'ry' || handle === 'rz' || handle === 'rview') d.startHit = rayPlane(ray, origin, this.rotAxis(handle, axes, view, origin));
     if (handle !== 'mfree' && handle !== 'rfree' && handle !== 'suni' && handle !== 'rview') this.lastAxis = handle;
     this.hover = handle;
     const label = pivot ? 'Move pivot' : handle.startsWith('m') ? 'Move' : handle.startsWith('r') ? 'Rotate' : 'Scale';
     this.cb.begin(label);
     return true;
+  }
+
+  /** Axis parameter under the pointer, tracked in screen space (see math.ts axisParamScreen). */
+  private axisAt(px: number, py: number, d: Drag, axis: Vec3): number | null {
+    const v = d.view;
+    return axisParamScreen(px, py, d.origin, axis, d.span, (p) => worldToCanvas(p, v.vp, v.size), (x, y) => canvasRay(x, y, v.vp, v.size));
   }
 
   private planeNormal(h: HandleId, axes: [Vec3, Vec3, Vec3], view: GizmoView, origin: Vec3): Vec3 {
@@ -353,9 +374,16 @@ export class Gizmo {
     return normalize(sub(getTranslation(cw), origin));
   }
 
-  pointerMove(px: number, py: number, view: GizmoView, mods: GizmoMods = {}): void {
+  /**
+   * Pointer moved during a drag. The result is always startTransform combined with the change from
+   * the pointer-down pixel to (px, py), both read in the view captured at pointer-down (`_view` is
+   * accepted for compatibility and ignored), never from the live transform: calling this once or
+   * many times along the way to the same pixel gives the same transform.
+   */
+  pointerMove(px: number, py: number, _view?: GizmoView, mods: GizmoMods = {}): void {
     const d = this.drag;
     if (!d) return;
+    const view = d.view;
     const ray = canvasRay(px, py, view.vp, view.size);
     const h = d.handle;
     let delta: M4 | null = null; // world-space delta applied to the start world
@@ -365,14 +393,14 @@ export class Gizmo {
       let move: Vec3 | null = null;
       if (h === 'mx' || h === 'my' || h === 'mz') {
         const ax = d.axes[axisIndex(h)];
-        const s = axisParam(ray, d.origin, ax);
+        const s = this.axisAt(px, py, d, ax);
         if (s !== null && d.startParam !== null) {
           let ds = s - d.startParam;
           if (mods.snap) ds = snapTo(ds, this.snap.move);
           move = scale(normalize(ax), ds);
         }
       } else {
-        const hit = rayPlane(ray, d.origin, this.planeNormal(h, d.axes, view, d.origin));
+        const hit = rayPlane(ray, d.planePoint, this.planeNormal(h, d.axes, view, d.origin));
         if (hit && d.startHit) {
           move = sub(hit, d.startHit);
           if (mods.shift) move = constrainToDominant(move, d.axes);

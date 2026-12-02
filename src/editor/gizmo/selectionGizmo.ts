@@ -4,16 +4,18 @@
  * Gizmo settings (space, size, snapping) live in `useGizmoSettings` so panels can show them.
  */
 import { create } from 'zustand';
-import { identityTransform, setProperty, type Id, type PropertyDef, type SceneNode, type Stroke, type Transform } from '../../core';
+import { identityTransform, setProperty, type Command, type Id, type PropertyDef, type SceneNode, type Stroke, type Touched, type Transform } from '../../core';
 import type { Vec3 } from '../../core/types';
+import { worldToCanvas } from '../../engine/camera';
 import { editKeyable } from '../keys/keying';
+import { useKeys } from '../keys/keyStore';
 import { m4, m4inv, m4mul, composeTransform, matrixToTransform, type M4 } from '../../engine/scene/xform';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine, requestRender } from '../state/session';
-import { boxCentre, selectionBox } from './selectionBounds';
+import { boxCentre, grabPoint, selectionBox } from './selectionBounds';
 import { SetTransformsCommand } from './setTransforms';
 import { currentScene } from '../viewport3d/sceneCache';
-import { Gizmo, type AxisSpace, type GizmoMode, type GizmoTarget } from './Gizmo';
+import { Gizmo, type AxisSpace, type GizmoMode, type GizmoTarget, type GizmoView } from './Gizmo';
 
 export interface GizmoSettings {
   space: AxisSpace;
@@ -102,6 +104,52 @@ export function transformableSelection(): Transformable[] {
 
 let others: { id: Id; start: Transform; parent: M4; startWorld: M4 }[] = [];
 
+/**
+ * Pending (not yet keyed) edits live in the key store, outside the document. A drag that changes
+ * them records this command in its gesture so undo restores the pending state at pointer-down
+ * (and redo the dragged one) in the same step as the rest of the drag.
+ */
+export class PendingEditsCommand implements Command {
+  readonly label: string;
+  constructor(
+    private before: Map<string, unknown>,
+    private after: Map<string, unknown>,
+    private ids: Id[],
+    private frame: number,
+    label = 'Transform',
+  ) {
+    this.label = label;
+  }
+  private apply(m: Map<string, unknown>) {
+    // pending edits belong to the frame they were made on (they are dropped when the frame changes)
+    if (useEditor.getState().frame !== this.frame) return;
+    useKeys.getState().set({ pending: m });
+    requestRender();
+  }
+  do() {
+    this.apply(this.after);
+  }
+  undo() {
+    this.apply(this.before);
+  }
+  touched(): Touched {
+    return { ids: this.ids };
+  }
+}
+
+let pendingAtStart: Map<string, unknown> | null = null;
+
+/**
+ * World point of the selection under canvas pixel (px, py) (the point grabbed when a selected stroke
+ * itself is dragged), null when nothing selected is drawn near it.
+ */
+export function selectionGrabPoint(px: number, py: number, view: GizmoView): Vec3 | null {
+  const sel = transformableSelection().filter((t) => !isLockedCamera(t));
+  if (!sel.length) return null;
+  const tol = 40 * (globalThis.devicePixelRatio || 1);
+  return grabPoint(currentScene(), sel, docStore.doc.strokes, (p) => worldToCanvas(p, view.vp, view.size), px, py, tol);
+}
+
 export const selectionGizmo = new Gizmo({
   getTarget(): GizmoTarget | null {
     const sel = transformableSelection();
@@ -113,6 +161,7 @@ export const selectionGizmo = new Gizmo({
   },
   begin(label) {
     docStore.beginGesture(label);
+    pendingAtStart = useKeys.getState().pending;
     const sel = transformableSelection().filter((t) => !isLockedCamera(t));
     others = sel.slice(1).map((t) => {
       const parent = parentWorldOf(t);
@@ -134,6 +183,13 @@ export const selectionGizmo = new Gizmo({
     requestRender();
   },
   end() {
+    const before = pendingAtStart;
+    const after = useKeys.getState().pending;
+    if (before && after !== before) {
+      const ids = transformableSelection().map((t) => t.obj.id);
+      docStore.execute(new PendingEditsCommand(before, after, ids, useEditor.getState().frame));
+    }
+    pendingAtStart = null;
     docStore.endGesture();
     others = [];
     getEngine()?.holdBakes?.(null);
@@ -141,6 +197,9 @@ export const selectionGizmo = new Gizmo({
   },
   cancel() {
     docStore.cancelGesture();
+    // Escape: pending (not keyed) edits made by this drag go back to their pointer-down state too
+    if (pendingAtStart && useKeys.getState().pending !== pendingAtStart) useKeys.getState().set({ pending: pendingAtStart });
+    pendingAtStart = null;
     others = [];
     getEngine()?.holdBakes?.(null);
     requestRender();

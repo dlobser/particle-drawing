@@ -507,9 +507,16 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   order "XYZ" = rotate X first (Maya), quaternions internally: `src/engine/scene/xform.ts`, `euler.ts`.
 * `GizmoTarget.origin` (world point) overrides where the manipulator sits and pivots; the selection gizmo
   passes the selection's bounding-box centre (`gizmo/selectionBounds.ts`) unless the object has a pivot.
-  `gizmo.dragFree(px, py, view)` starts a free move from any pixel (dragging a selected stroke).
-  Rigid drags call `engine.holdBakes(strokeIds)` / `holdBakes(null)` so moving never re-bakes;
-  `gizmo/directDrag.ts` has `coalesce()` (one update per animation frame) and the press-then-drag helpers.
+  `gizmo.dragFree(px, py, view, mods, grab?)` starts a free move from any pixel (dragging a selected stroke);
+  `grab` is the world point pressed on (`selectionGrabPoint`, `selectionBounds.ts` `grabPoint`): the move
+  slides on the camera-facing plane through it so that point stays under the pointer at any depth.
+  Every drag is computed as start transform x (pointer-down -> current pointer) in the view captured at
+  pointer-down (the `view` passed to `pointerMove` is ignored), never from the live transform; axis
+  handles track the pointer's foot on the projected axis (`math.ts` `axisParamScreen`). Keyed objects
+  without auto key record their pending edit in the drag's undo step (`PendingEditsCommand`); Escape
+  restores it. Rigid drags call `engine.holdBakes(strokeIds)` / `holdBakes(null)` so moving never re-bakes;
+  `gizmo/coalesce.ts` has `coalesce()` (one update per animation frame, updates must be absolute) and
+  `gizmo/directDrag.ts` the press-then-drag helpers.
 * The editor's shared instance bound to the selection is `selectionGizmo`
   (`src/editor/gizmo/selectionGizmo.ts`, settings in `useGizmoSettings`). Tools: Q select only,
   W move, E rotate, R scale, Y universal (`src/editor/tools/transform.tool.ts`).

@@ -7,50 +7,9 @@
  *    threshold to move it on the camera-facing plane, without grabbing a gizmo handle.
  */
 import type { GizmoMods, GizmoView } from './Gizmo';
-import { selectionGizmo } from './selectionGizmo';
+import { selectionGizmo, selectionGrabPoint } from './selectionGizmo';
 
-let pending: (() => void) | null = null;
-let busyThisFrame = false;
-let raf = 0;
-
-function schedule() {
-  if (raf) return;
-  raf = requestAnimationFrame(() => {
-    raf = 0;
-    const fn = pending;
-    pending = null;
-    busyThisFrame = false;
-    if (fn) {
-      fn();
-      busyThisFrame = true;
-      schedule();
-    }
-  });
-}
-
-/** Run `fn` now if nothing ran this frame, else keep only the latest `fn` for the next frame. */
-export function coalesce(fn: () => void) {
-  if (!busyThisFrame) {
-    busyThisFrame = true;
-    fn();
-    schedule();
-    return;
-  }
-  pending = fn;
-  schedule();
-}
-
-/** Apply a waiting update now (pointer up, cancel). */
-export function flushCoalesced() {
-  const fn = pending;
-  pending = null;
-  fn?.();
-}
-
-/** Drop a waiting update (Escape). */
-export function dropCoalesced() {
-  pending = null;
-}
+export { coalesce, dropCoalesced, flushCoalesced } from './coalesce';
 
 /** Device pixels a press must travel before it becomes a drag. */
 export const DRAG_THRESHOLD_PX = 4;
@@ -85,5 +44,6 @@ export function maybeStartDirectDrag(x: number, y: number): boolean {
   if (Math.hypot(x - armed.x, y - armed.y) < DRAG_THRESHOLD_PX * dpr) return false;
   const a = armed;
   armed = null;
-  return selectionGizmo.dragFree(a.x, a.y, a.view, a.mods);
+  // slide on the camera-facing plane through the point pressed on, so it stays under the pointer
+  return selectionGizmo.dragFree(a.x, a.y, a.view, a.mods, selectionGrabPoint(a.x, a.y, a.view));
 }

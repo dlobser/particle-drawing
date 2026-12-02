@@ -18,6 +18,36 @@ export function axisParam(ray: Ray, origin: Vec3, axis: Vec3): number | null {
   return (b * e - dd) / denom;
 }
 
+/**
+ * Parameter along an axis line (origin + s * axis) whose on-screen projection is the foot of the
+ * pointer on the projected line, so the grabbed point of an axis handle stays exactly under the
+ * pointer (closest approach of the pointer ray drifts under perspective at oblique angles).
+ * `project` maps a world point to canvas px (null behind the camera), `rayAt` a canvas pixel to
+ * its world ray. Falls back to the ray's closest approach when the axis points at the camera.
+ */
+export function axisParamScreen(
+  px: number,
+  py: number,
+  origin: Vec3,
+  axis: Vec3,
+  span: number,
+  project: (p: Vec3) => ArrayLike<number> | null,
+  rayAt: (x: number, y: number) => Ray,
+): number | null {
+  const a = normalize(axis);
+  const A = project(origin), B = project(add(origin, scale(a, span)));
+  if (A && B) {
+    const dx = B[0] - A[0], dy = B[1] - A[1];
+    const l2 = dx * dx + dy * dy;
+    if (l2 > 16) {
+      const u = ((px - A[0]) * dx + (py - A[1]) * dy) / l2;
+      const s = axisParam(rayAt(A[0] + dx * u, A[1] + dy * u), origin, a);
+      if (s !== null) return s;
+    }
+  }
+  return axisParam(rayAt(px, py), origin, a);
+}
+
 /** Ray / plane intersection point (null when parallel or behind). */
 export function rayPlane(ray: Ray, origin: Vec3, normal: Vec3): Vec3 | null {
   const n = normalize(normal);

@@ -86,6 +86,94 @@ function isUnder(nodes: Map<Id, SceneNode>, id: Id | undefined, ancestor: Id): b
 
 export type BoundsItem = { kind: 'stroke'; obj: Stroke } | { kind: 'node'; obj: SceneNode };
 
+/**
+ * World point of the selection drawn nearest to canvas pixel (px, py): the point grabbed when the
+ * user presses on a selected stroke and drags it. Strokes contribute their curve (segments between
+ * samples, interpolated in world space), groups their member strokes, other nodes their origin.
+ * Null when nothing projects within `maxPx`.
+ */
+export function grabPoint(
+  scene: EvaluatedScene,
+  items: BoundsItem[],
+  allStrokes: readonly Stroke[],
+  project: (p: Vec3) => ArrayLike<number> | null,
+  px: number,
+  py: number,
+  maxPx = Infinity,
+): Vec3 | null {
+  let best: Vec3 | null = null;
+  let bestD = maxPx;
+  const consider = (p: Vec3, d: number) => {
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  };
+  const byCurve = (curve: StrokeCurve, model: ArrayLike<number>) => {
+    const pts = curveOutlinePoints(curve);
+    // samples along the curve, then the anchors (no segments between those)
+    const samples = Math.max(0, pts.length / 3 - curve.count);
+    let prevW: Vec3 | null = null, prevC: ArrayLike<number> | null = null;
+    for (let i = 0; i < samples * 3; i += 3) {
+      const w = transformPoint(model, [pts[i], pts[i + 1], pts[i + 2]]);
+      const c = project(w);
+      if (!c) {
+        prevW = prevC = null;
+        continue;
+      }
+      consider(w, Math.hypot(c[0] - px, c[1] - py));
+      if (prevW && prevC) {
+        const dx = c[0] - prevC[0], dy = c[1] - prevC[1];
+        const l2 = dx * dx + dy * dy;
+        if (l2 > 1e-12) {
+          const u = Math.min(1, Math.max(0, ((px - prevC[0]) * dx + (py - prevC[1]) * dy) / l2));
+          if (Math.hypot(prevC[0] + dx * u - px, prevC[1] + dy * u - py) < bestD) {
+            // perspective: the screen parameter is not the world one; refine on the projection
+            const a = prevW, b = w;
+            const at = (k: number): Vec3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+            const dist = (k: number) => {
+              const q = project(at(k));
+              return q ? Math.hypot(q[0] - px, q[1] - py) : Infinity;
+            };
+            let lo = 0, hi = 1;
+            for (let it = 0; it < 40; it++) {
+              const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+              if (dist(m1) <= dist(m2)) hi = m2;
+              else lo = m1;
+            }
+            const k = (lo + hi) / 2;
+            consider(at(k), dist(k));
+          }
+        }
+      }
+      prevW = w;
+      prevC = c;
+    }
+  };
+  for (const it of items) {
+    if (it.kind === 'stroke') {
+      const { model, stroke } = strokeModel(scene, it.obj);
+      if (stroke.curve) byCurve(stroke.curve, model);
+      continue;
+    }
+    const n = it.obj;
+    if (n.type === 'group') {
+      for (const s of allStrokes) {
+        if (!s.group || !isUnder(scene.nodes, s.group as Id, n.id)) continue;
+        const { model, stroke } = strokeModel(scene, s);
+        if (stroke.curve) byCurve(stroke.curve, model);
+      }
+    }
+    const w = scene.worldMatrices.get(n.id);
+    if (w) {
+      const o = getTranslation(w);
+      const c = project(o);
+      if (c) consider(o, Math.hypot(c[0] - px, c[1] - py));
+    }
+  }
+  return best;
+}
+
 /** World bounding box of the selection (null when empty). */
 export function selectionBox(scene: EvaluatedScene, items: BoundsItem[], allStrokes: readonly Stroke[]): Box3 | null {
   const b = emptyBox();

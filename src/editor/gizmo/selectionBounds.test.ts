@@ -4,7 +4,7 @@ import { computeViewProjection, identityView, worldToCanvas, type CameraState } 
 import { evaluateScene } from '../../engine/evaluate';
 import { composeTransform, transformPoint } from '../../engine/scene/xform';
 import { Gizmo, type GizmoTarget } from './Gizmo';
-import { boxCentre, selectionBox } from './selectionBounds';
+import { boxCentre, grabPoint, selectionBox } from './selectionBounds';
 import { SetTransformsCommand } from './setTransforms';
 
 function line(surface: string, a: [number, number, number], b: [number, number, number], transform?: Transform): Stroke {
@@ -113,5 +113,27 @@ describe('SetTransformsCommand', () => {
     first.undo(doc);
     expect(doc.strokes[0].transform).toBeUndefined();
     expect(doc.strokes[1].transform).toBeUndefined();
+  });
+});
+
+describe('grab point (direct drag of a selected stroke)', () => {
+  it('is the point of the stroke drawn under the pointer, at its own depth', () => {
+    const doc = createDocument();
+    const home = doc.nodes.find((n) => n.type === 'surface')!.id;
+    // a line receding in depth: its points are at different distances from the camera
+    const s = line(home, [-200, 0, 0], [200, 100, -800]);
+    doc.strokes.push(s);
+    doc.layers[0].drawings[0].strokes.push(s.id);
+    const cam: CameraState = { projection: 'perspective', world: composeTransform({ ...identityTransform(), t: [0, 0, 1500] }) as never, fovY: 0.8, orthoHeight: 1080, near: 1, far: 1e6 };
+    const size = { frameW: 1920, frameH: 1080, canvasW: 1920, canvasH: 1080 };
+    const vp = computeViewProjection(cam, identityView(), size);
+    const project = (p: [number, number, number]) => worldToCanvas(p, vp, size);
+    const target: [number, number, number] = [-50, 37.5, -300]; // 3/8 of the way along
+    const c = project(target)!;
+    const g = grabPoint(evaluateScene(doc, 0), [{ kind: 'stroke', obj: s }], doc.strokes, project, c[0] + 0.5, c[1] - 0.5, 40)!;
+    const back = project(g)!;
+    expect(Math.hypot(back[0] - c[0], back[1] - c[1])).toBeLessThan(1);
+    expect(g[2]).toBeCloseTo(-300, -1);
+    expect(grabPoint(evaluateScene(doc, 0), [{ kind: 'stroke', obj: s }], doc.strokes, project, 5, 5, 40)).toBeNull();
   });
 });
