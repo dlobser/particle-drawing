@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDocument, drawingAt, DocStore, type Drawing, type Layer, type PDDocument, type Stroke } from '../../core';
 import {
   blankFrame, cellState, copyCells, deleteDrawings, duplicateDrawing, ensureDrawingAt, mergeLayers, moveDrawings, newDrawing,
-  nextDrawingStart, pasteCells, prevDrawingStart, retimeRange, reverseRange, setHold, setOnN,
+  nextDrawingStart, pasteCells, prevDrawingStart, retimeRange, reverseRange, setHold, setOnN, extendToProjectEnd, extendedRangeOut,
 } from './timeline';
 import { timelineCommand } from './timelineCommand';
 
@@ -183,5 +183,31 @@ describe('TimelineCommand', () => {
     expect(shape(layer)).toEqual([[0, 5], [5, 2]]);
     store.undo();
     expect(shape(layer)).toEqual([[0, 2], [2, 2]]);
+  });
+});
+
+describe('extending the project', () => {
+  it('holds the drawing that reached the old end to the new end (shorten then lengthen too)', () => {
+    const { doc, layer } = setup([[0, 10, ['a']], [10, 38, ['b']]]);
+    doc.settings.frames = 96;
+    extendToProjectEnd(doc, 48);
+    expect(shape(layer)).toEqual([[0, 10], [10, 86]]);
+    expect(drawingAt(layer, 95)?.id).toBe('d1');
+    doc.settings.frames = 24; // shortening keeps lengths
+    extendToProjectEnd(doc, 96);
+    expect(shape(layer)).toEqual([[0, 10], [10, 86]]);
+    doc.settings.frames = 200;
+    extendToProjectEnd(doc, 24);
+    expect(shape(layer)).toEqual([[0, 10], [10, 190]]);
+  });
+  it('leaves drawings that end before the old end, and moves an out mark on the old last frame', () => {
+    const { doc, layer } = setup([[0, 20, ['a']]]);
+    doc.settings.frames = 96;
+    extendToProjectEnd(doc, 48);
+    expect(shape(layer)).toEqual([[0, 20]]);
+    expect(extendedRangeOut(47, 48, 96)).toBe(95);
+    expect(extendedRangeOut(30, 48, 96)).toBeUndefined();
+    expect(extendedRangeOut(undefined, 48, 96)).toBeUndefined();
+    expect(extendedRangeOut(47, 48, 24)).toBeUndefined();
   });
 });

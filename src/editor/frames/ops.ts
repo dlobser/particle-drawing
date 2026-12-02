@@ -271,9 +271,15 @@ export function setLayerProp(layerId: Id, path: string, value: unknown, label?: 
 
 export function setProjectFrames(frames: number) {
   const n = Math.max(1, Math.round(frames));
+  const old = doc().settings.frames;
   docStore.beginGesture('Frame count');
   docStore.execute(setProperty(SETTINGS_ID, 'frames', n, 'Frame count'));
-  exec('Fit persistent layers', (d) => T.fitPersistentLayers(d));
+  exec('Fit persistent layers', (d) => {
+    T.fitPersistentLayers(d);
+    T.extendToProjectEnd(d, old);
+  });
+  const out = T.extendedRangeOut(doc().settings.rangeOut, old, n);
+  if (out !== undefined) setSettingsValue('Out mark follows the end', 'rangeOut', out);
   docStore.endGesture();
   if (frame() >= n) setFrame(n - 1);
 }

@@ -170,7 +170,10 @@ export function staleOf(node: SceneNode): number | null {
   }
   if (!staleMemo.map.has(node.id)) {
     const s = fluidSettings(node, docStore.doc);
-    staleMemo.map.set(node.id, staleFrom(meta.inputs as never, simInputs(docStore.doc, node, s.forceInput > 0), meta.start));
+    const st = staleFrom(meta.inputs as never, simInputs(docStore.doc, node, s.forceInput > 0), meta.start);
+    // the run ends before the (project) end frame now, e.g. the project was extended: stale from the old end
+    const short = s.endFrame > meta.end ? meta.end : null;
+    staleMemo.map.set(node.id, st === null ? short : short === null ? st : Math.min(st, short));
   }
   return staleMemo.map.get(node.id) ?? null;
 }

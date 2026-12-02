@@ -361,6 +361,30 @@ export function fitPersistentLayers(doc: PDDocument): void {
   }
 }
 
+/**
+ * The project got longer (oldFrames -> doc.settings.frames): what reached the old end follows the new
+ * end. Each layer's last drawing that ended at (or past) the old end is held to the new end (the out
+ * mark: extendedRangeOut). Without this, a drawing held
+ * to the end of a 240-frame project stops at 240 after extending to 480: the strokes (and every force,
+ * noise or grain moving them) vanish or freeze from the old end on. Shortening changes nothing (drawings
+ * keep their length, so shortening then lengthening restores them).
+ */
+export function extendToProjectEnd(doc: PDDocument, oldFrames: number): void {
+  const n = doc.settings.frames;
+  if (!(n > oldFrames)) return;
+  for (const l of doc.layers) {
+    if (isPersistent(l) || !l.drawings.length) continue;
+    let last = l.drawings[0];
+    for (const d of l.drawings) if (d.start + d.length > last.start + last.length) last = d;
+    if (last.start + last.length >= oldFrames && last.start + last.length < n) last.length = n - last.start;
+  }
+}
+
+/** Out mark after the project grew from oldFrames to frames: one on the old last frame follows the end. */
+export function extendedRangeOut(rangeOut: unknown, oldFrames: number, frames: number): number | undefined {
+  return typeof rangeOut === 'number' && frames > oldFrames && rangeOut >= oldFrames - 1 ? frames - 1 : undefined;
+}
+
 export function moveLayer(doc: PDDocument, layerId: Id, toIndex: number): void {
   const i = doc.layers.findIndex((l) => l.id === layerId);
   if (i < 0) return;
