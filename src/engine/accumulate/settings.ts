@@ -104,6 +104,22 @@ export function resolveScale(s: Pick<AccumulationSettings, 'combine'>, target: n
   return s.combine === 'density' ? target : 1;
 }
 
+/**
+ * Weight of a finished picture (bake image, image-cache image) drawn inside every pass of an N-pass
+ * accumulation, so that the resolve returns it exactly once: 1 / resolveScale.
+ */
+export function passImageWeight(s: Pick<AccumulationSettings, 'combine'>, passes: number): number {
+  return 1 / Math.max(1, resolveScale(s, Math.max(1, passes)));
+}
+
+/**
+ * Pass count the progressive viewport converges to: the project's passes (what a file render uses),
+ * capped by the viewport limit for speed. 1 = nothing to accumulate.
+ */
+export function viewportPasses(s: Pick<AccumulationSettings, 'passes' | 'viewportLimit'>): number {
+  return Math.max(1, Math.min(s.passes, s.viewportLimit));
+}
+
 /** Translate a projection by a canvas-px offset (applied to clip space: x right, y down in px). */
 export function jitterProjection(proj: Float32Array, jx: number, jy: number, canvasW: number, canvasH: number): Float32Array {
   const out = new Float32Array(proj);

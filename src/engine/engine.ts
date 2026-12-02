@@ -48,7 +48,7 @@ import { curvedSurface, reframeOnSurface } from './scene/surfaceFrames';
 import { renderStyles, type FrameInfo, type GpuShared, type StyleItem, type StyleRenderer } from './styles';
 import { getOnionSource, ghostItems, OnionGhosts, planGhosts, type GhostEntry, type OnionStyle } from './onion';
 import {
-  jitterProjection, passAlphaScale, passJitter, passSeed, passTime, readAccumulation, resolveScale, type AccumulationSettings,
+  jitterProjection, passAlphaScale, passImageWeight, passJitter, passSeed, passTime, readAccumulation, resolveScale, viewportPasses, type AccumulationSettings,
 } from './accumulate/settings';
 import {
   VIEW_BAKE_MARGIN, bakesAtFrame, cameraKey, hashKey, lookIsTimeVarying, readBakes, strokeIsTimeVarying, type BakeRecord,
@@ -567,7 +567,10 @@ class WebGpuEngine implements Engine {
     const lodSetting = Number(readParam(settingsRec(scene), 'settings', 'render.lod') ?? 0.3);
     const lod = final || opts.lod === false ? 1 : typeof opts.lod === 'number' ? Math.min(1, Math.max(0.01, opts.lod)) : moving ? Math.min(1, Math.max(0.01, lodSetting)) : 1;
     if (moving) this.scheduleRedraw(this.lastMotion + MOTION_MS + 10 - now);
+    // Final quality (settings.render.quality) and the render panel's density x: more dots at the same ink
+    // (dot alpha / densityScale in writeFrameUniform), so a render is a finer version of the same picture
     const quality = final ? Math.max(0.01, Number(readParam(settingsRec(scene), 'settings', 'render.quality') ?? 1)) : 1;
+    this.quality.densityScale *= quality;
 
     // onion skin ghosts: rendered (or reused) into their own textures before the main frame
     if (!final) this.renderOnion(doc, scene, fv, opts, width, height);
@@ -578,7 +581,7 @@ class WebGpuEngine implements Engine {
     const explicitPasses = opts.accumulation?.passes !== undefined;
     const passes = explicitPasses ? acc.passes : final && opts.passSeed === undefined ? acc.passes : 1;
     // never while the pen draws: the passes would mix older states of the growing live stroke
-    const progressive = isCanvas && !final && !moving && acc.viewport && opts.passSeed === undefined && !this.liveState && !this.liveHeld.length;
+    const progressive = isCanvas && !final && !moving && acc.viewport && viewportPasses(acc) > 1 && opts.passSeed === undefined && !this.liveState && !this.liveHeld.length;
 
     // bakes: valid images replace their strokes (picking still uses the strokes)
     // mesh blockers: strokes depth-test against the blockers, so no cached images / bakes this frame
@@ -590,14 +593,14 @@ class WebGpuEngine implements Engine {
 
     // automatic image cache: unchanged strokes from cached images, changing ones live (tilecache/)
     const useCache = !blockers && isCanvas && !final && opts.imageCache !== false && opts.passSeed === undefined && (passes === 1 || progressive);
-    const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? acc.passes : 1) : undefined;
+    const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? viewportPasses(acc) : 1) : undefined;
     if (!useCache && isCanvas) this.cacheStats = undefined;
 
     // feedback trails: step the layers' history up to the previous frame (before the main content is prepared)
     this.fb = this.feedbackFrame(doc, scene, view, opts.camera, width, height, isCanvas, final);
 
     // 2 bake curves, 3 modifiers, items in draw order
-    const content = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: lod * quality, live: !final, exclude: bakeRes.exclude, cached });
+    const content = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod, live: !final, exclude: bakeRes.exclude, cached });
     content.bakeDraws = bakeRes.draws;
     this.pickCands = content.pick;
     // depth output pass (engine/depthfx/depthImage.ts): linear depth of this frame's strokes
@@ -621,7 +624,7 @@ class WebGpuEngine implements Engine {
         const rebuild = (t: number) => {
           const s = evaluateScene(doc, t);
           const f = frameView(s, width, height, view, opts.camera);
-          const c = this.buildContent(doc, s, f.vp, f.size, f.camera, { lod: lod * quality, live: false, exclude: bakeRes.exclude });
+          const c = this.buildContent(doc, s, f.vp, f.size, f.camera, { lod, live: false, exclude: bakeRes.exclude });
           c.bakeDraws = content.bakeDraws;
           return c;
         };
@@ -917,11 +920,14 @@ class WebGpuEngine implements Engine {
 
   /** Draw one layer's bakes and draw groups into an open pass. */
   private encodeLayer(pass: GPURenderPassEncoder, c: Content, li: number, format: GPUTextureFormat) {
-    for (const d of c.bakeDraws.get(li) ?? []) this.compositor.quad(pass, format, 'normal', d.img.view, d.m, [1, 1, 1, 1]);
+    // bake and cache images are finished pictures: inside an accumulation pass they count 1 / resolveScale,
+    // so the resolve gives them back exactly once (at full weight every pass made them N x too bright)
+    const k = this.passImageWeight;
+    for (const d of c.bakeDraws.get(li) ?? []) this.compositor.quad(pass, format, 'normal', d.img.view, d.m, [k, k, k, k]);
     for (const g of c.byLayer.get(li) ?? []) {
       if (g.type === IMAGE_GROUP) {
         const d = c.imageGroups?.get(g.index);
-        if (d) this.compositor.quad(pass, format, 'normal', d.img.view, d.m, d.tint);
+        if (d) this.compositor.quad(pass, format, 'normal', d.img.view, d.m, [d.tint[0] * k, d.tint[1] * k, d.tint[2] * k, d.tint[3] * k]);
         continue;
       }
       this.renderers.get(g.type)?.encodeGroup(pass, this.frameBindGroup!, g.index, format);
@@ -1141,46 +1147,51 @@ class WebGpuEngine implements Engine {
     const projectSeed = Number(c0.scene.settings.seed ?? 0) >>> 0;
     const alphaScale = passAlphaScale(acc, N);
     let prepared: Content | null = null;
-    for (let k = k0; k < k1; k++) {
-      const t = passTime(time, k, N, acc);
-      const c = t !== time ? rebuild(t) : c0;
-      if (c !== prepared) {
-        this.prepareContent(doc, c, t);
-        prepared = c;
-      }
-      const [jx, jy] = passJitter(k, N, acc.jitter);
-      this.writeFrameUniform(c.vp, c.size, c.scene, {
-        passSeed: passSeed(k, N, projectSeed, acc.seed >>> 0),
-        alphaScale,
-        dotScale: N > 1 ? acc.dotScale : 1,
-        dotAlpha: 1 / lod,
-        proj: jitterProjection(c.vp.proj as Float32Array, jx, jy, W, H),
-      });
-      const encoder = this.device.createCommandEncoder({ label: `accumulation pass ${k}` });
-      this.encodeCompute(encoder);
-      for (const li of this.layerList(c)) {
-        if (!this.layerInfo(c, li).accumulate) continue;
-        const scratch = this.pool.get(W, H, LAYER_FORMAT, 'pass');
-        const sp = encoder.beginRenderPass({ label: 'pass', colorAttachments: [{ view: scratch.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }], depthStencilAttachment: this.blockAttachment() });
-        this.encodeLayerBlocked(sp, c, li, LAYER_FORMAT);
-        sp.end();
-        let target = accs.get(li);
-        if (!target || target.width !== W || target.height !== H || target.format !== fmt) {
-          target?.destroy();
-          target = this.device.createTexture({ label: 'accumulator', size: { width: W, height: H }, format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
-          accs.set(li, target);
+    this.passImageWeight = passImageWeight(acc, N);
+    try {
+      for (let k = k0; k < k1; k++) {
+        const t = passTime(time, k, N, acc);
+        const c = t !== time ? rebuild(t) : c0;
+        if (c !== prepared) {
+          this.prepareContent(doc, c, t);
+          prepared = c;
         }
-        const ap = encoder.beginRenderPass({ label: 'accumulate', colorAttachments: [{ view: target.createView(), loadOp: k === 0 ? 'clear' : 'load', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
-        if (additive) this.compositor.fullscreen(ap, fmt, 'accum-add', scratch.createView(), [1, 1, 1, 1]);
-        else {
-          const w = 1 / (k + 1);
-          ap.setBlendConstant({ r: w, g: w, b: w, a: w });
-          this.compositor.fullscreen(ap, fmt, 'accum-avg', scratch.createView(), [1, 1, 1, 1]);
+        const [jx, jy] = passJitter(k, N, acc.jitter);
+        this.writeFrameUniform(c.vp, c.size, c.scene, {
+          passSeed: passSeed(k, N, projectSeed, acc.seed >>> 0),
+          alphaScale,
+          dotScale: N > 1 ? acc.dotScale : 1,
+          dotAlpha: 1 / lod,
+          proj: jitterProjection(c.vp.proj as Float32Array, jx, jy, W, H),
+        });
+        const encoder = this.device.createCommandEncoder({ label: `accumulation pass ${k}` });
+        this.encodeCompute(encoder);
+        for (const li of this.layerList(c)) {
+          if (!this.layerInfo(c, li).accumulate) continue;
+          const scratch = this.pool.get(W, H, LAYER_FORMAT, 'pass');
+          const sp = encoder.beginRenderPass({ label: 'pass', colorAttachments: [{ view: scratch.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }], depthStencilAttachment: this.blockAttachment() });
+          this.encodeLayerBlocked(sp, c, li, LAYER_FORMAT);
+          sp.end();
+          let target = accs.get(li);
+          if (!target || target.width !== W || target.height !== H || target.format !== fmt) {
+            target?.destroy();
+            target = this.device.createTexture({ label: 'accumulator', size: { width: W, height: H }, format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
+            accs.set(li, target);
+          }
+          const ap = encoder.beginRenderPass({ label: 'accumulate', colorAttachments: [{ view: target.createView(), loadOp: k === 0 ? 'clear' : 'load', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
+          if (additive) this.compositor.fullscreen(ap, fmt, 'accum-add', scratch.createView(), [1, 1, 1, 1]);
+          else {
+            const w = 1 / (k + 1);
+            ap.setBlendConstant({ r: w, g: w, b: w, a: w });
+            this.compositor.fullscreen(ap, fmt, 'accum-avg', scratch.createView(), [1, 1, 1, 1]);
+          }
+          ap.end();
         }
-        ap.end();
+        this.submit(encoder);
+        this.pool.releaseAll();
       }
-      this.submit(encoder);
-      this.pool.releaseAll();
+    } finally {
+      this.passImageWeight = 1;
     }
     return prepared ?? c0;
   }
@@ -1243,7 +1254,8 @@ class WebGpuEngine implements Engine {
     doc: PDDocument, c: Content, acc: AccumulationSettings, time: number, outView: GPUTextureView, clear: RGBA,
     bg: Background, onion: boolean, view: ViewTransform,
   ): number {
-    const N = Math.max(acc.passes, acc.viewportLimit);
+    // converge to what a file render draws (the project's passes), capped by the viewport limit
+    const N = viewportPasses(acc);
     const W = c.size.canvasW, H = c.size.canvasH;
     const key = [
       this.contentEpoch, time, W, H, Array.from(c.vp.viewProj as Float32Array, (x) => x.toPrecision(6)).join(','),
@@ -1570,7 +1582,8 @@ class WebGpuEngine implements Engine {
     u[38] = x.passSeed >>> 0;
     f[39] = x.alphaScale;
     f[40] = x.dotScale;
-    f[41] = x.dotAlpha;
+    // render-quality density multipliers keep the ink (more, fainter dots), like the level of detail
+    f[41] = x.dotAlpha / this.quality.densityScale;
     f[42] = x.debugTint ?? 0;
     this.device.queue.writeBuffer(this.frameUniform, 0, f);
   }
@@ -1677,6 +1690,8 @@ class WebGpuEngine implements Engine {
   private imageCacheOn = false;
   /** Render quality multipliers of the frame being rendered (RenderOptions densityScale / tessellation). */
   private quality = { densityScale: 1, tessellation: 1 };
+  /** Weight of bake / cache images inside the accumulation pass being encoded (1 outside passes). */
+  private passImageWeight = 1;
   /** Feedback trails (feedback/feedback.ts): ping-pong state per layer and render context. */
   private feedbackPass: FeedbackPass | null = null;
   /** Feedback layers of the frame being rendered (set in renderFrame, used by drawLayers). */

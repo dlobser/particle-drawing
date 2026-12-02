@@ -16,7 +16,7 @@ registerProperties([
   { owner: 'settings', path: 'accumulation.jitter', label: 'Sub-pixel jitter', type: 'boolean', default: true, keyable: false, group: 'Accumulation' },
   { owner: 'settings', path: 'accumulation.spreadShutter', label: 'Spread across shutter', type: 'boolean', default: false, keyable: false, group: 'Accumulation', description: 'Each pass at a different sub-frame time: motion blur.' },
   { owner: 'settings', path: 'accumulation.shutter', label: 'Shutter', type: 'number', default: 0.5, min: 0, max: 1, step: 0.01, unit: 'frames', keyable: true, group: 'Accumulation' },
-  { owner: 'settings', path: 'accumulation.viewport', label: 'Progressive viewport', type: 'boolean', default: false, keyable: false, group: 'Accumulation', description: 'Keep adding passes in the viewport while idle.' },
+  { owner: 'settings', path: 'accumulation.viewport', label: 'Progressive viewport', type: 'boolean', default: false, keyable: false, group: 'Accumulation', description: 'While idle, keep adding passes in the viewport until it shows what a render gives (the Passes above, up to the viewport pass limit). Needs Passes > 1.' },
   { owner: 'settings', path: 'accumulation.viewportLimit', label: 'Viewport pass limit', type: 'int', default: 64, min: 1, max: 4096, keyable: false, group: 'Accumulation' },
   { owner: 'settings', path: 'accumulation.seed', label: 'Accumulation seed', type: 'int', default: 0, min: 0, keyable: true, group: 'Accumulation' },
 

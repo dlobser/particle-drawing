@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument } from '../../core';
-import { jitterProjection, passAlphaScale, passJitter, passSeed, passTime, readAccumulation, resolveScale } from './settings';
+import { jitterProjection, passAlphaScale, passImageWeight, passJitter, passSeed, passTime, readAccumulation, resolveScale, viewportPasses } from './settings';
 
 describe('accumulation settings', () => {
   it('reads defaults and overrides, clamped', () => {
@@ -44,6 +44,21 @@ describe('accumulation settings', () => {
     expect(passTime(10, 3, 4, { spreadShutter: false, shutter: 0.5 })).toBe(10);
     expect(passTime(10, 0, 4, { spreadShutter: true, shutter: 0.5 })).toBe(10);
     expect(passTime(10, 2, 4, { spreadShutter: true, shutter: 0.5 })).toBeCloseTo(10.25);
+  });
+
+  it('finished images (bakes, image cache) inside passes resolve back to themselves once', () => {
+    for (const combine of ['density', 'average'] as const) {
+      for (const N of [1, 16, 64]) {
+        // the same image in every pass, averaged over the passes, times the resolve scale = the image
+        expect(passImageWeight({ combine }, N) * resolveScale({ combine }, N)).toBeCloseTo(1);
+      }
+    }
+  });
+
+  it('the progressive viewport converges to the render passes (capped by the viewport limit)', () => {
+    expect(viewportPasses({ passes: 16, viewportLimit: 64 })).toBe(16);
+    expect(viewportPasses({ passes: 1000, viewportLimit: 64 })).toBe(64);
+    expect(viewportPasses({ passes: 1, viewportLimit: 64 })).toBe(1);
   });
 
   it('density keeps total ink with compensation; average is the mean', () => {
