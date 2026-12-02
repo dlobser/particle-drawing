@@ -23,6 +23,22 @@ export const PREVIEW_PATH = 'thumbs/preview.png';
 /** File tree of a package: relative path -> bytes. */
 export type PackageFiles = Map<string, Uint8Array>;
 
+/**
+ * Extra package sections (e.g. fluid sim caches under `sims/`, io/sims.io.ts): `write` adds files for a
+ * document, `read` restores them after the document is loaded. Registered by the owning module.
+ */
+export interface PackageSection {
+  id: string;
+  write(doc: PDDocument, files: PackageFiles): void;
+  read(files: PackageFiles, doc: PDDocument): void;
+}
+export const packageSections: PackageSection[] = [];
+export function registerPackageSection(s: PackageSection): void {
+  const i = packageSections.findIndex((x) => x.id === s.id);
+  if (i >= 0) packageSections[i] = s;
+  else packageSections.push(s);
+}
+
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -78,6 +94,7 @@ export function documentToPackage(doc: PDDocument, opts: { preview?: Uint8Array 
   }
   files.set(PROJECT_JSON, enc.encode(JSON.stringify(json, null, 1)));
   if (opts.preview) files.set(PREVIEW_PATH, opts.preview);
+  for (const sec of packageSections) sec.write(doc, files);
   return files;
 }
 
@@ -95,7 +112,9 @@ export function packageToDocument(files: PackageFiles): PDDocument {
     const ext = a.file.slice(a.file.lastIndexOf('.')).toLowerCase();
     a.dataUrl = bytesToDataUrl(bytes, a.mime ?? EXT_MIME[ext] ?? 'application/octet-stream');
   }
-  return loadDocument(json);
+  const doc = loadDocument(json);
+  for (const sec of packageSections) sec.read(files, doc);
+  return doc;
 }
 
 /** Zip (stored, level 0, for fast saves). */
