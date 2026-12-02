@@ -7,6 +7,7 @@ import { mat4 } from 'gl-matrix';
 import { evaluateTrackObject, type TrackLike } from '../curves/keyframes';
 import { drawingAt } from '../core/defaults';
 import { findById } from '../core/lookup';
+import { resolveProperty } from '../core/properties/resolve';
 import { setByPath, clone, getByPath } from '../core/path';
 import { evaluateDrivers, hasChannelScale, scaledChannels } from '../core/drivers';
 import { SETTINGS_ID, type CameraNode, type Id, type Layer, type Look, type PDDocument, type SceneNode, type Settings, type Stroke } from '../core/types';
@@ -63,6 +64,20 @@ export function setEvaluationOverrides(fn: EvalOverridesProvider | null): void {
 }
 
 /** Apply tracks: returns a map id -> keyed copy, and keyed settings. */
+const boolTracks = new WeakMap<object, boolean>();
+/** Boolean properties (enabled, visible...) are keyed as 1 / 0; they evaluate stepped and as booleans. */
+function isBooleanTrack(doc: PDDocument, track: PDDocument['tracks'][number]): boolean {
+  let b = boolTracks.get(track);
+  if (b === undefined) boolTracks.set(track, (b = resolveProperty(doc, track.target, track.path)?.def?.type === 'boolean'));
+  return b;
+}
+/** Value of the last key at or before t (the first key before it): a stepped boolean. */
+export function steppedBoolean(track: { keys: { t: number; v: unknown }[] }, t: number): boolean {
+  let v = track.keys[0].v;
+  for (const k of track.keys) if (k.t <= t + 1e-6) v = k.v;
+  return typeof v === 'boolean' ? v : Number(v) >= 0.5;
+}
+
 function applyTracks(doc: PDDocument, time: number) {
   const copies = new Map<Id, Record<string, unknown>>();
   let settings = doc.settings;
@@ -70,7 +85,7 @@ function applyTracks(doc: PDDocument, time: number) {
   const solo = doc.tracks.some((t) => t.solo === true);
   for (const track of doc.tracks) {
     if (!track.keys.length || track.mute === true || (solo && track.solo !== true)) continue;
-    const value = evaluateTrackObject(track as TrackLike, time);
+    const value = isBooleanTrack(doc, track) ? steppedBoolean(track, time) : evaluateTrackObject(track as TrackLike, time);
     if (value === undefined) continue;
     if (track.target === SETTINGS_ID) {
       if (settings === doc.settings) settings = clone(doc.settings);

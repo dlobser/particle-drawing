@@ -22,4 +22,18 @@ describe('force activity at evaluation', () => {
     doc.settings.frames = 480; // whole-project range follows the project length
     expect(at(400, always.id)).toBeCloseTo(20);
   });
+
+  it('a keyed enabled is stepped and switches the force off (keys store 1 / 0)', () => {
+    const doc = createDocument({ frames: 240 });
+    const f = createNode('force', { kind: 'noise', strength: 20, shape: 'infinite' });
+    doc.nodes.push(f);
+    doc.tracks.push({ id: 'tk', target: f.id, path: 'enabled', keys: [{ t: 0, v: 1 }, { t: 50, v: 0 }, { t: 100, v: 1 }] });
+    const on = (t: number) => prepareForces(doc, evaluateScene(doc, t)).forces.some((x) => x.id === f.id);
+    expect(on(10)).toBe(true);
+    expect(on(49)).toBe(true); // stepped: no half-way value before the key
+    expect(on(50)).toBe(false);
+    expect(on(99)).toBe(false);
+    expect(on(100)).toBe(true);
+    expect(evaluateScene(doc, 60).nodes.get(f.id)?.enabled).toBe(false);
+  });
 });
