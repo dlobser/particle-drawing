@@ -69,6 +69,8 @@ export function audioTrackList(doc: PDDocument): AudioTrackData[] {
 
 export const volumePath = (trackId: Id) => `audioVolume.${trackId}`;
 
+export const newClipTrack = (name: string): AudioTrackData => ({ id: newId('au'), name, volume: 1, clips: [] });
+
 /** Clips of a track. Legacy tracks give one clip; `durationOf(asset)` sizes it (Infinity if unknown). */
 export function clipsOf(track: AudioTrackData, durationOf?: (asset: Id) => number | undefined): AudioClip[] {
   if (Array.isArray(track.clips)) return track.clips;
@@ -81,7 +83,7 @@ export function clipsOf(track: AudioTrackData, durationOf?: (asset: Id) => numbe
 export function normalizeTrack(track: AudioTrackData, durationOf: (asset: Id) => number | undefined): AudioTrackData {
   if (Array.isArray(track.clips)) return track;
   const { asset: _a, offset: _o, ...rest } = track;
-  const clips = clipsOf(track, durationOf).map((c) => ({ ...c, id: newId('clip'), length: Number.isFinite(c.length) ? c.length : 60 }));
+  const clips = clipsOf(track, durationOf).map((c) => ({ ...c, length: Number.isFinite(c.length) ? c.length : 60 }));
   return { ...rest, clips };
 }
 

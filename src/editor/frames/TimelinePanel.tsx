@@ -4,18 +4,20 @@
  * (Draw opens on Frames, Animate on the Dope sheet).
  */
 import { create } from 'zustand';
+import { AudioTimeline } from '../audio/AudioTimeline';
 import { CurveView } from '../keys/CurveView';
 import { DopeSheet } from '../keys/DopeSheet';
 import { useEditor } from '../state/editorStore';
 import type { WorkspaceId } from '../state/workspaces';
 import { FramesPanel } from './FramesPanel';
 
-export type TimelineTab = 'frames' | 'dopesheet' | 'curves';
+export type TimelineTab = 'frames' | 'dopesheet' | 'curves' | 'audio';
 
 const TABS: { id: TimelineTab; label: string; title: string }[] = [
   { id: 'frames', label: 'Frames', title: 'Layers, drawings, holds, onion skin, audio' },
   { id: 'dopesheet', label: 'Dope sheet', title: 'Keys of the selection (and pinned objects)' },
   { id: 'curves', label: 'Curves', title: 'Animation curves of the selected keys / properties' },
+  { id: 'audio', label: 'Audio', title: 'Audio tracks and clips: drop sounds, move, trim, split, fade; signal lanes' },
 ];
 
 const KEY = 'pd.timeline.tabs.v1';
@@ -44,7 +46,7 @@ export function setTimelineTab(tab: TimelineTab, ws: WorkspaceId = useEditor.get
 export function TimelinePanel() {
   const ws = useEditor((s) => s.workspace);
   const tab = useTimelineTabs((s) => s.tabs[ws]) ?? DEFAULTS[ws];
-  const Body = tab === 'dopesheet' ? DopeSheet : tab === 'curves' ? CurveView : FramesPanel;
+  const Body = tab === 'dopesheet' ? DopeSheet : tab === 'curves' ? CurveView : tab === 'audio' ? AudioTimeline : FramesPanel;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div className="pd-tabs" role="tablist" style={{ borderBottom: '1px solid var(--pd-border)', paddingTop: 2 }}>
