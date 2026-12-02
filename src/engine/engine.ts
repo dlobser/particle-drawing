@@ -25,7 +25,7 @@ import { BakeCache, type BakeEntry } from './bake/cache';
 import { LiveStrokeBuilder, type LiveChannels } from './bake/live';
 import { FIT_MARGIN, identityView, viewMatrix2D, type CameraState, type FrameSize, type ViewProjection, type ViewTransform } from './camera';
 import { evaluateScene, type EvaluatedScene, type EvaluatedStroke } from './evaluate';
-import { frameView } from './frameCamera';
+import { frameView, sceneWithCamera } from './frameCamera';
 import { requestGpu } from './gpu/device';
 import { GpuTimer } from './gpu/timer';
 import { LutAtlas } from './gpu/luts';
@@ -69,6 +69,13 @@ import { passDepth } from './gpu/records';
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
   camera?: CameraState;
+  /**
+   * Render camera node to look through instead of the one the camera cuts pick (a pane's "look
+   * through" choice, or a file render of one camera). Every scene evaluated for this frame (motion
+   * blur sub-frames, ghosts, feedback history) uses it, so depth effects, depth sorting, view bakes
+   * and the image cache follow that camera. Ignored when unknown. `camera` still wins for the view.
+   */
+  cameraId?: string;
   /** 2D view transform (pan/zoom/rotate/flip). Never moves the camera. */
   view?: ViewTransform;
   /** Render into a texture instead of the canvas (format must equal engine.format). */
@@ -539,7 +546,8 @@ class WebGpuEngine implements Engine {
     const timed = isCanvas && this.gpuTimer ? this.gpuTimer.begin() : false;
 
     // 1 evaluate
-    const scene = evaluateScene(doc, time);
+    this.lookCamera = opts.cameraId;
+    const scene = this.evalScene(doc, time);
     const view = opts.view ?? identityView();
     const fv = frameView(scene, width, height, view, opts.camera);
 
@@ -623,7 +631,7 @@ class WebGpuEngine implements Engine {
       this.progressive = this.disposeProgressive();
       if (passes > 1) {
         const rebuild = (t: number) => {
-          const s = evaluateScene(doc, t);
+          const s = this.evalScene(doc, t);
           const f = frameView(s, width, height, view, opts.camera);
           const c = this.buildContent(doc, s, f.vp, f.size, f.camera, { lod, live: false, exclude: bakeRes.exclude });
           c.bakeDraws = content.bakeDraws;
@@ -1083,7 +1091,7 @@ class WebGpuEngine implements Engine {
     width: number, height: number, view: ViewTransform, camera: CameraState | undefined,
   ) {
     const fp = this.feedbackPass!;
-    const scene = evaluateScene(doc, f);
+    const scene = this.evalScene(doc, f);
     const fv = frameView(scene, width, height, view, camera);
     const c = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: 1, live: false });
     this.prepareContent(doc, c, f);
@@ -1629,7 +1637,7 @@ class WebGpuEngine implements Engine {
     const scenes = new Map<number, EvaluatedScene>([[scene.frame, scene]]);
     const sceneAt = (f: number) => {
       let s = scenes.get(f);
-      if (!s) scenes.set(f, (s = evaluateScene(doc, f)));
+      if (!s) scenes.set(f, (s = this.evalScene(doc, f)));
       return s;
     };
     const reqs = plans.map((plan) => {
@@ -1700,6 +1708,12 @@ class WebGpuEngine implements Engine {
   private imageCacheOn = false;
   /** Render quality multipliers of the frame being rendered (RenderOptions densityScale / tessellation). */
   private quality = { densityScale: 1, tessellation: 1 };
+  /** RenderOptions.cameraId of the frame being rendered. */
+  private lookCamera: string | undefined;
+  /** evaluateScene with the frame's look-through camera swapped in (frameCamera.sceneWithCamera). */
+  private evalScene(doc: PDDocument, t: number): EvaluatedScene {
+    return sceneWithCamera(evaluateScene(doc, t), this.lookCamera);
+  }
   /** Weight of bake / cache images inside the accumulation pass being encoded (1 outside passes). */
   private passImageWeight = 1;
   /** Feedback trails (feedback/feedback.ts): ping-pong state per layer and render context. */

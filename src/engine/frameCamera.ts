@@ -14,6 +14,19 @@ export function sceneCamera(scene: EvaluatedScene): CameraState {
   return defaultCamera(scene.settings.height);
 }
 
+/**
+ * The scene as seen through another render camera (a pane's "look through" choice): same content,
+ * `camera` swapped, so everything that reads `scene.camera` (depth effects, depth sorting, view
+ * bakes, ghosts, the image cache key) follows that camera. Unknown or non-camera ids return `scene`.
+ */
+export function sceneWithCamera(scene: EvaluatedScene, cameraId: string | undefined | null): EvaluatedScene {
+  if (!cameraId || scene.camera?.node.id === cameraId) return scene;
+  const node = scene.nodes.get(cameraId);
+  const world = scene.worldMatrices.get(cameraId);
+  if (!node || node.type !== 'camera' || !world) return scene;
+  return { ...scene, camera: { node: node as NonNullable<EvaluatedScene['camera']>['node'], world: world as mat4 } };
+}
+
 export interface FrameView {
   camera: CameraState;
   size: FrameSize;

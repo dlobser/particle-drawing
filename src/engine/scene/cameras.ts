@@ -30,6 +30,60 @@ export function activeRenderCameraId(nodes: readonly SceneNode[], settings: Sett
   return id ?? cams[0].id;
 }
 
+// ------------------------------------------------------------------ look through (view state)
+
+/**
+ * What a viewport pane looks through (editor view state, never in the document): 'shot' follows
+ * the camera cuts, 'work' is the editor's orbit camera, `cam:<id>` is one render camera.
+ */
+export type LookThrough = 'shot' | 'work' | `cam:${string}`;
+
+export const lookAtCamera = (id: Id): LookThrough => `cam:${id}`;
+
+/** Camera id of a `cam:<id>` look, else null. */
+export function lookCameraId(look: LookThrough | string | undefined): Id | null {
+  return typeof look === 'string' && look.startsWith('cam:') && look.length > 4 ? look.slice(4) : null;
+}
+
+export type ResolvedLook =
+  | { kind: 'work'; shotId: Id | undefined }
+  /** `id` undefined = no camera in the document (default camera). `followsShot`: the look is 'shot'. */
+  | { kind: 'camera'; id: Id | undefined; shotId: Id | undefined; followsShot: boolean };
+
+/**
+ * Camera a pane shows at a frame: 'shot' (or a camera that no longer exists) resolves through the
+ * cuts, `cam:<id>` to that camera, 'work' to the work camera. Pure.
+ */
+export function resolveLook(look: LookThrough | string | undefined, nodes: readonly SceneNode[], settings: Settings, frame: number): ResolvedLook {
+  const shotId = activeRenderCameraId(nodes, settings, frame);
+  if (look === 'work') return { kind: 'work', shotId };
+  const id = lookCameraId(look);
+  if (id && nodes.some((n) => n.id === id && n.type === 'camera')) return { kind: 'camera', id, shotId, followsShot: false };
+  return { kind: 'camera', id: shotId, shotId, followsShot: true };
+}
+
+/** True when the pane shows something other than the camera the shot uses at this frame. */
+export function looksAwayFromShot(r: ResolvedLook): boolean {
+  return r.kind === 'work' ? false : !r.followsShot && r.id !== r.shotId;
+}
+
+/**
+ * Next / previous look when cycling: render cameras in document order, then the work camera. A
+ * 'shot' look counts as the camera the shot uses now.
+ */
+export function cycleLook(r: ResolvedLook, cameraIds: readonly Id[], dir: 1 | -1): LookThrough {
+  const order: LookThrough[] = [...cameraIds.map(lookAtCamera), 'work'];
+  const cur: LookThrough = r.kind === 'work' ? 'work' : r.id ? lookAtCamera(r.id) : 'work';
+  const i = order.indexOf(cur);
+  const n = order.length;
+  return order[(((i < 0 ? 0 : i) + dir) % n + n) % n];
+}
+
+/** Cuts after "use this camera for the whole shot": a single cut at the first frame. */
+export function wholeShotCuts(cameraId: Id, firstFrame = 0): CameraCut[] {
+  return [{ t: firstFrame, camera: cameraId }];
+}
+
 /** Work camera: an orbit rig held in editor state (never in the document). */
 export interface OrbitCamera {
   target: Vec3;

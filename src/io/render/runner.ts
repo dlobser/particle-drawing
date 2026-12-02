@@ -200,7 +200,8 @@ export async function renderAccumulated(engine: Engine, doc: PDDocument, frame: 
       const dt = aux.depth ? targetFor(tile, 'depth', 'rgba8unorm') : null;
       const it = aux.strokeId ? targetFor(tile, 'id', 'rgba8unorm') : null;
       const view = tileView(tile, width, height, doc.settings.width, doc.settings.height, ss);
-      const opts: RenderOptions = { ...base, camera, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h } };
+      // cameraId: depth effects, depth sorting and bakes follow a chosen camera too (not only the projection)
+      const opts: RenderOptions = { ...base, camera, cameraId: s.camera || undefined, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h } };
       if (dt || it) {
         const auxTargets = {
           depth: dt?.texture.createView(), id: it?.texture.createView(), depthRange: out.depthRange,
