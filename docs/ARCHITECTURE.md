@@ -453,6 +453,11 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   dominant axis. Middle-drag drags the last used axis anywhere. `sizePx` is the handle length.
 * Transforms: local matrix `T * P * R * S * P^-1` (`transform.pivot`, optional). Euler degrees,
   order "XYZ" = rotate X first (Maya), quaternions internally: `src/engine/scene/xform.ts`, `euler.ts`.
+* `GizmoTarget.origin` (world point) overrides where the manipulator sits and pivots; the selection gizmo
+  passes the selection's bounding-box centre (`gizmo/selectionBounds.ts`) unless the object has a pivot.
+  `gizmo.dragFree(px, py, view)` starts a free move from any pixel (dragging a selected stroke).
+  Rigid drags call `engine.holdBakes(strokeIds)` / `holdBakes(null)` so moving never re-bakes;
+  `gizmo/directDrag.ts` has `coalesce()` (one update per animation frame) and the press-then-drag helpers.
 * The editor's shared instance bound to the selection is `selectionGizmo`
   (`src/editor/gizmo/selectionGizmo.ts`, settings in `useGizmoSettings`). Tools: Q select only,
   W move, E rotate, R scale, Y universal (`src/editor/tools/transform.tool.ts`).
@@ -464,7 +469,11 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   a gesture = one undo step). Editor-level wrappers (current frame, active layer, cell selection) are in
   `frames/ops.ts`. New strokes: `ensureDrawingForStroke(layerId, frame)` (the brush calls it).
 * Layer fields (`frames.props.ts`): `locked`, `blend`, `colorTag`, `onion` (scope "layers with onion on"),
-  `persistent` (one drawing covering the project, for keyed strokes). Settings: `startNumber`,
+  `persistent` (one drawing covering the project, for keyed strokes), `preBehavior` / `postBehavior`
+  (none | hold | loop | pingpong: what shows before the first / after the last drawing; resolved by
+  `layerSourceFrame` inside `core` `drawingAt`). Frames with no drawing show nothing (TVPaint); new editor
+  projects use `createDocument({ exposure: 1 })`; `ensureDrawingAt(..., autoHold)` makes 1-frame drawings
+  unless the `autoHold` preference is on. `cellState(layer, f)` = start | held | empty | pre | post. Settings: `startNumber`,
   `rangeIn`/`rangeOut` (in/out marks, optional), `markers: [{ frame, label, color?, length? }]`,
   `audio: [{ id, name, asset, offset, volume, muted? }]` (sound file in `doc.assets` as a data URL).
 * Current frame and play/pause stay in `useEditor` (`frame`, `playing`) for every timeline view.

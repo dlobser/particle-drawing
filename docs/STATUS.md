@@ -16,6 +16,18 @@ Run: `npm install`, `npm run dev` (port 5179). Checks: `npm run typecheck`, `npm
 
 Bookmark: git tag `pause-2026-12-01`. At that tag typecheck, 370 tests and the build pass, and the app loads and renders demo strokes (Help > Add demo strokes) as particles.
 
+## Owner bug round (selection, frames, layout) - resolved
+- Manipulator now sits on the selection (bounding-box centre or pivot; was the surface origin). Rigid drags
+  hold bakes: moving 123 strokes went from 47 ms CPU / 123 re-bakes per frame to 0.8 ms / 0. Drag a selected
+  stroke directly (V, Q/W/E/R/Y). One transform command per update, at most one update per animation frame.
+- TVPaint empty frames: 1-frame first drawing in new projects, drawing on an empty frame makes a 1-frame
+  drawing, auto-hold preference (off), layer pre/post behaviour, Frames panel marks empty/held/start cells.
+- Copy / cut / paste / duplicate strokes (Ctrl+C/X/V/D); 10 px pick tolerance; outliner follows selection.
+- Render sequence asks for a folder or falls back to a ZIP. Frames toolbar no longer clipped; Draw strip 200 px.
+- Not verified by eye: the pane available to agents was tiny, so layout was audited with DOM measurements
+  (clipping, overflow, font sizes) at 1600x900, not screenshots. Work-pane gizmo placement checked by code
+  path only. Old saved layouts (localStorage `pd.layout.v1`) keep their 130 px Draw strip.
+
 ## Committed but never run in the app (verify first when resuming)
 - Smear brush (tool J, Smear panel, wet brush) and depth effects (fog, depth colour, width/density, vignette, focus sphere, particle depth of field, Depth panel). Unit-tested maths only. The agent's simulated pen input did not create a smear and it stopped before finding out why. "Both" mode treats particles like "stroke" mode; fog/colour are per baked sample, not per dot; no ribbon edge softening; depth of field is not applied to the live stroke or symmetry copies.
 - Eraser modes, eyedropper, colour panel, shape tools, stabiliser, worker curve fit, reference layer, guides (commits 483d3d2..bdeea37).
@@ -35,7 +47,6 @@ Bookmark: git tag `pause-2026-12-01`. At that tag typecheck, 370 tests and the b
 ## Known gaps in built areas
 - Feedback trails pass exists but is not wired into `renderFrame` (steps in ARCHITECTURE.md).
 - Export averages accumulation passes itself; switch it to the engine's native accumulation. Density multiplier and ribbon tessellation render settings are ignored by the engine. Depth and stroke-id passes are skipped.
-- Render > Render sequence throws "No output folder chosen" instead of prompting.
 - Per-copy hue shift (symmetry) and per-target reveal shape curves need shader changes (requirements in DECISIONS.md).
 - Forces do not yet honour the symmetry "forces before/after" switch. Per-dot forces do not reach ribbons.
 - No inspector UI for per-stroke Look overrides. Bake images are not saved in the file. Onion ghosts use their own cache.
