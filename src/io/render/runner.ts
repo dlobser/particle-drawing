@@ -6,12 +6,15 @@
  *
  * Accumulation passes and motion blur use the engine's native accumulation (float per-layer accumulators,
  * per-pass seeds and jitter, combine / compensate / dot scale from the project, Looks and layers that opt
- * out drawn once): sub-frames x passes = N engine passes spread over the shutter, centred on the frame
- * (settings.ts `engineAccumulation`). The CPU `Accumulator` only averages supersampling blocks in linear
- * light and encodes 8/16-bit output.
+ * out drawn once) with the PROJECT's passes (Quality panel), the number the progressive viewport converges
+ * to; render motion blur multiplies them by the sub-frames, spread over the shutter, centred on the frame
+ * (settings.ts `engineAccumulation` / `fileRenderOptions`). The CPU `Accumulator` only averages
+ * supersampling blocks in linear light and encodes 8/16-bit output.
  *
- * Engine options used: camera, view (tiles/supersampling), target, accumulation, densityScale,
- * tessellation, aux (depth / stroke-id passes), final: true, lod: false, useBakes: false, ghosts: false.
+ * Engine options used: `fileRenderOptions` (final: true, lod: false, ghosts: false, accumulation,
+ * densityScale, tessellation; bakes per the project's render.useBakes) + camera, view (tiles /
+ * supersampling), target, aux (depth / stroke-id passes). Depth effects, forces, smears, fluid, echo and
+ * symmetry are document data and are never switched off for a render.
  * The engine has no background / layer-isolate options, so background off and per-layer passes override
  * the document's background alpha / layer visibility synchronously around each renderFrame call.
  */
@@ -28,7 +31,7 @@ import { encodeWav, renderAudio } from './audio';
 import { helperMakeVideo, type HelperInfo } from './helperClient';
 import { encodePng } from './png';
 import { encodePngAsync } from './pngPool';
-import { defaultRenderSettings, engineAccumulation, extensionFor, frameFileName, outputSize, type PassId, type RenderSettings } from './settings';
+import { defaultRenderSettings, extensionFor, fileRenderOptions, frameFileName, outputSize, type PassId, type RenderSettings } from './settings';
 import type { FrameSink } from './sinks';
 import { planTiles, tileView, type Tile } from './tiles';
 import { WebCodecsVideo } from './webcodecs';
@@ -184,8 +187,7 @@ export async function renderAccumulated(engine: Engine, doc: PDDocument, frame: 
   };
   const bgra = engine.format.startsWith('bgra');
   const acc = new Accumulator(width, height);
-  const { time, accumulation } = engineAccumulation(frame, s);
-  const quality = { densityScale: s.density, tessellation: s.tessellation };
+  const { time, options: base } = fileRenderOptions(frame, s, doc);
   const out: RenderedFrame = { width, height, acc };
   if (aux.depth) out.depth = new Uint8Array(width * height * 4);
   if (aux.strokeId) out.strokeId = new Uint8Array(width * height * 4);
@@ -198,10 +200,7 @@ export async function renderAccumulated(engine: Engine, doc: PDDocument, frame: 
       const dt = aux.depth ? targetFor(tile, 'depth', 'rgba8unorm') : null;
       const it = aux.strokeId ? targetFor(tile, 'id', 'rgba8unorm') : null;
       const view = tileView(tile, width, height, doc.settings.width, doc.settings.height, ss);
-      const opts: RenderOptions = {
-        camera, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h }, accumulation, clearColor: [0, 0, 0, 0],
-        ghosts: false, final: true, lod: false, useBakes: false, ...quality,
-      };
+      const opts: RenderOptions = { ...base, camera, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h } };
       if (dt || it) {
         const auxTargets = {
           depth: dt?.texture.createView(), id: it?.texture.createView(), depthRange: out.depthRange,

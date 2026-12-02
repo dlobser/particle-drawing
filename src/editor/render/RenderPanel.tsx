@@ -8,13 +8,14 @@ import type { CameraNode } from '../../core';
 import { VIDEO_CODECS, type VideoCodec, type VideoQuality } from '../../io/ffmpeg';
 import { DEFAULT_NAME_TEMPLATE } from '../../io/naming';
 import { projectBaseName } from '../../io/projectFiles';
-import { frameFileName, frameList, outputSize, RESOLUTION_PRESETS, type ImageFormat, type OutputMode, type PassId, type RangeMode, type RenderSettings, type ResolutionMode, type VideoRoute } from '../../io/render/settings';
+import { cameraName } from '../../io/render/runner';
+import { frameFileName, frameList, outputSize, renderSummary, RESOLUTION_PRESETS, type ImageFormat, type OutputMode, type PassId, type RangeMode, type RenderSettings, type ResolutionMode, type VideoRoute } from '../../io/render/settings';
 import { hasFolderApi, pickedFolderName, pickOutputFolder, type SinkKind } from '../../io/render/sinks';
 import { canEncodeVideo } from '../../io/render/webcodecs';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
 import { NumberField } from '../widgets/NumberField';
-import { cancelJob, effectiveSink, enqueue, pauseJob, playblast, remainingMs, removeFinished, retryFailed, useRenderQueue, type RenderJob } from './renderQueue';
+import { cancelJob, effectiveSink, enqueue, estimateMsPerFrame, pauseJob, playblast, remainingMs, removeFinished, retryFailed, useRenderQueue, type RenderJob } from './renderQueue';
 
 function Row({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
@@ -141,12 +142,14 @@ export function RenderPanel() {
     else next.add(p);
     set({ renderPasses: [...next] as PassId[] });
   };
-  const samples = Math.max(1, s.passes) * (s.motionBlur ? Math.max(1, s.subframes) : 1) * s.supersample * s.supersample;
+  const use = renderSummary(s, doc);
+  const est = estimateMsPerFrame(s);
+  const camLabel = s.camera ? cams.find((c) => c.id === s.camera)?.name ?? 'camera' : `${cameraName(doc, '', frame).replace(/_/g, ' ')} (render camera)`;
   const example = frameFileName(s, { project: projectBaseName(doc), camera: 'Camera', pass: 'beauty', frame: frames[0] ?? 0 });
   const helperFfmpeg = !!q.sinks?.helper?.ffmpeg && effectiveSink() === 'helper';
-  const run = async () => {
+  const run = async (one = false) => {
     try {
-      await enqueue(s);
+      await enqueue(one ? { ...s, range: 'current', output: 'frames' } : s);
     } catch (e) {
       useEditor.setState({ message: (e as Error).message });
     }
@@ -154,6 +157,21 @@ export function RenderPanel() {
 
   return (
     <div className="pd-props">
+      <div className="pd-group">This render uses</div>
+      <div className="pd-muted" style={{ lineHeight: 1.5, margin: '2px 0 6px' }} title="Accumulation and depth of field are project settings (Quality and Depth panels): the render is the viewport's converged picture through the render camera">
+        <div>
+          Passes <strong>{use.passes}</strong> (Quality panel){use.enginePasses !== use.passes ? ` × ${use.enginePasses / use.passes} motion-blur sub-frames = ${use.enginePasses}` : ''} · {use.combine}
+          {use.combine === 'density' ? (use.compensate ? ', compensated' : ', not compensated') : ''}
+          {use.passes <= 1 ? ' — accumulation off: raise Quality > Accumulation passes' : ''}
+        </div>
+        <div>Depth of field <strong>{use.dof ? 'on' : 'off'}</strong>{use.depth && !use.dof ? ' (depth effects on)' : ''} · Final quality ×{use.quality}{s.density !== 1 ? ` · density ×${s.density}` : ''}</div>
+        <div>Camera <strong>{camLabel}</strong> · {use.width}×{use.height}{use.supersample > 1 ? ` (${use.supersample}× supersampled)` : ''}</div>
+        <div>About <strong>{est.ms > 0 && est.ms < 1000 ? `${Math.round(est.ms)} ms` : fmtTime(est.ms)}</strong> per frame · {est.measured ? 'from the last render' : 'estimate from the viewport'}</div>
+      </div>
+      <div className="pd-buttons" style={{ marginBottom: 6 }}>
+        <button className="pd-btn" onClick={() => void run(true)} title="Render only the current frame with these settings (a quick check)">Render current frame</button>
+      </div>
+
       <div className="pd-group">Output</div>
       <OutputIndicator />
 
@@ -221,10 +239,7 @@ export function RenderPanel() {
       <Row label="Supersampling" title="Renders at N× and averages down (anti-aliasing)">
         <Select value={String(s.supersample)} options={[['1', '1×'], ['2', '2×'], ['3', '3×'], ['4', '4×']]} onChange={(v) => set({ supersample: Number(v) })} />
       </Row>
-      <Row label="Accumulation" title="Passes per frame, each with its own repeatable seed (more effective dots)">
-        <NumberField integer value={s.passes} min={1} max={4096} onChange={(v) => set({ passes: v })} />
-      </Row>
-      <Row label="Dot density ×" title="Multiplies every particle Look's dot count in the render (more dots = denser, darker grain)">
+      <Row label="Dot density ×" title="Multiplies every particle Look's dot count in the render at the same ink (finer grain, same tone). Accumulation passes are set in the Quality panel.">
         <NumberField value={s.density} min={0.1} max={16} step={0.1} onChange={(v) => set({ density: v })} />
       </Row>
       <Row label="Ribbon tess. ×" title="Multiplies ribbon tessellation (smoother curves on large renders)">
@@ -243,7 +258,7 @@ export function RenderPanel() {
           </Row>
         </>
       ) : null}
-      <p className="pd-muted">{samples} render(s) per frame</p>
+      <p className="pd-muted">{use.enginePasses * use.supersample * use.supersample} pass-render(s) per frame (passes{s.motionBlur ? ' × sub-frames' : ''}{use.supersample > 1 ? ' × supersampling²' : ''})</p>
 
       <div className="pd-group">Passes</div>
       <div className="pd-buttons" style={{ flexWrap: 'wrap' }}>
@@ -294,6 +309,7 @@ export function RenderPanel() {
 
       <div className="pd-buttons" style={{ marginTop: 10 }}>
         <button className="pd-btn" onClick={() => void run()} disabled={!frames.length}>Render ({frames.length})</button>
+        <button className="pd-btn" onClick={() => void run(true)} title="Render only the current frame">Current frame</button>
         <button className="pd-btn" onClick={() => void playblast().catch((e) => useEditor.setState({ message: (e as Error).message }))} title="Quick viewport-quality MP4 of the range">Playblast</button>
         <button className="pd-btn pd-small" onClick={() => q.resetSettings()}>Defaults</button>
       </div>

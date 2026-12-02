@@ -5,7 +5,7 @@ import { fitScale, viewMatrix2D } from '../../engine/camera';
 import { encodeWav } from './audio';
 import { Accumulator, linearToSrgb, srgbToLinear } from './color';
 import { encodePng, pngInfo } from './png';
-import { defaultRenderSettings, engineAccumulation, frameFileName, frameList, outputSize, sampleTimes } from './settings';
+import { defaultRenderSettings, engineAccumulation, fileRenderOptions, frameFileName, frameList, outputSize, renderSummary, sampleTimes } from './settings';
 import { planTiles, tileView } from './tiles';
 
 describe('render settings', () => {
@@ -33,13 +33,36 @@ describe('render settings', () => {
     expect(t.map((x) => x.time)).toEqual([9.8125, 9.8125, 9.9375, 9.9375, 10.0625, 10.0625, 10.1875, 10.1875]);
     expect(t.map((x) => x.passSeed)).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
   });
-  it('engine accumulation: sub-frames x passes spread over the shutter, centred on the frame', () => {
-    expect(engineAccumulation(10, { motionBlur: false, shutterAngle: 180, subframes: 4, passes: 3 })).toEqual({ time: 10, accumulation: { passes: 3, spreadShutter: false, shutter: 0 } });
-    const e = engineAccumulation(10, { motionBlur: true, shutterAngle: 180, subframes: 4, passes: 1 });
+  it('engine accumulation: the project passes, x sub-frames spread over the shutter, centred on the frame', () => {
+    expect(engineAccumulation(10, { motionBlur: false, shutterAngle: 180, subframes: 4 }, 3)).toEqual({ time: 10, accumulation: { passes: 3 } });
+    const e = engineAccumulation(10, { motionBlur: true, shutterAngle: 180, subframes: 4 }, 1);
     expect(e.accumulation).toEqual({ passes: 4, spreadShutter: true, shutter: 0.5 });
     // engine pass k at time + shutter * k / N = the sub-frame times of sampleTimes
-    const times = [0, 1, 2, 3].map((k) => e.time + (e.accumulation.shutter * k) / e.accumulation.passes);
+    const times = [0, 1, 2, 3].map((k) => e.time + ((e.accumulation.shutter ?? 0) * k) / e.accumulation.passes);
     expect(times).toEqual(sampleTimes(10, { motionBlur: true, shutterAngle: 180, subframes: 4, passes: 1 }).map((x) => x.time));
+    expect(engineAccumulation(10, { motionBlur: true, shutterAngle: 180, subframes: 4 }, 16).accumulation.passes).toBe(64);
+  });
+  it('file render options: the project accumulation, every effect on, final quality', () => {
+    const d = createDocument({ width: 1920, height: 1080, frames: 24 });
+    const S = d.settings as unknown as Record<string, unknown>;
+    S.accumulation = { passes: 16, combine: 'average', compensate: false, dotScale: 0.5, jitter: false, spreadShutter: true, shutter: 0.25, viewport: true };
+    S.depth = { enabled: true, dof: { enabled: true, focusDistance: 1000 } };
+    // a stale panel field from older saved settings must not win over the project
+    const s = { ...defaultRenderSettings(d), passes: 1 } as ReturnType<typeof defaultRenderSettings>;
+    const { time, options } = fileRenderOptions(5, s, d);
+    expect(time).toBe(5);
+    expect(options.accumulation?.passes).toBe(16);
+    // combine / compensation / dot scale / jitter / the project's own shutter spread are left to the project
+    for (const k of ['combine', 'compensate', 'dotScale', 'jitter', 'spreadShutter', 'shutter'] as const) expect(options.accumulation).not.toHaveProperty(k);
+    expect(options).toMatchObject({ final: true, lod: false, ghosts: false });
+    expect(options.passSeed).toBeUndefined();
+    // nothing that would switch off depth effects, forces or bakes the project asked for
+    expect(options).not.toHaveProperty('useBakes');
+    expect(Object.keys(options).sort()).toEqual(['accumulation', 'clearColor', 'densityScale', 'final', 'ghosts', 'imageCache', 'lod', 'tessellation']);
+    const u = renderSummary(s, d);
+    expect(u).toMatchObject({ passes: 16, enginePasses: 16, combine: 'average', dof: true, width: 1920, height: 1080 });
+    // render motion blur multiplies the project passes
+    expect(fileRenderOptions(5, { ...s, motionBlur: true, subframes: 2 }, d).options.accumulation).toEqual({ passes: 32, spreadShutter: true, shutter: 0.5 });
   });
   it('file names from the template', () => {
     const s = defaultRenderSettings(doc);

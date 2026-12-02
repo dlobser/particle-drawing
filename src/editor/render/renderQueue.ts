@@ -6,7 +6,7 @@
 import { create } from 'zustand';
 import { detectSinks, createSink, downloadBlob, hasFolderApi, pickedFolderName, pickOutputFolder, type SinkChoice, type SinkKind } from '../../io/render/sinks';
 import { runRender, type JobControl } from '../../io/render/runner';
-import { defaultRenderSettings, frameList, playblastSettings, type RenderSettings } from '../../io/render/settings';
+import { defaultRenderSettings, frameList, playblastSettings, renderSummary, type RenderSettings } from '../../io/render/settings';
 import { projectBaseName } from '../../io/projectFiles';
 import { safeFilePart } from '../../io/naming';
 import { useEditor } from '../state/editorStore';
@@ -38,6 +38,8 @@ interface RenderQueueState {
   sinkOverride: SinkKind | null;
   jobs: RenderJob[];
   running: boolean;
+  /** Measured cost of the last finished render: ms per engine pass per output megapixel (x supersampling^2). */
+  msPerPassMpx: number | null;
   setSettings(patch: Partial<RenderSettings>): void;
   resetSettings(): void;
   refreshSinks(): Promise<SinkChoice>;
@@ -60,6 +62,7 @@ export const useRenderQueue = create<RenderQueueState>((set, get) => ({
   sinkOverride: null,
   jobs: [],
   running: false,
+  msPerPassMpx: null,
   setSettings(patch) {
     const settings = { ...get().settings, ...patch };
     set({ settings });
@@ -169,6 +172,13 @@ async function pump() {
         : undefined,
     });
     const failedCount = res.failed.size;
+    // cost model for the panel's time estimate (from what this job really took)
+    const done = useRenderQueue.getState().jobs.find((j) => j.id === job.id);
+    if (done && done.msPerFrame > 0 && res.done.length && !job.control.cancelled) {
+      const u = renderSummary(job.settings, docStore.doc);
+      const units = u.enginePasses * ((u.width * u.height * u.supersample * u.supersample) / 1e6);
+      useRenderQueue.setState({ msPerPassMpx: done.msPerFrame / Math.max(1e-3, units) });
+    }
     update(job.id, {
       status: job.control.cancelled ? 'cancelled' : failedCount ? 'failed' : 'done',
       note: job.control.cancelled ? 'Cancelled' : `${res.done.length} frame(s)${failedCount ? `, ${failedCount} failed` : ''} → ${videoOnlyDownload ? res.video ?? '' : res.where}${res.video && !videoOnlyDownload ? `; video ${res.video}` : ''}`,
@@ -218,6 +228,24 @@ export async function playblast() {
   const s = playblastSettings(doc, useEditor.getState().frame);
   s.name = `${safeFilePart(projectBaseName(doc))}_playblast`;
   return enqueue(s, { label: `Playblast ${s.name}` });
+}
+
+/**
+ * Estimated ms per output frame for the current settings: the last render's measured cost when there is
+ * one, else the viewport's last frame time scaled from the canvas to the output size and the pass count.
+ */
+export function estimateMsPerFrame(settings: RenderSettings): { ms: number; measured: boolean } {
+  const u = renderSummary(settings, docStore.doc);
+  const mpx = (u.width * u.height * u.supersample * u.supersample) / 1e6;
+  const measured = useRenderQueue.getState().msPerPassMpx;
+  if (measured) return { ms: measured * u.enginePasses * mpx, measured: true };
+  const e = getEngine();
+  if (!e) return { ms: NaN, measured: false };
+  const st = e.stats;
+  const perPass = Math.max(st.gpuMs || 0, st.cpuMs || 0) / Math.max(1, st.passes ?? 1);
+  const canvasMpx = Math.max(0.01, (e.canvas.width * e.canvas.height) / 1e6);
+  // readback + encoding: about 30 ms per megapixel
+  return { ms: perPass * u.enginePasses * u.quality * (mpx / canvasMpx) + 30 * mpx, measured: false };
 }
 
 /** ETA in ms for a running job. */

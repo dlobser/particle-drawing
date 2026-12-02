@@ -3,6 +3,9 @@
  * frame lists, output sizes, sample times and file names.
  */
 import type { PDDocument } from '../../core/types';
+import { readParam } from '../../core/properties/resolve';
+import { MAX_PASSES, readAccumulation, type AccumulationSettings } from '../../engine/accumulate/settings';
+import type { RenderOptions } from '../../engine/engine';
 import type { VideoCodec, VideoQuality } from '../ffmpeg';
 import { DEFAULT_NAME_TEMPLATE, formatName, safeFilePart } from '../naming';
 
@@ -35,8 +38,11 @@ export interface RenderSettings {
   supersample: number;
   /** Ribbon tessellation multiplier (passed as `tessellation`; honoured only if the engine supports it). */
   tessellation: number;
-  /** Accumulation passes per frame, each with its own seed. */
-  passes: number;
+  /**
+   * Unused (kept so saved panel settings still load): accumulation passes come from the project
+   * (Quality panel, `settings.accumulation.passes`), see `engineAccumulation`.
+   */
+  passes?: number;
   motionBlur: boolean;
   /** Degrees, 0..360. */
   shutterAngle: number;
@@ -83,7 +89,6 @@ export function defaultRenderSettings(doc?: PDDocument): RenderSettings {
     density: 1,
     supersample: 1,
     tessellation: 1,
-    passes: 1,
     motionBlur: false,
     shutterAngle: 180,
     subframes: 4,
@@ -155,7 +160,7 @@ export function outputSize(s: RenderSettings, doc: PDDocument): { width: number;
  * each rendered with every accumulation pass seed. Deterministic: time = frame (+ sub-frame offset),
  * never the wall clock.
  */
-export function sampleTimes(frame: number, s: Pick<RenderSettings, 'motionBlur' | 'shutterAngle' | 'subframes' | 'passes'>): { time: number; passSeed: number }[] {
+export function sampleTimes(frame: number, s: Pick<RenderSettings, 'motionBlur' | 'shutterAngle' | 'subframes'> & { passes: number }): { time: number; passSeed: number }[] {
   const subs = s.motionBlur ? Math.max(1, Math.floor(s.subframes)) : 1;
   const open = s.motionBlur ? Math.min(360, Math.max(0, s.shutterAngle)) / 360 : 0;
   const passes = Math.max(1, Math.min(4096, Math.floor(s.passes)));
@@ -168,19 +173,60 @@ export function sampleTimes(frame: number, s: Pick<RenderSettings, 'motionBlur' 
 }
 
 /**
- * One engine render per output frame with the engine's native accumulation: motion-blur sub-frames x
- * accumulation passes become N engine passes spread over the shutter, each with its own seed and
- * sub-pixel jitter (engine accumulate/settings.ts). The engine puts pass k at `time + shutter x k / N`,
- * so the base time is shifted to centre the samples on the frame: pass k lands at
- * frame + shutter x ((k + 0.5) / N - 0.5), the same sub-frame times as `sampleTimes`.
+ * One engine render per output frame with the engine's native accumulation. The passes are the
+ * project's (Quality panel > Accumulation passes, `settings.accumulation.passes`): the same number the
+ * progressive viewport converges to, so a render is the viewport's converged picture. Combine mode,
+ * compensation, dot size scale, jitter and the project's own "spread across shutter" come from the
+ * project too (the engine reads them; nothing here overrides them).
+ *
+ * Render motion blur (this panel) multiplies the passes by the sub-frames and spreads them over the
+ * shutter angle. The engine puts pass k at `time + shutter x k / N`, so the base time is shifted to
+ * centre the samples on the frame: pass k lands at frame + shutter x ((k + 0.5) / N - 0.5), the same
+ * sub-frame times as `sampleTimes`.
  */
-export function engineAccumulation(frame: number, s: Pick<RenderSettings, 'motionBlur' | 'shutterAngle' | 'subframes' | 'passes'>): { time: number; accumulation: { passes: number; spreadShutter: boolean; shutter: number } } {
+export function engineAccumulation(
+  frame: number, s: Pick<RenderSettings, 'motionBlur' | 'shutterAngle' | 'subframes'>, projectPasses: number,
+): { time: number; accumulation: Partial<AccumulationSettings> & { passes: number } } {
+  const passes = Math.max(1, Math.min(MAX_PASSES, Math.floor(projectPasses) || 1));
   const subs = s.motionBlur ? Math.max(1, Math.floor(s.subframes)) : 1;
-  const passes = Math.max(1, Math.min(4096, Math.floor(s.passes)));
-  const N = Math.min(4096, subs * passes);
   const open = s.motionBlur ? Math.min(360, Math.max(0, s.shutterAngle)) / 360 : 0;
-  const time = open > 0 && N > 1 ? frame + open * (0.5 / N - 0.5) : frame;
-  return { time, accumulation: { passes: N, spreadShutter: open > 0 && N > 1, shutter: open } };
+  if (!(open > 0) || subs * passes <= 1) return { time: frame, accumulation: { passes } };
+  const N = Math.min(MAX_PASSES, subs * passes);
+  return { time: frame + open * (0.5 / N - 0.5), accumulation: { passes: N, spreadShutter: true, shutter: open } };
+}
+
+/**
+ * Engine options of a file render (everything but target / view / aux): a final render (full dot count x
+ * Final quality, no level of detail, no ghosts, bakes only when the project says so) with the project's
+ * accumulation, the panel's quality multipliers, and every effect on (depth effects, forces, smears,
+ * fluid, echo, symmetry are document data: nothing here may switch them off).
+ */
+export function fileRenderOptions(frame: number, s: RenderSettings, doc: PDDocument): { time: number; options: RenderOptions } {
+  const acc = readAccumulation(doc.settings);
+  const { time, accumulation } = engineAccumulation(frame, s, acc.passes);
+  return {
+    time,
+    options: {
+      accumulation, clearColor: [0, 0, 0, 0], ghosts: false, final: true, lod: false, imageCache: false,
+      densityScale: s.density, tessellation: s.tessellation,
+    },
+  };
+}
+
+/** What a render will use, for the Render panel. */
+export function renderSummary(s: RenderSettings, doc: PDDocument): {
+  passes: number; enginePasses: number; combine: string; compensate: boolean; dof: boolean; depth: boolean; width: number; height: number; supersample: number; quality: number;
+} {
+  const acc = readAccumulation(doc.settings);
+  const { accumulation } = engineAccumulation(0, s, acc.passes);
+  const S = doc.settings as unknown as Record<string, unknown>;
+  const depth = readParam<boolean>(S, 'settings', 'depth.enabled') === true;
+  const { width, height } = outputSize(s, doc);
+  return {
+    passes: acc.passes, enginePasses: accumulation.passes, combine: acc.combine, compensate: acc.compensate,
+    depth, dof: depth && readParam<boolean>(S, 'settings', 'depth.dof.enabled') === true, width, height,
+    supersample: Math.max(1, Math.min(4, Math.floor(s.supersample))), quality: Math.max(0.01, Number(readParam(S, 'settings', 'render.quality') ?? 1)),
+  };
 }
 
 export function extensionFor(f: ImageFormat): string {
