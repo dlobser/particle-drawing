@@ -9,8 +9,8 @@ import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
 import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
 import { runsByGroup } from '../passes/drawList';
-import { anchorFractions, buildStations, pointIndexU, revealRange, widthRelativeU, type TessMode } from './ribbonPlan';
-import { ribbonComputeShader, ribbonRenderShader } from './ribbonShader';
+import { anchorFractions, buildStations, liveStations, pointIndexU, revealRange, widthRelativeU, type TessMode } from './ribbonPlan';
+import { ribbonComputeShader, ribbonModifierApply, ribbonRenderShader } from './ribbonShader';
 import { registerRenderStyle, type FrameInfo, type GpuShared, type StyleItem, type StyleRenderer } from './registry';
 
 const OWNER = 'style:ribbon';
@@ -58,6 +58,7 @@ export function packRibbonLook(f32: Float32Array, u32: Uint32Array, index: numbe
   u32[o + 22] = e<boolean>('dashRestart') ? 1 : 0;
   u32[o + 23] = tex.layer;
   f32[o + 24] = tex.aspect;
+  f32[o + 25] = Math.max(0, p('wobble') || 0);
 }
 
 class RibbonRenderer implements StyleRenderer {
@@ -115,7 +116,10 @@ class RibbonRenderer implements StyleRenderer {
         { binding: 2, visibility: Fr, sampler: { type: 'filtering' } },
       ],
     });
-    const cmod = device.createShaderModule({ label: 'ribbon stations', code: ribbonComputeShader(gpu.commonWgsl) });
+    const cmod = device.createShaderModule({
+      label: 'ribbon stations',
+      code: ribbonComputeShader(gpu.commonWgsl, gpu.modifierWgsl.code, ribbonModifierApply(gpu.modifierWgsl.apply)),
+    });
     this.stationPipeline = device.createComputePipeline({
       label: 'ribbon stations',
       layout: device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.computeLayout] }),
@@ -158,7 +162,10 @@ class RibbonRenderer implements StyleRenderer {
     const hit = this.cache.get(ck);
     if (hit && hit.key === key && item.strokeId !== '__live__') return hit;
     const anchors = stroke?.curve ? anchorFractions(stroke.curve) : undefined;
-    const s = buildStations({ length: item.length, data: item.bakedData, count: item.sampleCount, anchors, tess, unitsPerPx: upp, range });
+    // the live stroke grows under the pen: stations on its fixed sample grid never move (no re-tessellation jiggle)
+    const s = item.strokeId === '__live__'
+      ? liveStations(item.length, item.sampleCount, Math.max(1, Math.round((2 * upp) / Math.max(1e-6, item.length / Math.max(1, item.sampleCount - 1)))))
+      : buildStations({ length: item.length, data: item.bakedData, count: item.sampleCount, anchors, tess, unitsPerPx: upp, range });
     let texU: number[];
     if (tiling === 'widthRelative' && item.bakedData) texU = widthRelativeU(item.bakedData, item.sampleCount, item.length, s);
     else if (tiling === 'byPoints') texU = anchors ? pointIndexU(anchors, item.length, s) : s.map((x) => x / Math.max(1e-6, Number(p('tileLength'))));

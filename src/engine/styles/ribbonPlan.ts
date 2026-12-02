@@ -126,6 +126,20 @@ export function buildStations(inp: StationInput): number[] {
   return out;
 }
 
+/**
+ * Stations of a growing live stroke: every `every`-th baked sample (samples sit at i x length/(count-1))
+ * plus the end. Earlier stations never move as the stroke grows.
+ */
+export function liveStations(length: number, count: number, every: number): number[] {
+  if (count < 2 || length <= 1e-6) return [0, Math.max(0, length)];
+  const ds = length / (count - 1);
+  const k = Math.max(1, Math.floor(every));
+  const out: number[] = [];
+  for (let i = 0; i < count - 1; i += k) out.push(i * ds);
+  if (length - out[out.length - 1] > ds * 1e-3) out.push(length);
+  return out;
+}
+
 /** Texture U helpers that need integration along the stroke. */
 export function widthRelativeU(data: Float32Array, count: number, length: number, s: number[]): number[] {
   // cumulative integral of ds / width over the baked samples, interpolated at s

@@ -17,7 +17,7 @@ struct RLook {
   uOffset: f32, uScroll: f32, vMirror: u32, texFilter: u32,
   sliceStart: f32, sliceEnd: f32, flipCols: u32, flipRows: u32,
   flipFps: f32, dashSoft: f32, dashRestart: u32, texLayer: u32,
-  texAspect: f32, pad0: f32, pad1: f32, pad2: f32,
+  texAspect: f32, wobble: f32, pad1: f32, pad2: f32,
 };
 /** Station input: s (arc length), texU (precomputed for width-relative / by-points), record index. */
 struct StationIn { s: f32, texU: f32, rec: u32, pad: u32 };
@@ -30,10 +30,23 @@ struct Station {
 };
 `;
 
-export function ribbonComputeShader(common: string): string {
+/**
+ * Modifier calls for ribbon stations: every per-dot modifier (forces on "particles", smear, fluid)
+ * except depth of field, whose random per-dot spread would tear a strip apart (ribbons use the Look
+ * opacity approximation instead, depthfx).
+ */
+export function ribbonModifierApply(apply: string): string {
+  return apply
+    .split('\n')
+    .filter((l) => !/\bpdDof\s*\(/.test(l))
+    .join('\n');
+}
+
+export function ribbonComputeShader(common: string, modifierCode = '', modifierApply = ''): string {
   return /* wgsl */ `
 ${common}
 ${RIBBON_STRUCTS}
+${modifierCode}
 @group(1) @binding(1) var<storage, read> rlooks: array<RLook>;
 @group(1) @binding(2) var<storage, read> stationsIn: array<StationIn>;
 @group(1) @binding(3) var<storage, read_write> stationsOut: array<Station>;
@@ -52,7 +65,26 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let u = clamp(st.s / L, 0.0, 1.0);
   let M = strokeMods(rec.pslot, u);
   let mv = F.view * rec.model;
-  let pv = mv * vec4f(S.pos, 1.0);
+  // wobble x scatter x jitter channels: a smooth sideways wobble of the strip (the particle line spreads dots)
+  var p = S.pos;
+  let wob = P.wobble * S.scatter * S.jitter * M.scatter;
+  if (wob > 0.0) { p += S.side * wob * (vnoise3(vec3f(st.s * 0.15, 0.5, 0.5), rec.seed) * 2.0 - 1.0); }
+  // per-dot modifiers (forces targeting particles, smear, fluid) displace every station of the strip
+  var ctx: DotContext;
+  ctx.u = u;
+  ctx.s = st.s;
+  ctx.time = F.time;
+  ctx.frame = F.frame;
+  ctx.strokeIndex = st.rec;
+  ctx.dotIndex = i;
+  ctx.rand = rand4(rec.seed, u32(max(st.s, 0.0) * 8.0));
+  ctx.tangent = S.tangent;
+  ctx.side = S.side;
+  ctx.normal = S.normal;
+  ctx.pslot = rec.pslot;
+  ctx.model = rec.model;
+  ${modifierApply}
+  let pv = mv * vec4f(p, 1.0);
   let sideV = (mv * vec4f(S.side, 0.0)).xyz;
   let scale = length(sideV);
   var n = normalize((mv * vec4f(S.normal, 0.0)).xyz + vec3f(0.0, 0.0, 1e-9));

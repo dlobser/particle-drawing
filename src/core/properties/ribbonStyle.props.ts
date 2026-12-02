@@ -36,6 +36,7 @@ registerProperties([
   { owner: O, path: 'miterLimit', label: 'Miter limit', type: 'number', default: 4, min: 1, softMax: 20, keyable: false, group: 'Geometry' },
   { owner: O, path: 'capStart', label: 'Start cap', type: 'enum', default: 'round', keyable: false, group: 'Geometry', options: CAPS },
   { owner: O, path: 'capEnd', label: 'End cap', type: 'enum', default: 'round', keyable: false, group: 'Geometry', options: CAPS },
+  { owner: O, path: 'wobble', label: 'Wobble', type: 'number', default: 0, min: 0, softMax: 4, keyable: true, group: 'Geometry', description: 'Sideways wobble of the strip from the scatter x jitter channels (pen speed by default), like the particle line scatter.' },
   { owner: O, path: 'taper', label: 'Taper length', type: 'number', default: 2, min: 0, softMax: 20, unit: 'x width', keyable: true, group: 'Geometry' },
 
   { owner: O, path: 'texture', label: 'Texture', type: 'assetRef', default: '', keyable: false, group: 'Texture', options: [{ value: '', label: 'None (solid)' }] },

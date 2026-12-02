@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { pathFromPolyline } from '../../curves/bezier';
 import { SAMPLE_FLOATS, S_POS, S_WIDTH } from '../bake/layout';
-import { anchorFractions, buildStations, pointIndexU, revealRange, widthRelativeU } from './ribbonPlan';
+import { anchorFractions, buildStations, liveStations, pointIndexU, revealRange, widthRelativeU } from './ribbonPlan';
+import { ribbonModifierApply } from './ribbonShader';
 
 function straightSamples(n: number, length: number, width = 10): Float32Array {
   const d = new Float32Array(n * SAMPLE_FLOATS);
@@ -87,5 +88,23 @@ describe('ribbon tessellation', () => {
     expect(p[2]).toBeCloseTo(1);
     expect(p[3]).toBeCloseTo(1.5);
     expect(p[4]).toBeCloseTo(2);
+  });
+});
+
+describe('live ribbon stations', () => {
+  it('stay on the sample grid as the live stroke grows (earlier stations never move)', () => {
+    const a = liveStations(10, 11, 2); // ds = 1
+    expect(a).toEqual([0, 2, 4, 6, 8, 10]);
+    const b = liveStations(13, 14, 2);
+    expect(b.slice(0, a.length - 1)).toEqual(a.slice(0, -1));
+    expect(b[b.length - 1]).toBe(13);
+    expect(liveStations(0, 1, 2)).toEqual([0, 0]);
+  });
+  it('ribbons take every per-dot modifier except depth of field', () => {
+    const apply = ['p = pdForces(p, ctx);', '  p = pdDof(p, ctx);', '  p = pdSmear(p, ctx);'].join('\n');
+    const out = ribbonModifierApply(apply);
+    expect(out).toContain('pdForces');
+    expect(out).toContain('pdSmear');
+    expect(out).not.toContain('pdDof');
   });
 });
