@@ -25,6 +25,22 @@ registerActions([
     run: async () => say(await (await import('../help/exportHelp')).copyHelpToClipboard()),
   },
   {
+    id: 'help.copyPrompt',
+    label: 'Copy AI helper prompt',
+    menu: 'Help',
+    group: 'docs',
+    order: 0.35,
+    run: async () => {
+      const { AI_HELPER_PROMPT } = await import('../help/aiPrompt');
+      try {
+        await navigator.clipboard.writeText(AI_HELPER_PROMPT);
+        say('AI helper prompt copied. Paste it into your assistant with the help file.');
+      } catch {
+        say('Could not copy. Open Help > Ask an AI assistant and copy the prompt from there.');
+      }
+    },
+  },
+  {
     id: 'help.folder',
     label: 'Open help folder location',
     menu: 'Help',

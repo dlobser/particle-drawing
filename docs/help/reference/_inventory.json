@@ -2174,6 +2174,17 @@
      "submenu": false
     },
     {
+     "id": "help.copyPrompt",
+     "label": "Copy AI helper prompt",
+     "menu": "Help",
+     "group": "docs",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
      "id": "help.folder",
      "label": "Open help folder location",
      "menu": "Help",
@@ -19356,6 +19367,7 @@
   "../gizmo/Gizmo",
   "../gizmo/directDrag",
   "../gizmo/selectionGizmo",
+  "../help/aiPrompt",
   "../help/exportHelp",
   "../keys/CurveView",
   "../keys/DopeSheet",
@@ -19603,6 +19615,7 @@
   "A new Look with default settings, used for new strokes",
   "A project keeps at least one layer",
   "A quarter second late",
+  "AI helper prompt copied. Paste it into your assistant with the help file.",
   "About",
   "About Particle Drawing",
   "Accumulates in",
@@ -19952,6 +19965,7 @@
   "Copy",
   "Copy \"",
   "Copy (Ctrl+C)",
+  "Copy AI helper prompt",
   "Copy all channel curves",
   "Copy all help to clipboard",
   "Copy cells",
@@ -19960,6 +19974,7 @@
   "Corner",
   "Corner angle",
   "Corners",
+  "Could not copy. Open Help > Ask an AI assistant and copy the prompt from there.",
   "Could not import the model:",
   "Could not import:",
   "Could not start the renderer:",
@@ -22090,6 +22105,7 @@
   "height",
   "held",
   "hello",
+  "help.copyPrompt",
   "helper",
   "helper →",
   "hidden",

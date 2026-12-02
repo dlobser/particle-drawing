@@ -1,0 +1,55 @@
+# Particle Drawing
+
+> Web-based 3D vector drawing and animation app for pen-tablet artists: strokes are editable curves rendered as GPU particles or ribbons, with TVPaint-style frames, keys, cameras, forces, fluid, depth effects and file output.
+
+Help version 0.1.0, commit eb61699, built 2026-12-02. The complete help is one file: particle-drawing-help.md (Markdown) or particle-drawing-help.txt (plain text), in docs/help/dist/ of the repository or from Help > Download all help in the app. Give that file to an AI assistant to ask questions about the app.
+
+## Start here
+
+- [Particle Drawing help](../index.md): Particle Drawing is a drawing and animation app that runs in a web browser.
+- [Getting started](../getting-started.md): This page gets a Wacom pen working in the browser, starts the app, and walks you through a first stroke, saving and the autosave.
+- [Ask an AI assistant about Particle Drawing](../ask-an-ai.md): All of this help is also available as one file, made to be handed to an AI assistant such as Claude or ChatGPT.
+
+## Tutorials
+
+- [Tutorials](../tutorials/index.md): Short recipes for common tasks.
+- [Animate a line on](../tutorials/animate-a-line-on.md): Draw one line and make it draw itself over a second of animation with Animate On.
+- [Frame-by-frame drawing with onion skin](../tutorials/frame-by-frame-onion-skin.md): Draw a short frame-by-frame animation the TVPaint way: one drawing per cell, holds for timing, onion skin to see the neighbouring drawings, and flipping to check the motion.
+- [Tweening between drawings](../tutorials/tweening.md): Draw two key drawings and let the app fill the frames between them.
+- [Pressure and width](../tutorials/pressure-and-width.md): Set how pen pressure and speed shape your lines, calibrate the pen to your hand, and fix a line's width after you have drawn it.
+- [Resample and smooth a line](../tutorials/resample-and-smooth.md): Change how many points a line has, or smooth it, without losing the shape your hand made.
+- [Select, move and transform](../tutorials/select-move-transform.md): Learn which selection and transform tool does what, which ones can drag a box, and how to work on single points with soft selection.
+- [Erasing](../tutorials/erasing.md): Use the Eraser in its three modes: remove whole lines, cut pieces out of lines, or fade them softly.
+- [Symmetry](../tutorials/symmetry.md): Draw with live mirror and radial symmetry, stack effects, add symmetry to lines you already drew, and turn the copies into real lines when you want to edit them one by one.
+- [Looks: how strokes are drawn](../tutorials/looks.md): You will make a new Look, build its style stack (particles, ribbon, plain line), and give it to one stroke, to many strokes, and to the strokes you draw next.
+- [The brush library](../tutorials/brush-library.md): You will save your brush (with its Look) into the library, organise it with folders, tags and favourites, switch brushes with the number keys, and make sure the library cannot get lost.
+- [Smear and the wet brush](../tutorials/smear-and-wet-brush.md): You will smudge finished lines with the Smear tool like a wet finger, replay the smudge as animation, and draw with a wet brush that picks up the colour of the lines it crosses.
+- [Echoes and dashes](../tutorials/echoes-and-dashes.md): You will give a moving stroke a trail of fading copies (an echo), turn the copies into real strokes, and break a line into travelling dashes.
+- [Ripple a width along a line with an expression](../tutorials/expression-ripple.md): You will make a stroke's width swell and thin in waves that travel along the line, using a short formula instead of keys.
+- [Drive a drawing with sound](../tutorials/audio-driven.md): You will bring a sound file onto the timeline, cut and place it, mark beats by tapping, and make a stroke's width pump with the music.
+- [Depth planes, fog and focus blur](../tutorials/depth-planes-and-blur.md): Make three drawing planes at different distances from the render camera, draw on each, then add fog, depth colour and particle focus (depth of field).
+- [Cameras: look around, frame the shot, animate the camera](../tutorials/cameras.md): Learn the two cameras: the work camera you look around with, and the render camera that makes the picture.
+- [Look through any camera](../tutorials/look-through-cameras.md): Switch a view to any camera, or to the work camera, without keying a camera cut.
+- [Make lines wander with a Noise force](../tutorials/forces-noise.md): Add a Noise force so your drawn lines drift and boil, control how fast and how far they move, choose which strokes it touches and when it is active, and make a noise that follows your pen.
+- [Ripples and sand patterns: Wave and Cymatics plate](../tutorials/wave-and-cymatics.md): Send ripples through your lines with a Wave force, and gather particle dots into Chladni-plate patterns with a Cymatics plate.
+- [Fluid: push lines with a simulated flow](../tutorials/fluid.md): Draw a line that blows a stream of fluid, a line it cannot pass, and lines that get carried along, then run the simulation and play it back.
+- [Accumulation passes and matching the viewport to the render](../tutorials/accumulation-rendering.md): You will turn on accumulation passes so grainy particle strokes render as smooth tone, make the viewport show what the render will give, and see what each setting costs.
+- [Baking and the image cache](../tutorials/baking-and-cache.md): You will bake a heavy drawing to an image so the viewport stays fast, see which strokes the automatic image cache is drawing from images, and learn what makes either one redraw.
+- [Render a sequence and video](../tutorials/render-sequence-and-video.md): You will render a PNG sequence with a transparent background, make an MP4 in the browser, and, with the helper and ffmpeg, make H.264, H.265 or ProRes video.
+
+## Problems
+
+- [Troubleshooting](../troubleshooting.md): Symptom, cause, fix. These come from real problems met while building and using the app.
+- [Known limitations](../known-limitations.md): What is not built, only partly built, or never checked.
+
+## Reference
+
+- [Menus](../reference/menus.md): Every menu and item in the menu bar, in menu-bar order.
+- [Tools](../reference/tools.md): The tool strip on the left of the window.
+- [Keyboard shortcuts](../reference/shortcuts.md): There are two keymaps.
+- [Panels](../reference/panels.md): Panels are tabs in the docks around the viewport.
+- [Settings and properties](../reference/properties.md): Every setting registered in the app, by what it belongs to.
+- [Expressions](../reference/expressions.md): An expression is a small formula that sets a number for you on every frame.
+- [Render settings](../reference/render-settings.md): Every setting that changes a render or an export: where it is, what it does, its default and its range.
+- [File formats](../reference/file-formats.md): Every kind of file Particle Drawing reads or writes, what is inside, and where the app keeps things in the browser.
+- [Glossary](../reference/glossary.md): The words the app uses, and what they mean in it.

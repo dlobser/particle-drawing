@@ -254,6 +254,7 @@ This help, the one-file help export for an AI assistant, demo strokes, navigatio
 | Help | `F1` | `F1` |  |
 | Download all help (one file for an AI assistant) |  |  |  |
 | Copy all help to clipboard |  |  |  |
+| Copy AI helper prompt |  |  |  |
 | Open help folder location |  |  |  |
 | Add demo strokes |  |  |  |
 | Navigation help |  |  |  |

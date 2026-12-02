@@ -8,7 +8,7 @@ export interface TocSection {
 }
 
 export const HELP_TOC: TocSection[] = [
-  { title: 'Start here', pages: ['index.md', 'getting-started.md'] },
+  { title: 'Start here', pages: ['index.md', 'getting-started.md', 'ask-an-ai.md'] },
   {
     title: 'Tutorials',
     pages: [
