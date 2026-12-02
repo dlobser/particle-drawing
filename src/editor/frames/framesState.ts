@@ -59,7 +59,7 @@ const PREFS_KEY = 'pd.frames.v1';
 function defaults(): FramesPrefs {
   return {
     onion: defaultOnionSettings(),
-    drawOnHeld: 'new',
+    drawOnHeld: 'add',
     autoHold: false,
     loop: 'loop',
     useRange: false,
@@ -75,7 +75,11 @@ function load(): FramesPrefs {
   try {
     const s = localStorage.getItem(PREFS_KEY);
     if (!s) return d;
-    const p = JSON.parse(s) as Partial<FramesPrefs>;
+    const p = JSON.parse(s) as Partial<FramesPrefs> & { heldRev?: number };
+    // The default changed from 'new' to 'add' (TVPaint: drawing on a held frame draws into that drawing).
+    // Prefs saved before that carry the old default, not a choice, so reset them once.
+    if (p.heldRev !== 2) delete p.drawOnHeld;
+    delete p.heldRev;
     return { ...d, ...p, onion: { ...d.onion, ...(p.onion ?? {}) } };
   } catch {
     return d;
@@ -85,7 +89,7 @@ function load(): FramesPrefs {
 function save(s: FramesState) {
   const { onion, drawOnHeld, autoHold, loop, useRange, realtime, timeDisplay, pxPerFrame, scrubAudio } = s;
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ onion, drawOnHeld, autoHold, loop, useRange, realtime, timeDisplay, pxPerFrame, scrubAudio }));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ heldRev: 2, onion, drawOnHeld, autoHold, loop, useRange, realtime, timeDisplay, pxPerFrame, scrubAudio }));
   } catch {
     /* storage blocked */
   }
