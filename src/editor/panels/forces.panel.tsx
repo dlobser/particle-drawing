@@ -19,6 +19,7 @@ import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
 import { PropertyList } from '../widgets/PropertyList';
 import { registerPanel } from './registry';
+import { EffectStatusBadge } from '../effects/StatusBadge';
 
 const ALL_KIND_PARAMS = [...new Set(Object.values(KIND_PARAMS).flat()), 'field', 'fieldB', 'pathStroke', 'overshoot'];
 
@@ -187,6 +188,7 @@ function ForcesPanel() {
             </span>
             <span>{n.name}{(n.follow as { stroke?: string } | undefined)?.stroke ? ' ⟿' : ''}</span>
             <span className="pd-muted" style={{ fontSize: '0.85em' }}>{scopeLabel(n)}</span>
+            <EffectStatusBadge id={n.id} />
             <span onClick={(e) => { e.stopPropagation(); docStore.execute(removeItems([n.id], 'Delete force')); }} title="Delete">✕</span>
           </div>
         ))}
@@ -204,6 +206,8 @@ function ForcesPanel() {
           {kind === 'lattice' || kind === 'collide' || kind === 'audio' ? <p className="pd-muted">This force type is a placeholder for a later version and does nothing yet.</p> : null}
           <PropertyList target={sel.id} owner="node:force" groups={['Falloff']} exclude={sel.falloff === 'custom' ? [] : ['falloffCurve']} />
           <PropertyList target={sel.id} owner="node:force" groups={['Target', 'Timing']} />
+          <div className="pd-group">Active <EffectStatusBadge id={sel.id} /></div>
+          <PropertyList target={sel.id} owner="node:force" groups={['Active']} />
           <AffectsEditor key={sel.id} n={sel} />
           <FollowEditor n={sel} />
         </>

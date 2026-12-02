@@ -7,6 +7,7 @@ import { useEditor } from '../state/editorStore';
 import { activeLayerId, docStore } from '../state/session';
 import { PropertyList } from '../widgets/PropertyList';
 import { registerPanel } from './registry';
+import { EffectStatusBadge } from '../effects/StatusBadge';
 
 function TrailsPanel() {
   useEditor((s) => s.revision);
@@ -22,6 +23,7 @@ function TrailsPanel() {
         {on ? ' Playback steps one frame at a time; a jump re-runs the trail from the range start (plus pre-roll).' : ''}
       </p>
       <PropertyList target={layer.id} owner="layer" groups={['Feedback trail']} exclude={on ? [] : ['decay', 'zoom', 'rotate', 'shiftX', 'shiftY', 'blur', 'tint', 'forceWarp', 'preRoll'].map((p) => `feedback.${p}`)} />
+      {on ? <><div className="pd-group">Active <EffectStatusBadge id={layer.id} /></div><PropertyList target={layer.id} owner="layer" groups={['Active']} /></> : null}
     </div>
   );
 }

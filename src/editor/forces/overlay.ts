@@ -9,9 +9,10 @@ import { worldToCanvas } from '../../engine/camera';
 import type { EvaluatedScene } from '../../engine/evaluate';
 import type { FrameView } from '../../engine/frameCamera';
 import { fieldGridAt, gridToLocal, listFields, sampleGrid } from '../../engine/forces/field';
-import { prepareForces } from '../../engine/forces/prepare';
-import { KIND_LABEL, R_RADIUS, R_SHAPE, SHAPES } from '../../engine/forces/record';
-import { transformPoint } from '../../engine/scene/xform';
+import { prepareForces, readForce } from '../../engine/forces/prepare';
+import { effectFactor } from '../effects/effects';
+import { KIND_LABEL, R_RADIUS, R_SHAPE, SHAPES, type ForceKind } from '../../engine/forces/record';
+import { composeTransform, transformPoint } from '../../engine/scene/xform';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { useForcesUi } from './state';
@@ -54,7 +55,9 @@ export function drawForcesOverlay(pane: string, g: G, fv: FrameView, scene: Eval
     const sel = new Set(useEditor.getState().selection);
     for (const f of frame.forces) {
       const selected = sel.has(f.id);
-      const alpha = pane === 'render' && !selected ? 0.35 : selected ? 1 : 0.7;
+      // fading in / out (active range): the gizmo fades with it, never below a third
+      const k = 0.35 + 0.65 * effectFactor(docStore.doc, { id: f.id, kind: 'force', name: '', owner: 'node:force', prefix: '', attached: '' }, scene.time);
+      const alpha = (pane === 'render' && !selected ? 0.35 : selected ? 1 : 0.7) * k;
       g.strokeStyle = selected ? `rgba(80,200,255,${alpha})` : `rgba(190,120,255,${alpha})`;
       g.fillStyle = g.strokeStyle;
       g.lineWidth = (selected ? 1.5 : 1) * d;
@@ -94,7 +97,34 @@ export function drawForcesOverlay(pane: string, g: G, fv: FrameView, scene: Eval
       }
     }
   }
+  if (ui.showForces) drawInactiveForces(g, fv, scene, new Set(prepareForces(docStore.doc, scene).forces.map((f) => f.id)));
   if (ui.fieldDisplay !== 'off') drawField(g, fv, scene);
+}
+
+/** Forces not acting at this frame (disabled, outside their active range): a dim dashed ring, "(off)". */
+function drawInactiveForces(g: G, fv: FrameView, scene: EvaluatedScene, acting: Set<string>) {
+  const d = dpr();
+  const sel = new Set(useEditor.getState().selection);
+  for (const n of docStore.doc.nodes) {
+    if (n.type !== 'force' || acting.has(n.id)) continue;
+    const W = (scene.worldMatrices.get(n.id) as mat4) ?? (composeTransform(n.transform) as mat4);
+    const r = Math.max(1e-3, Number(readForce(n, 'radius')) || 1);
+    const a = sel.has(n.id) ? 0.6 : 0.25;
+    g.strokeStyle = `rgba(160,160,170,${a})`;
+    g.fillStyle = g.strokeStyle;
+    g.lineWidth = d;
+    g.setLineDash([2 * d, 4 * d]);
+    poly(g, fv, ring(W, r, 2), true);
+    g.setLineDash([]);
+    const c = worldToCanvas(transformPoint(W, [0, 0, 0]), fv.vp, fv.size);
+    if (c && c[2] >= fv.vp.camera.near) {
+      g.beginPath();
+      g.arc(c[0], c[1], 3 * d, 0, Math.PI * 2);
+      g.stroke();
+      g.font = `${10 * d}px sans-serif`;
+      g.fillText(`${String(n.name ?? KIND_LABEL[String(readForce(n, 'kind')) as ForceKind] ?? 'Force')} (off)`, c[0] + 7 * d, c[1] + 12 * d);
+    }
+  }
 }
 
 function drawField(g: G, fv: FrameView, scene: EvaluatedScene) {

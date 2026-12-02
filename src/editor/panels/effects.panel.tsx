@@ -10,13 +10,15 @@ import { KIND_LABEL } from '../../engine/forces/record';
 import { echoStack, type EchoLevel } from '../../engine/modifiers/echo.mod';
 import { symmetryStack } from '../../engine/modifiers/symmetry.mod';
 import { toggleEffectOff } from '../forces/commands';
-import { fluidsForStroke } from '../../engine/fluid/scene';
+import { fluidsForStroke, sceneFluids } from '../../engine/fluid/scene';
 import { FluidTag } from '../fluid/tags';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { currentScene } from '../viewport3d/sceneCache';
 import { PropertyList } from '../widgets/PropertyList';
 import { registerPanel } from './registry';
+import { EffectStatusBadge } from '../effects/StatusBadge';
+import { effectEntries } from '../effects/effects';
 
 function sourceName(sc: Scope): string {
   const d = docStore.doc;
@@ -27,12 +29,13 @@ function sourceName(sc: Scope): string {
   return `${sc.kind === 'group' ? 'Group' : 'Surface'} ${n?.name ?? ''}`;
 }
 
-function Line(p: { on: boolean; label: string; source: string; detail?: string; onToggle?(on: boolean): void }) {
+function Line(p: { on: boolean; label: string; source: string; detail?: string; status?: string; onToggle?(on: boolean): void }) {
   return (
     <div className="pd-row">
       <span>{p.onToggle ? <input type="checkbox" checked={p.on} title="On for this stroke" onChange={(e) => p.onToggle!(e.target.checked)} /> : '•'}</span>
       <span style={{ opacity: p.on ? 1 : 0.5 }}>{p.label}{p.detail ? <span className="pd-muted"> · {p.detail}</span> : null}</span>
       <span className="pd-muted" style={{ fontSize: '0.85em' }}>{p.source}</span>
+      {p.status ? <EffectStatusBadge id={p.status} /> : null}
     </div>
   );
 }
@@ -62,13 +65,16 @@ function EffectsPanel() {
   const forces = frame.forces.filter((f) => reachOf(f, free, nodes));
   const echoes: EchoLevel[] = echoStack({ ...stroke, effectsOff: [] } as Stroke, layer, nodes);
   const sym = symmetryStack(stroke, nodes).filter((e) => e.enabled !== false);
+  // forces / fluids switched off, outside their range or faded out here: listed with the reason
+  const acting = new Set([...frame.forces.map((f) => f.id), ...sceneFluids(d, scene).map((f) => f.id)]);
+  const silent = effectEntries(d).filter((e) => e.kind !== 'feedback' && !acting.has(e.id));
   return (
     <div>
       <div className="pd-group">Line</div>
       {stroke.reveal !== undefined ? <Line on label="Draw-on" source="This stroke" /> : null}
       {(stroke.dash as { enabled?: boolean } | undefined)?.enabled ? <Line on label="Dashes" source="This stroke" /> : null}
       {forces.filter((f) => f.target !== 'particles' || override === 'strokes' || override === 'both').map((f) => (
-        <Line key={f.id} on={!ownOff.has(f.id) && reachOf(f, like, nodes)} label={`${f.node.name}`} detail={`${KIND_LABEL[f.kind]}, ${stage(f)}`}
+        <Line key={f.id} status={f.id} on={!ownOff.has(f.id) && reachOf(f, like, nodes)} label={`${f.node.name}`} detail={`${KIND_LABEL[f.kind]}, ${stage(f)}`}
           source={sourceName(forceScope(f.node, nodes))} onToggle={(on) => toggleEffectOff(stroke.id, f.id, !on)} />
       ))}
       <div className="pd-group">Copies</div>
@@ -81,14 +87,16 @@ function EffectsPanel() {
       {!echoes.length && !sym.length ? <p className="pd-muted">No copies.</p> : null}
       <div className="pd-group">Dots</div>
       {forces.filter((f) => f.target !== 'strokes').map((f) => (
-        <Line key={f.id} on={!ownOff.has(f.id) && sf.particles.includes(f)} label={f.node.name} detail={stage(f)} source={sourceName(forceScope(f.node, nodes))}
+        <Line key={f.id} status={f.id} on={!ownOff.has(f.id) && sf.particles.includes(f)} label={f.node.name} detail={stage(f)} source={sourceName(forceScope(f.node, nodes))}
           onToggle={(on) => toggleEffectOff(stroke.id, f.id, !on)} />
       ))}
       <div className="pd-group">Fluid <FluidTag stroke={stroke} /></div>
       {fluidsForStroke(d, scene, free, stroke.id).map((h) => (
-        <Line key={h.fluid.id} on={!ownOff.has(h.fluid.id)} label={String(h.fluid.node.name ?? 'Fluid')} detail={h.strokes && h.particles ? 'line + dots' : h.strokes ? 'bends the line' : 'moves dots'}
+        <Line key={h.fluid.id} status={h.fluid.id} on={!ownOff.has(h.fluid.id)} label={String(h.fluid.node.name ?? 'Fluid')} detail={h.strokes && h.particles ? 'line + dots' : h.strokes ? 'bends the line' : 'moves dots'}
           source={sourceName(h.fluid.scope)} onToggle={(on) => toggleEffectOff(stroke.id, h.fluid.id, !on)} />
       ))}
+      {silent.length ? <div className="pd-group">Not acting at this frame</div> : null}
+      {silent.map((e) => <Line key={e.id} status={e.id} on={false} label={e.name} source={e.attached} />)}
       <PropertyList target={stroke.id} owner="stroke" groups={['Forces']} />
     </div>
   );
