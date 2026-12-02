@@ -84,6 +84,8 @@ function apply(a: Active, final: boolean, ctx: ToolContext) {
   const stroke = build(a, final);
   if (!stroke) return;
   if (!a.added) {
+    // a smear edits ink that is already exposed here, so it joins the drawing on screen (held or not):
+    // ensureDrawingForStroke would cut a hold into a new empty drawing and hide the very strokes it smears
     if (!a.drawingId) {
       const d = ensureDrawingForStroke(a.layerId, useEditor.getState().frame);
       if (!d) return;
@@ -117,7 +119,7 @@ registerTool({
       pointerId: e.pointerId, id: newId('k'), seed: newSeed(), surfaceId, world,
       worldScale: Math.hypot(world[0], world[1], world[2]) || 1,
       widthScale: scales.width, perPx: scales.perCanvasPx, samples: [],
-      inks: gatherInks(useSmear.getState().targets), layerId: home.layer.id, drawingId: null, lastUpdate: 0, added: false,
+      inks: gatherInks(useSmear.getState().targets), layerId: home.layer.id, drawingId: home.layer.locked ? null : home.drawing?.id ?? null, lastUpdate: 0, added: false,
     };
     addEvents([e], ctx);
   },
