@@ -8,6 +8,7 @@ import type { Id } from '../../core';
 import { DRIVER_LABELS, DRIVER_TYPES, driverEntries } from '../../core/drivers';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
+import { exposeProperty, isExposed, unexposeProperty } from '../forge/exposeOps';
 import { addDriver, bakeRange, bakeToKeys, canDriveMembers, findEntry, removeDrivers, toggleDrivers, useDriverUi } from './ops';
 
 export function openDriversPanel(target: Id, path: string, label?: string): void {
@@ -65,6 +66,12 @@ export function DriverMenu({ x, y, target, path, label, onClose }: { x: number; 
         Bake to keys
       </button>
       <button className="pd-drv-item" disabled={!driven} onPointerDown={run(() => removeDrivers(target, path))}>Remove</button>
+      <div className="pd-drv-sep" />
+      {isExposed(target, path) ? (
+        <button className="pd-drv-item" title="Remove this property's number pin from the Forge node" onPointerDown={run(() => unexposeProperty(target, path))}>Unexpose from Forge</button>
+      ) : (
+        <button className="pd-drv-item" title="Give the Forge node a number pin that sets this property (Forge panel lists them)" onPointerDown={run(() => exposeProperty(target, path, label))}>Expose to Forge…</button>
+      )}
     </div>,
     document.body,
   );

@@ -155,6 +155,20 @@ the old path; `scenarios: ['live','still','pan','zoom','drawing','edit','play','
 - No inspector UI for per-stroke Look overrides. Bake images are not saved in the file. Onion ghosts use their own cache.
 - Layer folders, cell thumbnails, inbetween helper, retime warp markers, glTF export, Display P3: not done.
 
+## Forge link (built 2026-12-02)
+- `npm run build:forge` -> `dist/forge/particle-drawing-engine.js` (one self-contained ES module) +
+  `particle_drawing.node.js` (Forge node `input/particle_drawing`). Install by hand: docs/FORGE_LINK.md.
+- Engine: GPU depth + stroke-id passes (`renderFrame` option `aux`, rgba8unorm targets, packing in `passes/depthPack.ts`).
+- Editor: key button menu Expose to Forge… / Unexpose, Forge panel (live link switch, exposed list), live link over
+  BroadcastChannel (patches / snapshots).
+- Verified in the local harness (`/forge-harness.html`, fake Forge runtime with a WebGL2 `texFromCanvas`): demo project
+  with draw-on, frames 0..12 twice -> identical colour / depth / id hashes per frame, 13 distinct frames, alpha and depth
+  coverage growing 9.1k -> 17.1k px; exposed pin changes the frame and repeats for equal values; live snapshot + patch
+  re-render. Editor -> harness tab messages checked (snapshot, exposed patch, undo).
+- Not verified: inside real Forge (not run; Forge is read-only to us), depth with real 3D variation (demo strokes are on
+  one plane), setup (a) end to end. Limits in FORGE_LINK.md (8-bit transfer, depth packing, line-not-dot depth, no audio
+  drivers / fluid caches in the headless engine).
+
 ## Never verified
 - A real pen tablet: pressure, tilt, latency, palm rejection. All pen tests used synthetic pointer events.
 - Visual look of most panels at full size (agent screenshots were small).

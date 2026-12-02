@@ -16,6 +16,7 @@
     "curves": { "type": "array", "items": { "$ref": "#/$defs/curveAsset" } },
     "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
     "drivers": { "type": "array", "items": { "$ref": "#/$defs/driverEntry" } },
+    "exposed": { "type": "array", "description": "Exposed parameters (Forge number pins): name, target id, property path, optional min/max.", "items": { "type": "object", "required": ["name", "target", "path"], "properties": { "name": { "type": "string" }, "target": { "type": "string" }, "path": { "type": "string" }, "min": { "type": "number" }, "max": { "type": "number" } } } },
     "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
     "fields": { "type": "array" },
     "buffers": { "type": "array", "items": { "type": "object" } }

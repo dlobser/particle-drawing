@@ -304,3 +304,16 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **(Fluid) Stale is derived, not stored**: the run records input signatures; the editor compares on each revision.
   Render-only settings (strength, target, falloff, timing) never make the cache stale.
 - **(Fluid) Emitter strength default 2000 u/s²** (400 barely moved ink across a 1920-unit frame in 2.5 s).
+- **(Forge) Synchronous render + same-task canvas copy**, not render-ahead or readback: Forge's evaluate and its
+  SequenceNode loop are synchronous and await nothing from nodes, and a WebGPU canvas's current texture is what
+  `texImage2D` copies within the task (the browser waits for the GPU). Only loading is async; a two-line Forge patch to
+  await `node.whenReady()` before a sequence is suggested in FORGE_LINK.md, not applied (Forge is read-only to us).
+- **(Forge) Depth = 16-bit linear view depth in R (coarse) + G (fine), B = coverage, white = near**: R alone works with
+  Forge's existing 8-bit depth effects (white-near convention); default range = camera clip range, settable per node.
+- **(Forge) Depth / id from line capsules of baked samples**, not from each particle (no per-style depth pipelines):
+  one small extra pass that works for every style, with draw-on and dashes applied per sample.
+- **(Forge) Exposed overrides by document derivation** (`withExposedOverrides`): a pin replaces keys and that
+  property's own drivers; no new driver type (which would touch the driver UI and schema enums).
+- **(Forge) Node registers itself on import** and takes `RT` from `evaluate(RT)`, so installing is one import line in
+  nodes.js plus two copied files; it draws its own thumbnail instead of using Forge's helper object.
+- **(Forge) Live link off by default** in the editor (Forge panel), node default background transparent.

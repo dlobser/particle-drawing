@@ -654,6 +654,42 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   with an argv list instead of `shell=True`) and set `pd.helperUrl` to Forge's base URL.
 
 
+## Forge link — `src/forge-node/`, `src/engine/passes/auxPasses.ts`, `src/core/exposed.ts`, `src/editor/forge/`
+
+Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
+
+* **GPU depth / stroke-id passes**: `engine.renderFrame(t, { aux: { depth?: GPUTextureView, id?: GPUTextureView,
+  depthRange?: [near, far], onRange?(near, far) } })`. Views are **rgba8unorm**, the size of the frame's target (canvas
+  or `target`); omit either one. Encoding (`passes/depthPack.ts`, tested, WGSL mirrors it): depth = linear view depth,
+  `v = 1 - clamp((z - near) / (far - near))`, 16 bits as R (coarse, white = near) + G (fine), B = 255 covered / 0 empty,
+  A = 255; id = 24-bit FNV-1a of the stroke id in RGB, A = 255 covered, all 0 empty (`idCode`, `strokeIdForCode`).
+  Default range = the frame camera's near/far. Geometry: line-width capsules between baked samples of every pick
+  candidate (bakes / image cache do not hide strokes), draw-on and dashes applied per sample on the CPU
+  (`reveal/math.ts`), nearest wins via a depth24plus buffer; one extra submit. **For exports** (render/export agent):
+  allocate two rgba8unorm textures with RENDER_ATTACHMENT | COPY_SRC per tile, pass their views as `aux`, read back
+  with `gpu/readback.ts`, decode with `unpackDepth` (or keep the 16-bit value) instead of the CPU `depthImage` path.
+* **Exposed parameters**: `doc.exposed: [{ name, target, path, min?, max? }]` (schema: `exposed`). Runtime values are
+  held by the host, never stored: `withExposedOverrides(doc, { name: value })` returns the document the evaluator sees
+  (that property's base set, its tracks and own driver entry removed, clamped; untouched objects shared);
+  `changedIds(prev, next)` diffs by identity for `engine.invalidate`. Editor: key button menu (`drivers/DriverMenu.tsx`)
+  Expose / Unexpose -> `editor/forge/exposeOps.ts` commands; Forge panel (`panels/forge.panel.tsx`) lists them.
+* **Live link**: `forge-node/protocol.ts` (pure): `PatchBuilder` (editor) makes `snapshot` / `patch` messages
+  (touched objects by id via `locate`, settings, top-level fields diffed by JSON), `LinkReceiver` + `applyPatch`
+  (node) follow one session and version, answering gaps with `hello`. Channel `BroadcastChannel('particle-drawing')`;
+  editor sender `editor/forge/liveLink.ts` (throttled 60 ms patches, 250 ms snapshots on structural/reset, off by
+  default, localStorage `pd.forgeLink`).
+* **Headless engine** (`forge-node/headless.ts`, bundle entry `engine.entry.ts`, `npm run build:forge` with
+  `vite.forge.config.ts` -> `dist/forge/particle-drawing-engine.js`, one file; module workers are replaced by their
+  same-thread fallbacks in that build): own canvases (colour = engine canvas, depth / id = rgba8unorm WebGPU contexts on
+  the same device), `loadProject(url | bytes | json | object)`, `whenReady()`, synchronous `renderFrame(seconds |
+  { frame }, { passes, camera, size, quality, accumulation, background, depthRange })` with `final: true`, no ghosts,
+  no image cache. Render-only settings (camera by name -> a single camera cut, transparent background, quality) and
+  exposed values are applied to a derived document; a stable working document object is updated in place and only
+  changed ids are invalidated.
+* **Forge node** `forge-node/particle_drawing.node.js` (plain JS, copied into the bundle folder): registers
+  `input/particle_drawing`; see FORGE_LINK.md. Harness: `forge-node/harness/` served at `/forge-harness.html` by the
+  dev-only plugin in `forge-node/harness/vitePlugin.ts`.
+
 ## Drawing tools — `src/editor/drawing/`
 
 * **Brush hooks** (`drawing/brushHooks.ts`): features that need the pen stroke as it is drawn register
