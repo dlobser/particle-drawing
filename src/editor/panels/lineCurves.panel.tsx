@@ -4,6 +4,7 @@
  * Smooth / scale / offset / flip / invert per lane; copy/paste all channels between strokes;
  * edits apply to every selected stroke (in normalised length); Re-run dynamics from the raw recording.
  */
+import { openDriversPanel } from '../drivers/DriverMenu';
 import { useRef, useState } from 'react';
 import { buildChannelCurves, clone, type Stroke } from '../../core';
 import { channelNeutral } from '../../core/channels';
@@ -132,6 +133,7 @@ function Lane({ lane, stroke }: { lane: (typeof LANES)[number]; stroke: Stroke }
           <Btn title="Offset down" onClick={() => applyAll(lane.id, (x) => offsetCurve1D(x, -(range[1] - range[0]) * 0.05), `Offset ${lane.id}`)}>−</Btn>
           <Btn title="Flip along the line" onClick={() => applyAll(lane.id, flipCurve1D, `Flip ${lane.id}`)}>⇄</Btn>
           <Btn title="Invert values" onClick={() => applyAll(lane.id, invertCurve1D, `Invert ${lane.id}`)}>⇅</Btn>
+          <Btn title="Drive this channel along the line with an expression, audio, noise or a wave. In expressions, u is the position along the line (0 to 1) and time is in seconds, e.g.  = value * (1 + 0.5 * sin(u * 40 - time * 6))" onClick={() => openDriversPanel(stroke.id, `channels.${lane.id}`, `${lane.label} along the line`)}>ƒ</Btn>
         </div>
       </div>
       <div style={{ position: 'relative' }}>
