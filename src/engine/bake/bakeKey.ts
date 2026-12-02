@@ -6,6 +6,7 @@
  * only when that fingerprint changes between frames.
  */
 import { getByPath } from '../../core/path';
+import { driverGraph } from '../../core/drivers/graph';
 import type { Id, PDDocument, Stroke } from '../../core/types';
 
 /** Top-level stroke fields that never affect the bake. */
@@ -28,6 +29,15 @@ export function bakeAffectingTrackPaths(doc: PDDocument, cacheKey: object): Map<
     let list = m.get(t.target);
     if (!list) m.set(t.target, (list = []));
     list.push(t.path);
+  }
+  // driven properties (core/drivers) feed the fingerprint like keyed ones
+  if (doc.drivers?.length) {
+    for (const n of driverGraph(doc).nodes.values()) {
+      if (!isBakeAffectingPath(n.path)) continue;
+      let list = m.get(n.target);
+      if (!list) m.set(n.target, (list = []));
+      if (!list.includes(n.path)) list.push(n.path);
+    }
   }
   pathCache.set(cacheKey, m);
   return m;

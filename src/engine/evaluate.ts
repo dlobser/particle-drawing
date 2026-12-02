@@ -7,7 +7,8 @@ import { mat4 } from 'gl-matrix';
 import { evaluateTrackObject, type TrackLike } from '../curves/keyframes';
 import { drawingAt } from '../core/defaults';
 import { findById } from '../core/lookup';
-import { setByPath, clone } from '../core/path';
+import { setByPath, clone, getByPath } from '../core/path';
+import { evaluateDrivers, hasChannelScale, scaledChannels } from '../core/drivers';
 import { SETTINGS_ID, type CameraNode, type Id, type Layer, type Look, type PDDocument, type SceneNode, type Settings, type Stroke } from '../core/types';
 import { activeRenderCameraId } from './scene/cameras';
 import { evaluateHierarchy } from './scene/hierarchy';
@@ -145,8 +146,46 @@ function applyGroupReveal(doc: PDDocument, copies: Map<Id, Record<string, unknow
   }
 }
 
+/**
+ * Drivers (core/drivers): each driven property's keyed value runs through its driver stack; then
+ * whole-stroke channel multipliers fold into the copy's channels. Runs after tracks and pending
+ * overrides (they are the base) and before group reveal (a driven group head reaches its strokes).
+ */
+function applyDriverStacks(doc: PDDocument, time: number, copies: Map<Id, Record<string, unknown>>, keyedSettings: Settings): Settings {
+  let settings = keyedSettings;
+  if (doc.drivers?.length) {
+    const baseAt = (target: Id, path: string, t: number) => {
+      if (Math.abs(t - time) > 1e-9) return undefined;
+      const o = target === SETTINGS_ID ? keyedSettings : copies.get(target);
+      return o ? getByPath(o, path) : undefined;
+    };
+    for (const { target, path, value } of evaluateDrivers(doc, time, { baseAt }).values) {
+      if (target === SETTINGS_ID) {
+        if (settings === doc.settings) settings = clone(doc.settings);
+        setByPath(settings, path, value);
+        continue;
+      }
+      const original = findById(doc, target);
+      if (!original) continue;
+      let copy = copies.get(target);
+      if (!copy) copies.set(target, (copy = clone(original)));
+      setByPath(copy, path, value);
+    }
+  }
+  for (const s of doc.strokes) {
+    const cur = (copies.get(s.id) as Stroke | undefined) ?? s;
+    if (!hasChannelScale(cur)) continue;
+    let copy = copies.get(s.id);
+    if (!copy) copies.set(s.id, (copy = clone(s) as unknown as Record<string, unknown>));
+    copy.channels = scaledChannels(copy as unknown as Stroke);
+  }
+  return settings;
+}
+
 export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
-  const { copies, settings } = applyTracks(doc, time);
+  const keyed = applyTracks(doc, time);
+  const copies = keyed.copies;
+  const settings = applyDriverStacks(doc, time, copies, keyed.settings);
   applyGroupReveal(doc, copies);
   const pick = <T>(o: T & { id: Id }): T => (copies.get(o.id) as T | undefined) ?? o;
 
