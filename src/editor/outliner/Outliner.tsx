@@ -4,7 +4,7 @@
  * between drawings, search, select similar, selection sets, isolate, groups. Selection is the
  * editor selection, so the viewport and the outliner follow each other.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { findById, type Id, type Stroke } from '../../core';
 import { Btn, Select } from '../edit/ui';
 import { useEditor } from '../state/editorStore';
@@ -56,6 +56,12 @@ export function Outliner() {
   const sel = new Set(selection);
   const keyed = useMemo(() => new Set(doc.tracks.filter((t) => t.keys.length).map((t) => t.target)), [doc.tracks, doc.tracks.length]);
   const sets = selectionSets();
+  // selection made in the viewport: bring the first selected row into view
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = listRef.current?.querySelector('[data-pd-sel="1"]') as HTMLElement | null;
+    row?.scrollIntoView?.({ block: 'nearest' });
+  }, [selection]);
   const firstStroke = selection.map((id) => findById<Stroke>(doc, id)).find((s) => s && (s as Stroke).curve) as Stroke | undefined;
 
   const toggle = (key: string) => {
@@ -114,7 +120,7 @@ export function Outliner() {
           </Btn>
         ))}
       </div>
-      <div style={{ border: '1px solid var(--pd-border)', borderRadius: 4, overflow: 'auto', maxHeight: 420, minHeight: 120 }}>
+      <div ref={listRef} style={{ border: '1px solid var(--pd-border)', borderRadius: 4, overflow: 'auto', maxHeight: 420, minHeight: 120 }}>
         {rows.map(({ item: it, depth }) => {
           const o = it.id ? findById<Record<string, unknown>>(doc, it.id) : undefined;
           const hidden = o?.visible === false;
@@ -148,6 +154,7 @@ export function Outliner() {
                   /* not ours */
                 }
               }}
+              data-pd-sel={isSel ? '1' : undefined}
               onClick={(e) => click(e, it)}
               onDoubleClick={() => it.id && it.kind !== 'folder' && setEditing(it.key)}
               style={{
