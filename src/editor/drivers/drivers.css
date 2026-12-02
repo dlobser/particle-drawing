@@ -1,0 +1,20 @@
+/* Drivers: key button state, driver menu, Drivers panel, expression errors, link drag. */
+.pd-key.pd-key-driven { color: #c9a0ff; font-style: italic; font-weight: 700; }
+.pd-drv-menu { position: fixed; z-index: 1000; min-width: 190px; padding: 4px; background: var(--pd-panel); border: 1px solid var(--pd-border); border-radius: 5px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); font-size: 12px; }
+.pd-drv-menu-title { padding: 2px 6px 4px; color: var(--pd-text); font-weight: 600; border-bottom: 1px solid var(--pd-border); margin-bottom: 3px; }
+.pd-drv-menu-sub { padding: 2px 6px; color: var(--pd-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+.pd-drv-item { display: block; width: 100%; text-align: left; padding: 3px 8px 3px 14px; background: none; border: 0; border-radius: 3px; color: var(--pd-text); cursor: pointer; font: inherit; }
+.pd-drv-item:hover:not(:disabled) { background: var(--pd-accent-weak); }
+.pd-drv-item:disabled { color: var(--pd-muted); opacity: 0.5; cursor: default; }
+.pd-drv-sep { height: 1px; background: var(--pd-border); margin: 3px 0; }
+.pd-drv-error { grid-column: 1 / -1; color: #ff7a6a; font-size: 11px; padding: 0 4px 3px 4px; line-height: 1.25; }
+.pd-drv-result { color: #c9a0ff; font-size: 10px; margin-left: 4px; white-space: nowrap; }
+.pd-drv-card { border: 1px solid var(--pd-border); border-radius: 4px; margin: 4px 0; padding: 4px; background: rgba(255, 255, 255, 0.02); }
+.pd-drv-card.pd-drv-off { opacity: 0.55; }
+.pd-drv-card-head { display: flex; align-items: center; gap: 4px; font-weight: 600; margin-bottom: 2px; }
+.pd-drv-card-head .pd-drv-type { flex: 1; }
+.pd-drv-small { padding: 0 5px; min-height: 18px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 3px; color: var(--pd-text); cursor: pointer; font-size: 11px; }
+.pd-drv-expr { width: 100%; box-sizing: border-box; font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--pd-bg); color: var(--pd-text); border: 1px solid var(--pd-border); border-radius: 3px; padding: 3px 4px; resize: vertical; }
+.pd-drv-target { color: var(--pd-muted); font-size: 11px; margin: 2px 0 6px; }
+.pd-label.pd-link-over { outline: 1px dashed #c9a0ff; outline-offset: 1px; background: rgba(201, 160, 255, 0.12); }
+.pd-label[draggable='true'] { cursor: grab; }

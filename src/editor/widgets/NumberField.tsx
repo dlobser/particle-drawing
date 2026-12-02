@@ -21,6 +21,13 @@ export interface NumberFieldProps {
   unit?: string;
   integer?: boolean;
   title?: string;
+  /** Current expression (display form) when the value is driven by one; typing starts with it. */
+  expression?: string;
+  /**
+   * Typing `= formula` calls this instead of onChange (spec "drivers" > Expressions). Typing a plain
+   * number while an expression exists calls it with '' (remove) before onChange.
+   */
+  onExpression?(text: string): void;
 }
 
 export function NumberField(p: NumberFieldProps) {
@@ -39,8 +46,15 @@ export function NumberField(p: NumberFieldProps) {
 
   if (editing) {
     const commit = () => {
+      const typed = text.trim();
+      if (p.onExpression && typed.startsWith('=')) {
+        setEditing(false);
+        if (typed.slice(1).trim() !== (p.expression ?? '').trim()) p.onExpression(typed.slice(1).trim());
+        return;
+      }
       const v = evalNumberExpression(text, p.value);
       setEditing(false);
+      if (v !== null && p.onExpression && p.expression !== undefined) p.onExpression('');
       if (v !== null) p.onChange(clamp(v), 'commit');
     };
     return (
@@ -86,7 +100,7 @@ export function NumberField(p: NumberFieldProps) {
         if (!d) return;
         if (d.moved) p.onChange(p.value, 'end');
         else {
-          setText(String(round(p.value, precision)));
+          setText(p.expression !== undefined ? `= ${p.expression}` : String(round(p.value, precision)));
           setEditing(true);
         }
       }}
@@ -98,6 +112,7 @@ export function NumberField(p: NumberFieldProps) {
         p.onChange(clamp(p.value + dir * step * (e.shiftKey ? 0.1 : 1)), 'commit');
       }}
     >
+      {p.expression !== undefined ? <span className="pd-unit" title={`= ${p.expression}`} style={{ marginRight: 3, color: '#c9a0ff' }}>=</span> : null}
       {round(p.value, precision)}
       {p.unit ? <span className="pd-unit">{p.unit}</span> : null}
     </div>

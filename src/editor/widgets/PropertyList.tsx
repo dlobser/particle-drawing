@@ -8,6 +8,7 @@
 import { Fragment } from 'react';
 import { getByPath, listProperties, type Id, type PropertyDef } from '../../core';
 import { KeyButton } from '../keys/KeyButton';
+import { DriverRowNote, expressionProps, PropLabel } from '../drivers/fieldSupport';
 import { displayValue, editKeyable } from '../keys/keying';
 import { useKeys } from '../keys/keyStore';
 import { PROFILE_PRESETS } from '../../curves/presets';
@@ -56,11 +57,11 @@ export function PropertyList(p: PropertyListProps) {
           <Fragment key={def.path}>
             {header ? <div className="pd-group">{header}</div> : null}
             <div className={`pd-row ${def.type === 'curve' || def.type === 'curveRef' ? 'pd-row-wide' : ''}`}>
-              <label className="pd-label" title={def.description ?? full}>
+              <PropLabel target={p.target} path={full} linkable={def.keyable && (def.type === 'number' || def.type === 'int')} title={def.description ?? full}>
                 {def.label}
-              </label>
+              </PropLabel>
               <div className="pd-value">
-                <Widget def={def} value={value} onChange={(v, ph) => (def.keyable ? editKeyable(p.target, full, def, v, ph, `Change ${def.label}`) : editProperty(p.target, full, v, ph, `Change ${def.label}`))} target={p.target} />
+                <Widget def={def} value={value} onChange={(v, ph) => (def.keyable ? editKeyable(p.target, full, def, v, ph, `Change ${def.label}`) : editProperty(p.target, full, v, ph, `Change ${def.label}`))} target={p.target} fullPath={full} />
               </div>
               {def.keyable ? (
                 <KeyButton target={p.target} path={full} def={def} base={base} />
@@ -68,6 +69,7 @@ export function PropertyList(p: PropertyListProps) {
                 <span className="pd-key-spacer" />
               )}
             </div>
+            {def.keyable ? <DriverRowNote target={p.target} path={full} /> : null}
           </Fragment>
         );
       })}
@@ -85,7 +87,7 @@ function findObject(id: Id): Record<string, unknown> | undefined {
   return undefined;
 }
 
-function Widget({ def, value, onChange, target }: { def: PropertyDef; value: unknown; onChange: (v: unknown, phase: 'start' | 'change' | 'end' | 'commit') => void; target: Id }) {
+function Widget({ def, value, onChange, target, fullPath }: { def: PropertyDef; value: unknown; onChange: (v: unknown, phase: 'start' | 'change' | 'end' | 'commit') => void; target: Id; fullPath?: string }) {
   switch (def.type) {
     case 'number':
     case 'int':
@@ -99,6 +101,7 @@ function Widget({ def, value, onChange, target }: { def: PropertyDef; value: unk
           unit={def.unit}
           defaultValue={def.default as number}
           onChange={onChange}
+          {...(def.keyable && fullPath ? expressionProps(target, fullPath) : {})}
         />
       );
     case 'boolean':
