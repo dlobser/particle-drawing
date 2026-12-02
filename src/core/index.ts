@@ -15,5 +15,6 @@ export * from './commands/command';
 export * from './commands/history';
 export * from './commands/basic';
 export * from './properties';
+export * from './effects/activity';
 export * from './nodes';
 export * from './commands/keys';

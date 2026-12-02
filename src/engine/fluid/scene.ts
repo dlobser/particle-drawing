@@ -13,6 +13,7 @@ import type { EvaluatedScene } from '../evaluate';
 import { forceScope, reachOf, targetOverride, type PreparedForce, type Scope, type StrokeLike } from '../forces/prepare';
 import { simStore, type SimData, type SimMeta } from './cache';
 import { fluidMark } from './raster';
+import { activityAt, readActivity } from '../../core/effects/activity';
 import { domainWorld, fluidDomain, fluidSettings, type Domain, type FluidSettings } from './settings';
 
 export interface SceneFluid {
@@ -64,6 +65,10 @@ export function sceneFluids(doc: PDDocument, scene: EvaluatedScene): SceneFluid[
     const n = scene.nodes.get(docNode.id) ?? docNode;
     const settings = fluidSettings(n, doc);
     if (!settings.enabled) continue;
+    // active range / fades (core/effects/activity.ts) scale the fluid's strength
+    const act = activityAt(readActivity(n as Record<string, unknown>, 'node:fluid'), scene.time, scene.settings.frames);
+    if (act.factor <= 0) continue;
+    settings.strength *= act.factor;
     const domain = fluidDomain(docNode);
     const world = domainWorld(scene.worldMatrices.get(domain.surface), domain);
     const sim = simFor(docNode);

@@ -18,6 +18,7 @@
 import { mat4 } from 'gl-matrix';
 import { evaluateCurve1D, resolveSlopes, type Curve1D } from '../../curves/curve1d';
 import { readParam } from '../../core/properties/resolve';
+import { activityAt, readActivity } from '../../core/effects/activity';
 import type { Id, Layer, PDDocument, SceneNode, Stroke } from '../../core/types';
 import { composeTransform } from '../scene/xform';
 import type { EvaluatedScene } from '../evaluate';
@@ -204,6 +205,9 @@ export function prepareForces(doc: PDDocument, scene: EvaluatedScene): PreparedF
     if (docNode.type !== 'force') continue;
     const n = scene.nodes.get(docNode.id) ?? docNode;
     if (r(n, 'enabled') === false) continue;
+    // active range / fades (core/effects/activity.ts): outside = not prepared at all, fading = scaled strength
+    const act = activityAt(readActivity(n as Record<string, unknown>, 'node:force'), t, scene.settings.frames);
+    if (act.factor <= 0) continue;
     if (forces.length >= MAX_FORCES) {
       if (!warned) console.warn(`[forces] more than ${MAX_FORCES} enabled forces: extra ones are ignored`);
       warned = true;
@@ -224,6 +228,7 @@ export function prepareForces(doc: PDDocument, scene: EvaluatedScene): PreparedF
       radiusMul = fol.radius;
       carrier = fol.carrier;
     }
+    strengthMul *= act.factor;
     const kind = String(r(n, 'kind')) as ForceKind;
     const rec = packRecord(n, world, strengthMul, radiusMul);
     const extra: ForceExtra = { channel: channelLink(String(r(n, 'channel') ?? 'none')) };

@@ -1048,7 +1048,7 @@ class WebGpuEngine implements Engine {
     doc.layers.forEach((layer, li) => {
       if (layer.visible === false) return;
       const ev = scene.strokes.find((x) => x.layerIndex === li)?.layer ?? layer;
-      const fs = feedbackSettings(ev);
+      const fs = feedbackSettings(ev, scene.time, scene.settings.frames);
       if (fs) layers.set(li, { key: `${prefix}|${layer.id}`, s: fs });
     });
     if (!layers.size) {

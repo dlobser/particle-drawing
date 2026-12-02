@@ -13,6 +13,7 @@
  * feedback branch of `drawLayers`); see docs/ARCHITECTURE.md "Feedback trails".
  */
 import { readParam } from '../../core/properties/resolve';
+import { rangeFactor, readActivity } from '../../core/effects/activity';
 import type { Layer, RGBA } from '../../core/types';
 import { sumForces, type PointInfo, type V3 } from '../forces/math';
 import type { PreparedFrame } from '../forces/prepare';
@@ -33,14 +34,20 @@ export interface FeedbackSettings {
   preRoll: number;
 }
 
-export function feedbackSettings(layer: Layer): FeedbackSettings | null {
+/**
+ * Feedback settings of a layer; with a time and the project length, the active range / fades
+ * (core/effects/activity.ts) apply: outside = no trail (it restarts when it comes back), fading = decay scaled.
+ */
+export function feedbackSettings(layer: Layer, t?: number, frames?: number): FeedbackSettings | null {
   const L = layer as unknown as Record<string, unknown>;
   if (!L.feedback || typeof L.feedback !== 'object') return null;
   const r = <T>(p: string) => readParam<T>(L, 'layer', `feedback.${p}`);
   if (!r<boolean>('enabled')) return null;
+  const k = t === undefined ? 1 : rangeFactor(readActivity(L, 'layer', 'feedback.'), t, frames ?? 1).factor;
+  if (k <= 0) return null;
   return {
     enabled: true,
-    decay: Math.min(1, Math.max(0, Number(r('decay')))),
+    decay: Math.min(1, Math.max(0, Number(r('decay')))) * k,
     zoom: Number(r('zoom')) || 1,
     rotate: Number(r('rotate')) || 0,
     shift: [Number(r('shiftX')) || 0, Number(r('shiftY')) || 0],
