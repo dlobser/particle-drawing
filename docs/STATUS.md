@@ -28,12 +28,38 @@ Bookmark: git tag `pause-2026-12-01`. At that tag typecheck, 370 tests and the b
   (clipping, overflow, font sizes) at 1600x900, not screenshots. Work-pane gizmo placement checked by code
   path only. Old saved layouts (localStorage `pd.layout.v1`) keep their 130 px Draw strip.
 
-## Committed but never run in the app (verify first when resuming)
-- Smear brush (tool J, Smear panel, wet brush) and depth effects (fog, depth colour, width/density, vignette, focus sphere, particle depth of field, Depth panel). Unit-tested maths only. The agent's simulated pen input did not create a smear and it stopped before finding out why. "Both" mode treats particles like "stroke" mode; fog/colour are per baked sample, not per dot; no ribbon edge softening; depth of field is not applied to the live stroke or symmetry copies.
-- Eraser modes, eyedropper, colour panel, shape tools, stabiliser, worker curve fit, reference layer, guides (commits 483d3d2..bdeea37).
+## Owner bug round (drawing feel, ribbons, smear, depth) - resolved 2026-12-02
+Checked in the app with synthetic pen events and pixel/sample readbacks (the agent pane was tiny or hidden, so no screenshots).
+- Previous lines vanishing: a new pen-down dropped the previous live stroke while its pen-up fit was still in the
+  worker; it reappeared when the fit committed. Pen-up now holds the live stroke (`engine.live.hold/release`) until the
+  real stroke commits. Reproduced (ink of the previous line 2112 -> 1528 at the next pen-down) and fixed (stays 2061).
+- Jiggle / straight line from the tip: the live stroke had a provisional tip sample at the raw pen position. Its
+  variable gap broke the even sample spacing the shaders assume (s -> sample index), so every dot of the line shifted as
+  the pen moved, and its tangent over a tiny gap pointed anywhere (a short straight line out of the tip). The live stroke
+  is now append-only (bake/live.ts): exact spacing of about one canvas pixel, no tip, central-difference frames that only
+  refine in the last few samples. Pixel test: the drawn part of a particle or textured ribbon stroke is byte-identical
+  frame to frame while the pen moves on. The predicted tip is an overlay segment anchored at the stroke end, clamped
+  (<= 48 px, <= 60 degrees off the travel direction, off with a stabiliser). Progressive viewport passes pause while drawing.
+- Still visible at pen-up: particles are re-laid out (the committed stroke counts dots by its mean width, the live one by
+  the brush width), about 5% ink difference on a pressure stroke; shape and colour match.
+- getCurrentTexture guard: canvas frames skip (and reconfigure once) when the context has no texture; only the engine
+  that owns a canvas unconfigures it on destroy (React Strict Mode creates two engines on one canvas).
+- Ribbons: width from pressure, hue/saturation/brightness/opacity channels and per-line channel curve edits vary along the
+  strip; image texture with alpha tiles in Even, Even width-relative, By points, Stretch and Head-locked, with offset and
+  scroll; tessellation (6 pieces per span 0 .. 54 per span 8); face camera, flipbook and nearest filtering render. New:
+  particle-target forces, smear and fluid displace ribbon stations (per station along the strip, both edges share the
+  centre's displacement; depth of field is excluded); `wobble` (default 0) turns the scatter x jitter channels into a
+  sideways wobble; live ribbons use a fixed station grid.
+- Smear works end to end (J, drag across strokes: targets recorded, pixels move); keying the smear's reveal.head
+  replays it (0 / 0.3 / 0.6 / 1 -> 0 / 45 / 215 / 399 changed pixels). "Both" bends the line (bake stage) and feathers
+  the dots (per-dot pass at half strength); differs from "stroke" now.
+- Depth: fog and depth colour on strokes on planes at 1575 / 3075 / 5075 units shade near / middle / far as expected;
+  particle depth of field spreads out-of-focus strokes; the live stroke now gets depth shading and depth of field;
+  symmetry copies with their own draw-on/fade keep the source's forces and depth of field.
+- Eraser whole / cut / soft, eyedropper (view and stroke), shapes (line / arc / ellipse / rectangle) and the four
+  stabiliser modes each worked once. Not checked: colour panel, reference layer, guides.
 
 ## Seen at pause
-- Console shows "getCurrentTexture ... context is not configured" from `engine.ts` renderFrame for a few frames at load or when the canvas has no size (hidden or tiny tab). Rendering recovers. Guard the render loop until the context is configured.
 - Agents' test data had piled up in the browser autosave (560 strokes, over 32 forces). It was cleared at pause; the app now starts with an empty document.
 
 ## Audio editing, audio signals, drivers, expressions (built 2026-12-02)
@@ -61,7 +87,7 @@ Bookmark: git tag `pause-2026-12-01`. At that tag typecheck, 370 tests and the b
 - Feedback trails pass exists but is not wired into `renderFrame` (steps in ARCHITECTURE.md).
 - Export averages accumulation passes itself; switch it to the engine's native accumulation. Density multiplier and ribbon tessellation render settings are ignored by the engine. Depth and stroke-id passes are skipped.
 - Per-copy hue shift (symmetry) and per-target reveal shape curves need shader changes (requirements in DECISIONS.md).
-- Forces do not yet honour the symmetry "forces before/after" switch. Per-dot forces do not reach ribbons.
+- Forces do not yet honour the symmetry "forces before/after" switch.
 - No inspector UI for per-stroke Look overrides. Bake images are not saved in the file. Onion ghosts use their own cache.
 - Layer folders, cell thumbnails, inbetween helper, retime warp markers, glTF export, Display P3: not done.
 

@@ -279,3 +279,13 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   per frame (attack / release in frames); beat default release 5 frames.
 - **(Audio) The Audio tab is a fourth Timeline tab** (Frames / Dope sheet / Curves / Audio) sharing the time view; the
   Frames tab keeps a read-only clip row per track. Tap marker = Shift+M (marker label "beat").
+- **(Drawing) The live stroke is append-only with no provisional tip** (bake/live.ts). A tip at the raw pen
+  position broke even sample spacing (every dot shifted as the pen moved) and its tangent over a tiny gap drew a short
+  line in a random direction. Spacing about one canvas pixel instead, so the stroke trails the pen by at most a pixel.
+- **(Drawing) Pen-up holds the live stroke until its fit commits** (`live.hold/release`); before, the next pen-down
+  dropped it and the previous line vanished until the worker fit returned.
+- **(Ribbons) Ribbon stations run the per-dot modifier WGSL except depth of field** (filtered by function name,
+  `ribbonModifierApply`), so particle-target forces, smear and fluid reach ribbons; displacement is per station (both
+  edges share the centre's). Scatter x jitter only wobbles a ribbon when its `wobble` > 0 (default 0 keeps old looks).
+- **(Smear) "Both" = bake-stage bend + per-dot pass at half strength** (`BOTH_DOT_STRENGTH`). A per-dot pass on the
+  undisplaced dots is not possible after the bake moved the samples; half strength feathers without doubling the drag.

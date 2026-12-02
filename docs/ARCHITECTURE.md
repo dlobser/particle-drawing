@@ -436,9 +436,13 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   transformed while navigating, re-rendered when idle (`onion/ghosts.ts` `GhostView`).
 * **GPU timing**: with `timestamp-query`, `gpu/timer.ts` brackets each canvas frame with two timestamp
   writes (all submits of the frame); `stats.gpuMs` is its smoothed span. `engine.adapterName` names the GPU.
-* Live stroke (`engine.live.begin/append/end`): pen points are resampled incrementally into their own
-  arena range; only the changed tail uploads. Dots use a fixed spacing while drawing so they do not
-  shift as the stroke grows.
+* Live stroke (`engine.live.begin/append/end/hold/release`, bake/live.ts): pen points are resampled
+  incrementally at `LiveStrokeParams.spacing` (the brush passes about one canvas pixel) into their own arena
+  range; append-only (no provisional tip, samples exactly at i x spacing, frames refine only in the last k
+  samples), only the changed tail uploads. Dots use a fixed spacing while drawing so they do not shift as the
+  stroke grows. Pen-up calls `hold()` (the stroke stays drawn while its fit runs, even under the next stroke)
+  and `release(handle)` right after the commit. The live stroke gets a stand-in stroke for modifiers and a
+  parameter slot (depth of field) and depth shading of its uploaded samples.
 * View vs camera: `ViewTransform` (pan, zoom, rotation, flip) is a 2D transform folded into the
   projection after the camera. It never moves the camera. Picking/drawing use exact float64 rays
   (`canvasRay`, `intersectSurfacePlane`).
