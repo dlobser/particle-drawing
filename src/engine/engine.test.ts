@@ -232,12 +232,12 @@ describe('live stroke builder', () => {
     expect(b.data[5 * SAMPLE_FLOATS + S_SIDE + 1]).toBeCloseTo(-1);
   });
 
-  it('keeps a provisional tip between spacing steps', () => {
+  it('has no provisional tip between spacing steps (append-only, see bake/live.test.ts)', () => {
     const b = new LiveStrokeBuilder([0, 0, 0, 1], 2);
     b.push([0, 0, 0], {});
     b.push([3, 0, 0], {});
-    expect(b.count).toBe(3);
-    expect(b.data[2 * SAMPLE_FLOATS]).toBeCloseTo(3);
+    expect(b.count).toBe(2);
+    expect(b.data[1 * SAMPLE_FLOATS]).toBeCloseTo(2);
   });
 });
 

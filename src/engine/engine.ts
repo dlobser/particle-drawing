@@ -141,6 +141,8 @@ export interface LiveStrokeParams {
   seed: number;
   /** Width used to fix the live dot spacing (usually the brush base width). */
   baseWidth: number;
+  /** Live sample spacing in surface units (about one canvas pixel; default the bake spacing). */
+  spacing?: number;
 }
 
 /**
@@ -159,6 +161,12 @@ export interface LiveStrokeApi {
   append(point: Vec3, channels: LiveChannels): void;
   /** Drop the live stroke (call after committing the real stroke). */
   end(): void;
+  /**
+   * Pen-up: keep the current live stroke on screen while its fit runs (the next begin() starts a new
+   * one). Returns a handle for release(), called right after the real stroke is committed.
+   */
+  hold(): number;
+  release(handle: number): void;
   readonly active: boolean;
 }
 
@@ -224,6 +232,21 @@ export function connectEngineToStore(engine: Engine, store: DocStore): () => voi
 }
 
 const FRAME_UNIFORM_BYTES = 176;
+
+/** Engine currently owning each canvas context (see destroy()). */
+const canvasOwners = new WeakMap<HTMLCanvasElement, object>();
+
+/** A live (pen) stroke: incremental samples in their own arena range (bake/live.ts). */
+interface LiveState {
+  builder: LiveStrokeBuilder;
+  params: LiveStrokeParams;
+  offset: number;
+  capacity: number;
+  /** First sample not yet written to the arena. */
+  uploadedFrom: number;
+  /** Non-zero once held after pen-up (LiveStrokeApi.hold). */
+  handle: number;
+}
 const LAYER_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The view counts as moving this long after the last camera / manipulator change (level of detail). */
 const MOTION_MS = 220;
@@ -294,7 +317,10 @@ class WebGpuEngine implements Engine {
   private frameBindGroup: GPUBindGroup | null = null;
   private renderers = new Map<string, StyleRenderer>();
   private warnedStyles = new Set<string>();
-  private liveState: { builder: LiveStrokeBuilder; params: LiveStrokeParams; offset: number; capacity: number; uploadedFrom: number } | null = null;
+  private liveHandles = 0;
+  private liveState: LiveState | null = null;
+  /** Pen-up strokes waiting for their fit to commit (still drawn, see LiveStrokeApi.hold). */
+  private liveHeld: LiveState[] = [];
   private pickCands: PickCandidate[] = [];
   private needsLutRebuild = true;
   /** Onion skin ghost cache; epoch bumps when looks/curves/nodes/settings change (ghosts re-render). */
@@ -330,6 +356,7 @@ class WebGpuEngine implements Engine {
     if (!ctx) throw new Error('Could not get a WebGPU canvas context');
     this.context = ctx;
     this.context.configure({ device, format, alphaMode: 'premultiplied' });
+    canvasOwners.set(canvas, this);
     device.addEventListener('uncapturederror', (e) => console.error('[engine] WebGPU error:', (e as GPUUncapturedErrorEvent).error.message));
     void device.lost.then((info) => console.error('[engine] device lost:', info.message));
 
@@ -480,7 +507,8 @@ class WebGpuEngine implements Engine {
     const acc = readAccumulation(scene.settings, opts.accumulation);
     const explicitPasses = opts.accumulation?.passes !== undefined;
     const passes = explicitPasses ? acc.passes : final && opts.passSeed === undefined ? acc.passes : 1;
-    const progressive = isCanvas && !final && !moving && acc.viewport && opts.passSeed === undefined;
+    // never while the pen draws: the passes would mix older states of the growing live stroke
+    const progressive = isCanvas && !final && !moving && acc.viewport && opts.passSeed === undefined && !this.liveState && !this.liveHeld.length;
 
     // bakes: valid images replace their strokes (picking still uses the strokes)
     this.cache.bakesThisFrame = 0;
@@ -494,7 +522,9 @@ class WebGpuEngine implements Engine {
     // depth output pass (engine/depthfx/depthImage.ts): linear depth of this frame's strokes
     if (opts.depthImage) opts.depthImage(depthImageFromCandidates(content.pick, fv.vp, fv.size));
 
-    const outView = opts.target?.view ?? this.context.getCurrentTexture().createView();
+    const canvasTex = opts.target ? null : this.currentTexture();
+    if (!opts.target && !canvasTex) return this.stats;
+    const outView = opts.target?.view ?? canvasTex!.createView();
     const clear = opts.clearColor ?? [0.16, 0.16, 0.18, 1];
     const showOnion = isCanvas && !final;
     const bg: Background = { view2d: viewMatrix2D(view, fv.size), color: scene.settings.background };
@@ -690,8 +720,13 @@ class WebGpuEngine implements Engine {
   }
 
   private addLiveItems(out: OrderedItem[], scene: EvaluatedScene, o: ContentOptions) {
-    const live = this.liveState;
-    if (!live || live.builder.count < 1 || !this.doc) return;
+    // held pen-up strokes first (drawn in pen order), then the stroke under the pen
+    for (const live of this.liveHeld) this.addLiveState(out, scene, o, live);
+    if (this.liveState) this.addLiveState(out, scene, o, this.liveState);
+  }
+
+  private addLiveState(out: OrderedItem[], scene: EvaluatedScene, o: ContentOptions, live: LiveState) {
+    if (live.builder.count < 1 || !this.doc) return;
     const b = live.builder;
     const needed = b.count;
     if (needed > live.capacity) {
@@ -704,7 +739,7 @@ class WebGpuEngine implements Engine {
     const curved = curvedSurface(scene.nodes.get(live.params.surfaceId));
     if (curved) reframeOnSurface(b.data, live.uploadedFrom, needed, curved);
     this.cache.arena.write(live.offset, b.data, live.uploadedFrom, needed);
-    live.uploadedFrom = Math.max(0, needed - 2);
+    live.uploadedFrom = needed;
 
     let width = 0;
     for (let i = 0; i < needed; i++) width += b.data[i * SAMPLE_FLOATS + 3];
@@ -1039,7 +1074,7 @@ class WebGpuEngine implements Engine {
     const draws = new Map<number, BakeDraw[]>();
     const now = performance.now();
     const idleMs = 1000 * Number(readParam(scene.settings as unknown as Record<string, unknown>, 'settings', 'render.autoBakeIdle') ?? 2);
-    const idle = !this.liveState && now - this.lastActivity >= idleMs;
+    const idle = !this.liveState && !this.liveHeld.length && now - this.lastActivity >= idleMs;
     const records = this.bakeRecords(doc, scene, isCanvas, idle);
     const states: BakeStatus[] = [];
     let waiting = false;
@@ -1189,7 +1224,7 @@ class WebGpuEngine implements Engine {
       begin(p) {
         if (self.liveState) this.end();
         const capacity = 2048;
-        self.liveState = { builder: new LiveStrokeBuilder(p.color), params: p, offset: self.cache.arena.alloc(capacity), capacity, uploadedFrom: 0 };
+        self.liveState = { builder: new LiveStrokeBuilder(p.color, p.spacing), params: p, offset: self.cache.arena.alloc(capacity), capacity, uploadedFrom: 0, handle: 0 };
         self.lastActivity = performance.now();
       },
       append(point, channels) {
@@ -1205,6 +1240,23 @@ class WebGpuEngine implements Engine {
         self.cache.arena.release(s.offset, s.capacity);
         self.liveState = null;
         self.lastActivity = performance.now();
+      },
+      hold() {
+        const s = self.liveState;
+        if (!s) return 0;
+        s.handle = ++self.liveHandles;
+        self.liveHeld.push(s);
+        self.liveState = null;
+        self.lastActivity = performance.now();
+        return s.handle;
+      },
+      release(handle) {
+        const i = self.liveHeld.findIndex((h) => h.handle === handle);
+        if (i < 0) return;
+        const [s] = self.liveHeld.splice(i, 1);
+        self.cache.arena.release(s.offset, s.capacity);
+        self.lastActivity = performance.now();
+        self.onNeedsRedraw?.();
       },
       get active() {
         return self.liveState !== null;
@@ -1370,7 +1422,30 @@ class WebGpuEngine implements Engine {
     this.sampleBuffer.destroy();
     this.lutBuffer.destroy();
     this.strokeParamBuffer.destroy();
-    this.context.unconfigure();
+    // React Strict Mode builds two engines on one canvas: only the context's current owner unconfigures it
+    if (canvasOwners.get(this.canvas) === this) {
+      canvasOwners.delete(this.canvas);
+      this.context.unconfigure();
+    }
+  }
+
+  /**
+   * The canvas texture for this frame, or null when the context cannot give one (not configured yet,
+   * unconfigured by another engine on the same canvas, zero size): reconfigure once, else skip the frame.
+   */
+  private currentTexture(): GPUTexture | null {
+    try {
+      return this.context.getCurrentTexture();
+    } catch {
+      try {
+        this.context.configure({ device: this.device, format: this.format, alphaMode: 'premultiplied' });
+        canvasOwners.set(this.canvas, this);
+        return this.context.getCurrentTexture();
+      } catch {
+        this.scheduleRedraw(100);
+        return null;
+      }
+    }
   }
 }
 

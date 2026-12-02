@@ -31,6 +31,8 @@ interface Active {
   brush: Brush;
   /** Local units per canvas px at the stroke start (fit tolerance). */
   perPx: number;
+  /** Last few accepted pen positions (canvas px), for the predicted tip's direction. */
+  recent: [number, number][];
 }
 
 let active: Active | null = null;
@@ -65,6 +67,8 @@ function addEvents(events: PointerEvent[], ctx: ToolContext) {
     s.pressure = penFilter.pressure(s.pressure, ev.pointerType); // calibration curve + smoothing
     a.samples.push(s);
     a.lastPx = px;
+    a.recent.push(px);
+    if (a.recent.length > 6) a.recent.shift();
     runBrushHooks((h) => h.sample?.(s, hit.local));
     const ch = a.ev.push(s);
     ctx.engine?.live.append(hit.local, ch);
@@ -73,8 +77,6 @@ function addEvents(events: PointerEvent[], ctx: ToolContext) {
   if (last) useEditor.getState().setStatus({ pressure: last.pressure });
   ctx.requestRender();
 }
-
-let liveToken = 0;
 
 function finish(ctx: ToolContext) {
   const a = active;
@@ -87,15 +89,19 @@ function finish(ctx: ToolContext) {
     return;
   }
   // pen-up fit (curve + channels) runs in a worker when it pays off (drawing/fitClient.ts); the live
-  // stroke stays on screen until the result commits as one undo step
-  const token = liveToken;
+  // stroke is held on screen (even while the next stroke is drawn) until the result commits as one undo step
+  const engine = ctx.engine;
+  const held = engine?.live.hold() ?? 0;
   const brush = useEditor.getState().brush;
   const look = activeLook();
   const frame = useEditor.getState().frame;
   const home0 = activeDrawing();
   submitFit({ samples: a.samples, brush: a.brush, seed: a.seed, tolerance: brush.fitTolerance * a.perPx, cornerAngle: brush.cornerAngle }, (res) => {
-    if (token === liveToken) ctx.engine?.live.end();
-    commit(ctx, a, brush, look, frame, home0, res);
+    try {
+      commit(ctx, a, brush, look, frame, home0, res);
+    } finally {
+      engine?.live.release(held);
+    }
   });
 }
 
@@ -159,10 +165,9 @@ registerTool({
     const seed = newSeed();
     const look = activeLook();
     const home = activeDrawing();
-    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx };
+    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx, recent: [] };
     runBrushHooks((h) => h.begin?.({ brush, surfaceId, seed }));
     penFilter.begin();
-    liveToken++;
     ctx.engine?.live.begin({
       surfaceId,
       lookId: look?.id ?? docStore.doc.settings.defaultLook,
@@ -170,6 +175,8 @@ registerTool({
       color: hookLiveColor() ?? [...brush.color],
       seed,
       baseWidth: brush.width,
+      // about one canvas pixel: the live stroke trails the pen by at most this (bake/live.ts)
+      spacing: scales.perCanvasPx,
     });
     addEvents([e], ctx);
   },
@@ -178,7 +185,8 @@ registerTool({
     if (!active || e.pointerId !== active.pointerId) return;
     const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
     addEvents(events.length ? events : [e], ctx);
-    predictedTip.update(e, ctx.toCanvasPx);
+    const a = active;
+    predictedTip.update(e, ctx.toCanvasPx, a.lastPx, a.recent[0] ?? null, Math.min(48, Math.max(8, 2 * a.brush.width * ctx.pxPerUnit())));
   },
   onPointerUp(e, ctx) {
     if (eraserUp(e, ctx)) return;
