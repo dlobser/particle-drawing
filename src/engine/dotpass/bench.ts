@@ -61,6 +61,10 @@ export interface BenchResult {
   ms: number;
   /** Mean CPU time inside renderFrame. */
   cpuMs: number;
+  /** Mean time per frame when frames are queued back to back (GPU throughput when GPU-bound). */
+  tputMs?: number;
+  /** GPU timestamp span of the last frames (ms), when the device has timestamp queries. */
+  gpuMs?: number;
   frames: number;
   adapter?: string;
 }
@@ -81,7 +85,13 @@ export async function timeFrames(engine: Engine, label: string, frames: number, 
     await engine.device.queue.onSubmittedWorkDone();
   }
   const ms = (performance.now() - t0) / frames;
-  return { label, dots, width: w, height: h, ms, cpuMs: cpu / frames, frames, adapter: (engine as { adapterName?: string }).adapterName };
+  // queued back to back: throughput
+  const t1 = performance.now();
+  for (let i = 0; i < frames; i++) engine.renderFrame(time, { ...opts, ...(vary?.(i + 3 + frames) ?? {}) });
+  await engine.device.queue.onSubmittedWorkDone();
+  const tputMs = (performance.now() - t1) / frames;
+  await new Promise((r) => setTimeout(r, 50));
+  return { label, dots, width: w, height: h, ms, cpuMs: cpu / frames, tputMs, gpuMs: engine.stats.gpuMs, frames, adapter: (engine as { adapterName?: string }).adapterName };
 }
 
 /** Scenarios timed by benchInPage. */
@@ -111,6 +121,10 @@ export async function benchInPage(
     const out: BenchResult[] = [];
     const set = o.scenarios ?? ['cold', 'live', 'still', 'pan', 'zoom', 'drawing', 'edit'];
     for (const sc of set) {
+      // let navigation / edit windows of the previous scenario expire and caches settle
+      await new Promise((r) => setTimeout(r, 450));
+      engine.renderFrame(0, view());
+      await engine.device.queue.onSubmittedWorkDone();
       if (sc === 'cold') {
         engine.setDocument(doc);
         const t0 = performance.now();
@@ -152,8 +166,10 @@ export async function benchInPage(
 
 /** One-line summary of bench results. */
 export function formatBench(r: BenchResult[]): string {
-  return r.map((x) => `${x.label}: ${x.ms.toFixed(1)} ms (cpu ${x.cpuMs.toFixed(1)}), ${x.dots.toLocaleString()} live dots, ${x.width}x${x.height}`).join(String.fromCharCode(10));
+  return r.map((x) => `${x.label}: ${x.ms.toFixed(1)} ms serial, ${(x.tputMs ?? 0).toFixed(1)} ms queued, gpu ${(x.gpuMs ?? 0).toFixed(1)} (cpu ${x.cpuMs.toFixed(1)}), ${x.dots.toLocaleString()} live dots, ${x.width}x${x.height}`).join(String.fromCharCode(10));
 }
 
 /** The engine factory, re-exported so console snippets get the current (hot-reloaded) module. */
 export { createEngine } from '../engine';
+/** Dot evaluation path switch ('compute' pre-pass or per-vertex), for A/B timing and pixel checks. */
+export { particlePath } from '../styles/particles.style';

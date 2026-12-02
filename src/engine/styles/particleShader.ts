@@ -17,28 +17,8 @@ struct PLook {
 @group(1) @binding(1) var<storage, read> plooks: array<PLook>;
 `;
 
-export function particleShader(common: string, modifierCode: string, modifierApply: string): string {
-  return /* wgsl */ `
-${common}
-${PARTICLE_PARAMS_WGSL}
-${modifierCode}
-
-struct VOut {
-  @builtin(position) pos: vec4f,
-  @location(0) color: vec4f,
-  @location(1) uv: vec2f,
-  @location(2) @interpolate(flat) layer: u32,
-};
-
-fn culled() -> VOut {
-  var o: VOut;
-  o.pos = vec4f(0.0, 0.0, -2.0, 1.0);
-  o.color = vec4f(0.0);
-  o.uv = vec2f(0.0);
-  o.layer = 0u;
-  return o;
-}
-
+/** Grain noise and 2D rotation, shared by the vertex path and the dot pre-pass (dotpass/). */
+export const PARTICLE_HELPERS_WGSL = /* wgsl */ `
 /** Grain offsets. Noise space line: along = s; world: the world position of the line point. */
 fn grainNoise(P: PLook, seed: u32, i: u32, s: f32, key: f32, world: vec3f) -> vec3f {
   var q = vec3f(s * P.grainFreq + key, 0.0, 0.0);
@@ -69,7 +49,31 @@ fn rot2(v: vec2f, a: f32) -> vec2f {
   let c = cos(a); let s = sin(a);
   return vec2f(c * v.x - s * v.y, s * v.x + c * v.y);
 }
+`;
 
+export function particleShader(common: string, modifierCode: string, modifierApply: string): string {
+  return /* wgsl */ `
+${common}
+${PARTICLE_PARAMS_WGSL}
+${modifierCode}
+
+struct VOut {
+  @builtin(position) pos: vec4f,
+  @location(0) color: vec4f,
+  @location(1) uv: vec2f,
+  @location(2) @interpolate(flat) layer: u32,
+};
+
+fn culled() -> VOut {
+  var o: VOut;
+  o.pos = vec4f(0.0, 0.0, -2.0, 1.0);
+  o.color = vec4f(0.0);
+  o.uv = vec2f(0.0);
+  o.layer = 0u;
+  return o;
+}
+
+${PARTICLE_HELPERS_WGSL}
 @vertex
 fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
   let k = findRecord(ii);

@@ -19,7 +19,7 @@ export class GpuTimer {
 
   constructor(private device: GPUDevice) {
     this.query = device.createQuerySet({ type: 'timestamp', count: 2 * SLOTS });
-    this.resolve = device.createBuffer({ size: 16 * SLOTS, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    this.resolve = device.createBuffer({ size: 256 * SLOTS, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
     for (let i = 0; i < SLOTS; i++) this.readbacks.push({ buf: device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), busy: false });
   }
 
@@ -44,9 +44,9 @@ export class GpuTimer {
     const s = this.slot;
     this.slot = (this.slot + 1) % SLOTS;
     const enc = this.mark(s * 2 + 1);
-    enc.resolveQuerySet(this.query, s * 2, 2, this.resolve, s * 16);
+    enc.resolveQuerySet(this.query, s * 2, 2, this.resolve, s * 256);
     const rb = this.readbacks[s];
-    enc.copyBufferToBuffer(this.resolve, s * 16, rb.buf, 0, 16);
+    enc.copyBufferToBuffer(this.resolve, s * 256, rb.buf, 0, 16);
     this.device.queue.submit([enc.finish()]);
     rb.busy = true;
     rb.buf.mapAsync(GPUMapMode.READ).then(

@@ -1,6 +1,8 @@
 /**
- * Particle line style: instanced dots whose positions are computed in the vertex stage from
- * (stroke record, dot index, seed). One instanced draw per draw group (passes/drawList.ts).
+ * Particle line style: instanced dots from (stroke record, dot index, seed). One instanced draw per
+ * draw group (passes/drawList.ts). By default a compute pre-pass (dotpass/) evaluates every dot once
+ * into a dot buffer and the vertex stage only expands quads; `particlePath.mode = 'vertex'` switches
+ * back to evaluating each dot in the vertex stage (4x per dot), kept for comparison.
  */
 import { vec4 } from 'gl-matrix';
 import { readParam } from '../../core/properties/resolve';
@@ -9,9 +11,13 @@ import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStro
 import { runsByGroup } from '../passes/drawList';
 import { PLOOK_WORDS, estimateFill, packParticleLook, planDots } from './particlePlan';
 import { particleShader } from './particleShader';
+import { DOT_BYTES, DOT_WORKGROUP, dotComputeShader, dotRenderShader } from '../dotpass/dotShader';
 import { registerRenderStyle, type FrameInfo, type GpuShared, type StyleItem, type StyleRenderer } from './registry';
 
 const OWNER = 'style:particles';
+
+/** Dot evaluation path (bench / comparison switch). */
+export const particlePath: { mode: 'compute' | 'vertex' } = { mode: 'compute' };
 
 class ParticleRenderer implements StyleRenderer {
   private pipelines: PipelineSet;
@@ -22,6 +28,15 @@ class ParticleRenderer implements StyleRenderer {
   private runs = new Map<number, { first: number; count: number; blend: string }>();
   private total = 0;
   private fill = 0;
+  // compute pre-pass (dotpass/)
+  private dots: GrowableBuffer;
+  private dotCompute: GPUComputePipeline;
+  private dotPipelines: PipelineSet;
+  private computeLayout: GPUBindGroupLayout;
+  private renderLayout: GPUBindGroupLayout;
+  private computeBind: GPUBindGroup | null = null;
+  private renderBind: GPUBindGroup | null = null;
+  private mode: 'compute' | 'vertex' = 'compute';
 
   constructor(private gpu: GpuShared) {
     const { device } = gpu;
@@ -40,6 +55,29 @@ class ParticleRenderer implements StyleRenderer {
     });
     const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.layout] });
     this.pipelines = new PipelineSet(device, 'particles', pipelineLayout, module, { topology: 'triangle-strip' });
+
+    this.dots = new GrowableBuffer(device, 'particle dots', DOT_BYTES * 4096);
+    const C = GPUShaderStage.COMPUTE;
+    this.computeLayout = device.createBindGroupLayout({
+      label: 'dot pre-pass group 1',
+      entries: [
+        { binding: 0, visibility: C, buffer: { type: 'read-only-storage' } },
+        { binding: 1, visibility: C, buffer: { type: 'read-only-storage' } },
+        { binding: 2, visibility: C, buffer: { type: 'storage' } },
+      ],
+    });
+    this.renderLayout = device.createBindGroupLayout({
+      label: 'dot draw group 1',
+      entries: [{ binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }],
+    });
+    const cModule = device.createShaderModule({ label: 'particle dots (compute)', code: dotComputeShader(gpu.commonWgsl, gpu.modifierWgsl.code, gpu.modifierWgsl.apply) });
+    this.dotCompute = device.createComputePipeline({
+      label: 'particle dots',
+      layout: device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.computeLayout] }),
+      compute: { module: cModule, entryPoint: 'cs' },
+    });
+    const rModule = device.createShaderModule({ label: 'particle dots (draw)', code: dotRenderShader(gpu.commonWgsl) });
+    this.dotPipelines = new PipelineSet(device, 'particle dots', device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.renderLayout] }), rModule, { topology: 'triangle-strip' });
   }
 
   prepare(items: StyleItem[], frame?: FrameInfo): void {
@@ -91,6 +129,21 @@ class ParticleRenderer implements StyleRenderer {
     );
     const grewA = this.records.ensure(recF.byteLength);
     const grewB = this.params.ensure(parF.byteLength);
+    // the dot buffer must fit one storage binding (it grows by doubling): else evaluate in the vertex stage
+    const lim = Math.min(this.gpu.device.limits.maxStorageBufferBindingSize, this.gpu.device.limits.maxBufferSize);
+    this.mode = particlePath.mode === 'compute' && 2 * first * DOT_BYTES <= lim ? 'compute' : 'vertex';
+    const grewC = this.mode === 'compute' && this.dots.ensure(Math.max(1, first) * DOT_BYTES);
+    if (grewA || grewB || grewC || !this.computeBind) {
+      this.computeBind = this.gpu.device.createBindGroup({
+        layout: this.computeLayout,
+        entries: [
+          { binding: 0, resource: { buffer: this.records.buffer } },
+          { binding: 1, resource: { buffer: this.params.buffer } },
+          { binding: 2, resource: { buffer: this.dots.buffer } },
+        ],
+      });
+      this.renderBind = this.gpu.device.createBindGroup({ layout: this.renderLayout, entries: [{ binding: 2, resource: { buffer: this.dots.buffer } }] });
+    }
     if (grewA || grewB || !this.bindGroup) {
       this.bindGroup = this.gpu.device.createBindGroup({
         layout: this.layout,
@@ -104,9 +157,33 @@ class ParticleRenderer implements StyleRenderer {
     this.gpu.device.queue.writeBuffer(this.params.buffer, 0, parF);
   }
 
+  /** Dot pre-pass: evaluate every dot of this prepare once (after the frame uniform is written). */
+  compute(encoder: GPUCommandEncoder, frameBindGroup: GPUBindGroup): void {
+    if (this.mode !== 'compute' || this.total === 0 || !this.computeBind) return;
+    const groups = Math.ceil(this.total / DOT_WORKGROUP);
+    const max = this.gpu.device.limits.maxComputeWorkgroupsPerDimension;
+    const x = Math.min(groups, max);
+    const y = Math.ceil(groups / x);
+    const pass = encoder.beginComputePass({ label: 'particle dots' });
+    pass.setPipeline(this.dotCompute);
+    pass.setBindGroup(0, frameBindGroup);
+    pass.setBindGroup(1, this.computeBind);
+    pass.dispatchWorkgroups(x, y);
+    pass.end();
+  }
+
   encodeGroup(pass: GPURenderPassEncoder, frameBindGroup: GPUBindGroup, group: number, format: GPUTextureFormat): void {
     const run = this.runs.get(group);
-    if (!this.bindGroup || !run || run.count === 0) return;
+    if (!run || run.count === 0) return;
+    if (this.mode === 'compute') {
+      if (!this.renderBind) return;
+      pass.setPipeline(this.dotPipelines.get(format, run.blend));
+      pass.setBindGroup(0, frameBindGroup);
+      pass.setBindGroup(1, this.renderBind);
+      pass.draw(4, run.count, 0, run.first);
+      return;
+    }
+    if (!this.bindGroup) return;
     pass.setPipeline(this.pipelines.get(format, run.blend));
     pass.setBindGroup(0, frameBindGroup);
     pass.setBindGroup(1, this.bindGroup);
@@ -122,6 +199,7 @@ class ParticleRenderer implements StyleRenderer {
   }
 
   destroy() {
+    this.dots.destroy();
     this.records.destroy();
     this.params.destroy();
   }
