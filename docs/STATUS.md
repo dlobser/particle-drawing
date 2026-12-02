@@ -198,8 +198,25 @@ Checked in a built copy of the app (synthetic pen events, pixel readbacks; the a
   deformation is CPU per frame (fine for small rigs, slow for big skinned meshes), GPU meshes are not freed when a model
   is deleted until the engine is destroyed, one texture per model. Not verified on a real 1M-triangle file in the browser.
 
-## Bookmarked by the owner (2026-12-02): line interpolation, all three wanted, not started
-1. Morph between two strokes: select A and B, A gets B as a shape key with a keyable 0..1 blend; channel curves blend too; points matched by arc length; option to reverse direction.
-2. Generate in-between lines: two strokes + a count -> N new editable strokes stepping from one to the other.
-3. Inbetween two drawings: fill the frames between two drawings on a layer, pairing strokes by drawing order with manual re-pairing.
-All with an easing curve. Spec hook: plan `frames` section ("Inbetween helper") and `curves` (shape keys).
+## Tweening (line interpolation) - built 2026-12-02 (was the owner's bookmark)
+All three options, sharing one blend / timing core (`core/tween`, `curves/tweenTiming.ts`, `curves/tweenMatch.ts`):
+- Inbetween drawings: Animate > Tween between drawings (Alt+T, or the ⋯ button on the layer row). Strokes pair by
+  drawing order, stored by id once established; Pairs view tool (Alt+Y) to re-pair by clicking, re-pair by order /
+  nearest / shape, per-pair direction and unpair. Per-key types smooth / linear / flat / hold / custom (in and out
+  sides separately; Alt+K cycles; popover on key cells; Tween panel), per-segment timing curve, on 2s/3s/4s, arc
+  about a pivot, missing partners fade / grow / draw-on, Looks switch or blend. Drawing on an in-between makes a key
+  from it first (preference). Make key here, Bake (ones / twos), Remove. Help > Bouncing ball tween.
+- Morph: Stroke > Morph to… (Ctrl+Alt+M), Add morph target, Clear morph; keyable `morph.value` (Dope sheet, Curves,
+  drivers work); smooth through middle targets.
+- Generate: Stroke > Blend strokes… (Ctrl+Alt+B): count, spacing even / ease / curve, channels, same drawing or one
+  per following frame, group.
+- Verified in the app ([::1]:5179): the owner's 3+3 stroke workflow (monotonic in-betweens), bouncing ball height
+  table (exact parabola with a smooth top, constant 40 units/frame with a linear top), make-key-on-draw (one undo
+  step with the stroke), pairs view click pairing, morph and blend with one-step undo, final render pixels identical
+  on repeat. Unit tests: timing (ball, C1, no overshoot), correspondence, blending, pairing, bake == live, determinism.
+- Not done / limits: in-betweens pick as `<id>~tw` (not editable; make a key first); "custom" keys are speed
+  multipliers, not free 2D handles; the Inspector does not show key types (Tween panel + popover do); persistent
+  ("Keyed") layers are not tweened; bake works on whole segments; no synthesised raw recording (Restore raw is
+  unavailable on generated strokes). Not verified: image-cache reuse of in-between images (test scenes stayed under
+  the 12k-dot run threshold, so everything drew live anyway), forces / smear / echo / symmetry on in-betweens by eye,
+  a real tablet.

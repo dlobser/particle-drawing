@@ -377,3 +377,36 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   renames it. "Cut to this camera here" / "Use this camera for the whole shot" (one cut at frame 0) are the only
   document edits; after either, the pane returns to following the shot. The one padlock covers every render camera.
   Quick views in the picker set the work camera to that view in orthographic; "Work camera" restores perspective.
+
+## Tweens, morphs, blends (2026-12-02)
+- One maths core for all three options: `curves/tweenTiming.ts` (per-scalar cubic Hermite in time), `curves/tweenMatch.ts`
+  (arc-length correspondence maps), `core/tween` (segment blend, pairing, layer tween, morph). In-betweens are computed by a
+  scene expander (`engine/tween/expand.ts`, runs before echo) as a pure function of (document, time); the document stores
+  only keys, pairing overrides, key types and segment settings in `layer.tween`.
+- Key types: smooth = clamped parabolic (non-uniform Catmull-Rom) tangent, 0 at a local extremum per scalar, at most 3x the
+  smaller secant; missing neighbour (first / last key) = 0, so a plain two-key tween eases in and out. Linear = the
+  segment on that side is a constant-acceleration arc with its fastest point at the key (m = 2 x secant - other end's
+  tangent); two linear ends = straight constant speed. This makes ground (linear) - top (smooth) - ground (linear) an exact
+  parabola. Hold = out side stepped, in side flat. Custom = smooth tangent x speed (in/out), not free 2D handles.
+- Timing curve per segment remaps progress before the Hermite; progress outside 0..1 (overshoot presets) continues along
+  the straight line between the keys. Stepping (on 2s...) snaps time from the segment start, so the key holds first.
+- A tween covers the frames strictly between two key drawings' start frames; a held key is overridden there (use a hold
+  key to hold). Layer pre/post behaviour maps time first (looping tweens loop). Persistent layers are not tweened.
+- Pairs: stored per segment (by first key drawing id) as [aId|null, bIdl|null, reverse?]; stale entries dropped; unmentioned
+  strokes pair by order among themselves. Turning the tween on writes the order pairs (so reordering later keeps them).
+- Correspondence: open strokes auto-reverse by comparing centred shapes; closed strokes search 64 cyclic offsets x 2
+  directions then refine; "match corners" (default on) pins corners: in order when both have the same corner count,
+  otherwise nearest within 0.12 of the outline. Strokes on different surfaces blend in the first stroke's local space
+  through inverse(model A) x model B (= world-space blend, re-expressed).
+- Blend output: Catmull-Rom Bezier through N samples (16..256, from the longer stroke and anchor counts); channels become
+  linear Curve1Ds on the output's arc length (hue shortest arc); colour in Oklab; dot width, draw-on head blend too;
+  Looks switch at 50% or blend numeric params of same-type styles through `lookOverrides`. Missing partners use a virtual
+  node: fade (opacity 0), grow (collapsed to centroid, width 0), reveal (draw-on head 0).
+- In-betweens use ids `<base stroke>~tw` and `__bakeKey` (hash of the computed shape) which the bake cache folds into its
+  fingerprint: a pose re-bakes only when it changes, per cache. The image cache hashes baked samples, so in-between frames
+  are separate images without a `strokeTimeDependence` entry.
+- Make key from in-between / bake copy the computed strokes exactly (no refit) so baked == live; baked drawings carry
+  `tweenBaked` (not keys) and their segments are switched off; bake works on whole segments overlapping the range.
+- Morph: `stroke.morph = { value, targets[] }`, targets stored in the stroke's own space at capture; value 0 = own shape,
+  k = target k; ends linear, middle targets smooth. First capture keys 0 -> 1 over 12 frames. B is hidden by default.
+- Shortcuts: Alt+T tween toggle, Alt+K cycle key type, Alt+Y pairs tool, Ctrl+Alt+M morph to, Ctrl+Alt+B blend strokes.

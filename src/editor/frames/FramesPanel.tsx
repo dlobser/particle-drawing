@@ -20,6 +20,7 @@ import * as T from './timeline';
 import { end } from './timeline';
 import './frames.css';
 import { EffectsLanes } from './EffectsLanes';
+import { cellDownHandlers, layerHeaderExtras, onFramesDecorChange, rowPainters } from './extensions';
 
 const ROW_H = 24;
 const RULER_H = 22;
@@ -368,6 +369,7 @@ function LayerHeader({ layer, active }: { layer: Layer; active: boolean }) {
           <>{layer.persistent ? '⟷ ' : ''}{layer.name}</>
         )}
       </span>
+      {layerHeaderExtras.map((X, i) => <X key={i} layer={layer} />)}
       <select
         className="pd-select pd-small"
         style={{ width: 22, padding: 0, fontSize: 10 }}
@@ -478,6 +480,7 @@ export function FramesPanel() {
       }),
       useFrames.subscribe(schedule),
       onAudioReady(schedule),
+      onFramesDecorChange(schedule),
     ];
     const ro = new ResizeObserver(schedule);
     if (wrapRef.current) ro.observe(wrapRef.current);
@@ -635,6 +638,7 @@ export function FramesPanel() {
         }
       });
       g.globalAlpha = 1;
+      for (const paint of rowPainters) paint({ g, layer, y, h: ROW_H, w, axis: a, activeLayer: layer.id === activeId });
       if (layer.locked) {
         g.fillStyle = 'rgba(0,0,0,0.25)';
         g.fillRect(0, y, w, ROW_H - 1);
@@ -745,6 +749,10 @@ export function FramesPanel() {
     const layer = row.layer;
     useEditor.setState({ activeLayerId: layer.id });
     const a = axis();
+    if (cellDownHandlers.some((hd) => hd({ layer, frame: f, x, yInRow: e.clientY - c.getBoundingClientRect().top - ri * ROW_H, h: ROW_H, axis: a, event: e }))) {
+      dragRef.current = null;
+      return;
+    }
     // hold edge
     if (!layer.locked && !layer.persistent) {
       const edge = layer.drawings.find((d) => Math.abs(frameToX(a, end(d)) - x) <= EDGE_PX);

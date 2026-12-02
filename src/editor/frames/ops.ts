@@ -63,9 +63,17 @@ function forTargetLayers(label: string, fn: (d: PDDocument, l: Layer, from: numb
  * Called by the brush (inside its stroke gesture): the drawing a new stroke at `f` on `layerId` goes
  * into, creating or splitting one per the "draw on held" preference. Null if the layer is locked.
  */
+/** Called before a new stroke gets its drawing (editor/tween: drawing on an in-between makes a key first). */
+let drawOnTweenHook: ((layerId: Id, f: number) => Drawing | null) | null = null;
+export function setDrawOnTweenHook(fn: typeof drawOnTweenHook) {
+  drawOnTweenHook = fn;
+}
+
 export function ensureDrawingForStroke(layerId: Id, f: number): Drawing | null {
   const l = layerIn(doc(), layerId);
   if (!editable(l)) return null;
+  const hooked = drawOnTweenHook?.(layerId, f);
+  if (hooked) return hooked;
   const cur = T.drawingAtFrame(l, f);
   const mode = useFrames.getState().drawOnHeld;
   if (cur && (cur.start === f || mode === 'add' || T.isPersistent(l))) return cur;

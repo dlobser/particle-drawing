@@ -949,3 +949,22 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
 * **Display** (`meshdraw/meshDraw.ts`): engine `drawLayers` runs it after the background (own depth). **Blockers**: engine
   renders the blockers' depth per frame and attaches it read-only to stroke passes; `gpu/records.ts passDepth` makes every
   `PipelineSet` pick a depth-testing variant. Image cache and bakes are off while a blocker exists.
+
+## Tweens, morphs, blends — `src/core/tween/`, `src/curves/tween*.ts`, `src/engine/tween/`, `src/editor/tween/`
+* Data: `layer.tween = { enabled, missing?: fade|grow|reveal, step?, matchCorners?, lookMode?: switch|blend,
+  keys?: { [drawingId]: { in?, out?, inSpeed?, outSpeed? } }, segments?: { [firstKeyDrawingId]: { off?, timing?: Curve1D,
+  arc?: { pivot } } }, pairs?: { [firstKeyDrawingId]: [aId|null, bId|null, reverse?][] } }`; `drawing.tweenBaked` marks
+  baked in-betweens (not keys). `stroke.morph = { value (keyable, morph.props.ts), targets: [{ curve, channels, color,
+  dotWidth?, reverse? }] }`.
+* Maths: `curves/tweenTiming.ts` (key types, `interpolateSegment`), `curves/tweenMatch.ts` (`ParamMap`, `matchShapes`),
+  `core/tween/blend.ts` (`blendSegment` over a 4-node chain, `blendTwo`), `core/tween/evaluate.ts` (`tweenSegmentAt`,
+  `evaluateLayerTween`, `applyMorph`), `core/tween/pairs.ts`.
+* Engine: `engine/tween/expand.ts` is a scene expander (registered first via `modifiers/tween.mod.ts`): morphs replace
+  their stroke's copy; on a tweened layer between keys the layer's strokes become in-betweens `<id>~tw` with
+  `__tween` info and `__bakeKey`. `BakeCache` appends `stroke.__bakeKey` to the fingerprint (any computed stroke can use
+  it). `EvaluatedScene` gained optional `layers`, `strokeById`, `strokeModel(stroke)`.
+* Editor: pure edits `editor/tween/model.ts` (tested), undoable wrappers `editor/tween/ops.ts` (TimelineCommand),
+  Frames decorations `editor/tween/framesDecor.tsx` through the new `editor/frames/extensions.ts` hooks (`rowPainters`,
+  `layerHeaderExtras`, `cellDownHandlers`), `frames/ops.ts setDrawOnTweenHook` (drawing on an in-between makes a key),
+  Tween panel `panels/tween.panel.tsx`, pairs tool `tools/tweenPairs.tool.ts`, morph / blend `editor/tween/strokeOps.tsx`,
+  actions `actions/tween.actions.ts`.
