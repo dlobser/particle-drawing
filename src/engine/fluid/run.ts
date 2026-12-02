@@ -55,7 +55,8 @@ export class CpuBackend implements FluidBackend {
   }
   async read(): Promise<SimFields> {
     const f = this.f;
-    return { u: f.u.slice(), v: f.v.slice(), fx: f.fx.slice(), fy: f.fy.slice(), bdx: f.bdx.slice(), bdy: f.bdy.slice() };
+    const [u, v] = f.cellVelocity();
+    return { u, v, fx: f.fx.slice(), fy: f.fy.slice(), bdx: f.bdx.slice(), bdy: f.bdy.slice() };
   }
   destroy() {}
 }
