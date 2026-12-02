@@ -19,6 +19,7 @@ import { drawPlayhead, drawRuler, frameToX, xToFrame, type TimeAxis } from './ru
 import * as T from './timeline';
 import { end } from './timeline';
 import './frames.css';
+import { EffectsLanes } from './EffectsLanes';
 
 const ROW_H = 24;
 const RULER_H = 22;
@@ -918,6 +919,7 @@ export function FramesPanel() {
               onContextMenu={(e) => e.preventDefault()}
             />
           </div>
+          <EffectsLanes />
         </div>
       </div>
     </div>

@@ -1,0 +1,8 @@
+/* Effects lane group in the Frames tab (EffectsLanes.tsx) */
+.pdf-fx-group { display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; background: #24262b; border-top: 1px solid var(--pd-border); border-right: 1px solid var(--pd-border); cursor: pointer; font-size: 11px; user-select: none; }
+.pdf-fx-groupbar { height: 20px; background: #24262b; border-top: 1px solid var(--pd-border); cursor: pointer; }
+.pdf-fx-row .pdf-name { font-size: 11px; }
+.pdf-fx-status { flex: none; font-size: 10px; padding: 0 4px; border-radius: 3px; }
+.pdf-fx-on { color: #7ad08a; }
+.pdf-fx-off { color: var(--pd-muted); }
+.pdf-fx-fading { color: #ffd060; }
