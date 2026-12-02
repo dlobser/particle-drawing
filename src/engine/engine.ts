@@ -26,6 +26,7 @@ import { FIT_MARGIN, identityView, viewMatrix2D, type CameraState, type FrameSiz
 import { evaluateScene, type EvaluatedScene, type EvaluatedStroke } from './evaluate';
 import { frameView } from './frameCamera';
 import { requestGpu } from './gpu/device';
+import { GpuTimer } from './gpu/timer';
 import { LutAtlas } from './gpu/luts';
 import { GrowableBuffer, REC_FLAG_NO_PASS_SEED, blendName } from './gpu/records';
 import { hashBytes, readTextureRGBA8 } from './gpu/readback';
@@ -105,6 +106,22 @@ export interface FrameStats {
   lod?: number;
   /** Strokes drawn from bake images. */
   bakedStrokes?: number;
+  /** Automatic image cache (tilecache/) counters for this frame; absent when the cache was not used. */
+  cache?: ImageCacheStats;
+}
+
+export interface ImageCacheStats {
+  /** Strokes drawn from cached images / drawn live this frame. */
+  cachedStrokes: number;
+  liveStrokes: number;
+  /** Cached runs found / rendered (fully or incrementally) this frame. */
+  hits: number;
+  rendered: number;
+  incremental: number;
+  /** Strokes that turned hot (changing) since the engine started. */
+  invalidations: number;
+  images: number;
+  bytes: number;
 }
 
 export interface BakeStatus {
@@ -151,6 +168,11 @@ export interface Engine {
   readonly device: GPUDevice;
   /** GPU capabilities that change how passes accumulate. */
   readonly features: { float32Blendable: boolean };
+  /** WebGPU adapter in use (vendor, architecture, description). */
+  readonly adapterName?: string;
+  /** Debug tint: cached images green, live particles red. */
+  readonly cacheDebug?: boolean;
+  setCacheDebug?(on: boolean): void;
   setDocument(doc: PDDocument): void;
   /** Mark objects changed. Strokes re-bake; curve/look/asset changes refresh LUTs and sprites. */
   invalidate(ids: Iterable<Id> | 'all', structural?: boolean): void;
@@ -186,7 +208,10 @@ export { EngineUnavailableError } from './gpu/device';
 
 export async function createEngine(canvas: HTMLCanvasElement): Promise<Engine> {
   const gpu = await requestGpu();
-  return new WebGpuEngine(canvas, gpu.device, gpu.format, gpu.float32Blendable);
+  const e = new WebGpuEngine(canvas, gpu.device, gpu.format, gpu.float32Blendable);
+  e.adapterName = gpu.adapterName;
+  if (gpu.timestampQuery) e.gpuTimer = new GpuTimer(gpu.device);
+  return e;
 }
 
 /** Keep an engine in sync with a DocStore. Returns unsubscribe. */
@@ -291,6 +316,9 @@ class WebGpuEngine implements Engine {
   private progressive: { key: string; done: number; accs: Map<number, GPUTexture>; w: number; h: number } | null = null;
   private gpuMs = 0;
   readonly features: { float32Blendable: boolean };
+  adapterName = 'unknown GPU';
+  /** GPU timestamp timer (device has 'timestamp-query'); brackets every canvas frame. */
+  gpuTimer: GpuTimer | null = null;
   lastFrame: Engine['lastFrame'] = null;
   stats: FrameStats = { strokes: 0, dots: 0, segments: 0, bakes: 0, cpuMs: 0 };
   onNeedsRedraw?: () => void;
@@ -411,6 +439,7 @@ class WebGpuEngine implements Engine {
     const isCanvas = !opts.target;
     const final = opts.final === true;
     const settingsRec = (s: EvaluatedScene) => s.settings as unknown as Record<string, unknown>;
+    const timed = isCanvas && this.gpuTimer ? this.gpuTimer.begin() : false;
 
     // 1 evaluate
     const scene = evaluateScene(doc, time);
@@ -495,6 +524,7 @@ class WebGpuEngine implements Engine {
       }
     }
     this.pool.releaseAll();
+    if (timed) this.gpuTimer!.end();
 
     let dots = 0, segments = 0, fill = 0;
     for (const def of renderStyles.all()) {
@@ -507,7 +537,7 @@ class WebGpuEngine implements Engine {
     this.lastFrame = { scene, vp: fv.vp, size: fv.size };
     this.stats = {
       strokes: scene.strokes.length, dots, segments, bakes: this.cache.bakesThisFrame, cpuMs: performance.now() - t0,
-      passes: passesDrawn, fillPx: fill, overdraw: fill / Math.max(1, width * height), gpuMs: this.gpuMs, lod, bakedStrokes: content.bakedStrokes,
+      passes: passesDrawn, fillPx: fill, overdraw: fill / Math.max(1, width * height), gpuMs: this.gpuTimer?.ms || this.gpuMs, lod, bakedStrokes: content.bakedStrokes,
     };
     return this.stats;
   }
@@ -1328,6 +1358,7 @@ class WebGpuEngine implements Engine {
     if (this.redrawTimer) clearTimeout(this.redrawTimer);
     this.disposeProgressive();
     this.onion.destroy();
+    this.gpuTimer?.destroy();
     for (const r of this.renderers.values()) r.destroy();
     this.sprites.destroy();
     this.ribbonTex.destroy();

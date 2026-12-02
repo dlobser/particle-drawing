@@ -1,6 +1,7 @@
 /** Status strip: zoom, frame, pen pressure, dot count, frame time (spec "Viewport" panel row). */
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
+import { PerfHud } from './PerfHud';
 
 export function StatusStrip() {
   const st = useEditor((s) => s.status);
@@ -36,6 +37,7 @@ export function StatusStrip() {
       <span>Dots {st.dots.toLocaleString()}</span>
       <span>{st.frameMs.toFixed(1)} ms</span>
       <EngineStats />
+      <PerfHud />
       <span className="pd-status-msg">{message}</span>
     </div>
   );
