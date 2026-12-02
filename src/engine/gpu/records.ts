@@ -75,6 +75,13 @@ export function blendName(v: unknown): BlendModeName {
 }
 
 /**
+ * Depth attachment format of the render pass being encoded, or null. Set by the engine around stroke
+ * draws into passes that carry the mesh blockers' depth (engine/meshdraw/meshDraw.ts blockerDepth), so
+ * every style's PipelineSet picks a depth-testing variant without style changes.
+ */
+export const passDepth: { format: GPUTextureFormat | null } = { format: null };
+
+/**
  * Render pipelines of one shader for any (target format, blend mode), created on first use.
  * Styles draw into the canvas format, the rgba16float layer/pass targets and bake textures.
  */
@@ -88,7 +95,8 @@ export class PipelineSet {
     private extra: { vs?: string; fs?: string; topology?: GPUPrimitiveTopology } = {},
   ) {}
   get(format: GPUTextureFormat, blend: string): GPURenderPipeline {
-    const key = `${format}|${blend}`;
+    const depth = passDepth.format;
+    const key = `${format}|${blend}|${depth ?? ''}`;
     let p = this.cache.get(key);
     if (!p) {
       p = this.device.createRenderPipeline({
@@ -97,6 +105,8 @@ export class PipelineSet {
         vertex: { module: this.module, entryPoint: this.extra.vs ?? 'vs' },
         fragment: { module: this.module, entryPoint: this.extra.fs ?? 'fs', targets: [{ format, blend: blendState(blend) }] },
         primitive: { topology: this.extra.topology ?? 'triangle-list' },
+        // mesh blockers (engine/meshdraw): strokes test against the blockers' depth, never write it
+        depthStencil: depth ? { format: depth, depthWriteEnabled: false, depthCompare: 'less' } : undefined,
       });
       this.cache.set(key, p);
     }

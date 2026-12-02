@@ -144,7 +144,7 @@ the old path; `scenarios: ['live','still','pan','zoom','drawing','edit','play','
 2. (Fluid: built 2026-12-02, see below.)
 3. ~~Audio editing, audio signals, drivers and expressions~~: built (see below).
 4. Forge node (`src/forge-node`): spec `forge`. Engine depth and stroke-id passes are needed first.
-5. Imported 3D meshes as surfaces: spec `space` > "Imported 3D objects".
+5. Imported 3D meshes as surfaces: built 2026-12-02 (paused, low priority), see "Imported meshes" below.
 6. Simulated mode, lattice, collide (forces).
 
 ## Gap-closing round (2026-12-02)
@@ -178,3 +178,22 @@ Checked in a built copy of the app (synthetic pen events, pixel readbacks; the a
 - A real pen tablet: pressure, tilt, latency, palm rejection. All pen tests used synthetic pointer events.
 - Visual look of most panels at full size (agent screenshots were small).
 - Tiled renders, Save/Open through file pickers, sound output, feedback trails and depth/id passes by eye.
+
+## Imported meshes as drawing surfaces (built 2026-12-02, paused)
+- Works (unit-tested + checked in the app with synthetic pen events): File > Import model / drop on the viewport
+  (glTF, GLB, OBJ; FBX refused with a convert-to-glTF notice; Draco/meshopt refused clearly); original file stored as an
+  asset (package `assets/*.glb`), reloads from autosave; mesh surface = `surface` node with `shape: 'mesh'` (outliner,
+  gizmo, keys, parenting, active surface, Move To / Project Onto Surface unchanged); BVH built in a worker; pen hits with
+  offset and interpolated normals, drawn from two camera angles; keyed mesh rotation carries strokes; skinned strip:
+  a stroke bends with the bone and returns exactly at frame 0; display flat / wire / hidden; invisible blocker hides
+  strokes behind (depth buffer opt-in per scene); Mesh panel (display, offset, silhouette, clip/offset/speed/loop, rebind,
+  stats). Silhouette modes stop / continue / behind (behind: code path only, check was cut short).
+- Measured: 1M-triangle bumpy sphere, BVH build 1.26 s (Node, single thread), ray 1.2 us, closest point 39 us
+  (`MESH_BENCH=1 npx vitest run src/engine/scene/mesh/bvh.bench.test.ts`). Blocker on a 12k-triangle model: 1080p file
+  render 12.3 vs 12.4 ms (no measurable cost); its real cost is that the canvas image cache and bakes are off while a
+  blocker exists.
+- Half-done / not verified: texture display mode (code path, never seen), morph targets (parser + CPU blend, no asset
+  tested), "Show in file renders" not checked in a file render, rebind after Move To Surface on a posed mesh not
+  exercised in the app, glTF node hierarchy is flattened into one mesh-local space (no outliner nodes per file node),
+  deformation is CPU per frame (fine for small rigs, slow for big skinned meshes), GPU meshes are not freed when a model
+  is deleted until the engine is destroyed, one texture per model. Not verified on a real 1M-triangle file in the browser.

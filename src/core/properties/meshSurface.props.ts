@@ -12,7 +12,6 @@ registerProperties([
   { owner: O, path: 'meshRender', label: 'Show in file renders', type: 'boolean', default: false, keyable: false, group: 'Display' },
   { owner: O, path: 'meshOffset', label: 'Stroke offset', type: 'number', default: 1.5, min: 0, softMax: 20, step: 0.1, keyable: false, group: 'Drawing',
     description: 'New strokes float this far above the surface (local units).' },
-  { owner: O, path: 'meshAnim.clip', label: 'Clip', type: 'int', default: 0, min: -1, keyable: false, group: 'Animation', description: '-1 = rest pose' },
   { owner: O, path: 'meshAnim.offset', label: 'Start frame', type: 'number', default: 0, step: 1, keyable: true, group: 'Animation' },
   { owner: O, path: 'meshAnim.speed', label: 'Speed', type: 'number', default: 1, softMin: -2, softMax: 4, step: 0.05, keyable: true, group: 'Animation' },
   { owner: O, path: 'meshAnim.loop', label: 'Loop', type: 'enum', default: 'loop', keyable: false, group: 'Animation',

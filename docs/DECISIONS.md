@@ -317,3 +317,10 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **(Forge) Node registers itself on import** and takes `RT` from `evaluate(RT)`, so installing is one import line in
   nodes.js plus two copied files; it draws its own thumbnail instead of using Forge's helper object.
 - **(Forge) Live link off by default** in the editor (Forge panel), node default background transparent.
+- **(Mesh) A mesh surface is a `surface` node with `shape: 'mesh'`**, not a new node type, so outliner, active surface, reach
+  and parenting code that checks `type === 'surface'` works unchanged. The file's node hierarchy is flattened into one
+  mesh-local space; file animation / skins / morphs are deformation of that space.
+- **(Mesh) Strokes on meshes are stored in rest pose**; baked samples are bound to their closest rest triangle and follow the
+  pose (CPU, per frame). Bindings are derived (cached), not saved, so evaluation stays a pure function of (document, time).
+- **(Mesh) Invisible blocker = opt-in depth buffer**: the depth-ordering mechanism stays painter's; only scenes with a blocker
+  get a read-only depth attachment for stroke passes (and lose the image cache / bakes on those frames).

@@ -59,6 +59,8 @@ import { ImageStore, type CacheImage } from './tilecache/store';
 import { paramExtensions } from './reveal/table';
 import { STROKE_PARAM_FLOATS } from './reveal/params';
 import { liveDotSpacingFor, planDots } from './styles/particlePlan';
+import { DEPTH_FORMAT, MeshDrawPass, blockersIn, meshesToDraw } from './meshdraw/meshDraw';
+import { passDepth } from './gpu/records';
 import { FeedbackPass, feedbackSettings, forceWarpGrid, planFeedback, planeProjectors, type FeedbackSettings } from './feedback/feedback';
 import { prepareForces } from './forces/prepare';
 import { toHalf } from './fluid/half';
@@ -369,6 +371,10 @@ class WebGpuEngine implements Engine {
   private needsLutRebuild = true;
   /** Onion skin ghost cache; epoch bumps when looks/curves/nodes/settings change (ghosts re-render). */
   private onion: OnionGhosts;
+  /** Imported meshes (engine/meshdraw): display pass, blocker depth for this frame, file-render flag. */
+  private meshDraw: MeshDrawPass | null = null;
+  private meshFinal = false;
+  private blockDepth: GPUTextureView | null = null;
   private onionEpoch = 0;
   /** Bumps on every invalidate (progressive accumulation restarts). */
   private contentEpoch = 0;
@@ -527,6 +533,7 @@ class WebGpuEngine implements Engine {
     const isCanvas = !opts.target;
     this.quality = { densityScale: Math.max(0.01, opts.densityScale ?? 1), tessellation: Math.max(0.01, opts.tessellation ?? 1) };
     const final = opts.final === true;
+    this.meshFinal = final;
     const settingsRec = (s: EvaluatedScene) => s.settings as unknown as Record<string, unknown>;
     const timed = isCanvas && this.gpuTimer ? this.gpuTimer.begin() : false;
 
@@ -574,13 +581,15 @@ class WebGpuEngine implements Engine {
     const progressive = isCanvas && !final && !moving && acc.viewport && opts.passSeed === undefined && !this.liveState && !this.liveHeld.length;
 
     // bakes: valid images replace their strokes (picking still uses the strokes)
-    this.imageCacheOn = isCanvas && !final && opts.imageCache !== false;
+    // mesh blockers: strokes depth-test against the blockers, so no cached images / bakes this frame
+    const blockers = blockersIn(scene).length > 0;
+    this.imageCacheOn = isCanvas && !final && opts.imageCache !== false && !blockers;
     this.cache.bakesThisFrame = 0;
-    const useBakes = opts.useBakes ?? (final ? readParam<boolean>(settingsRec(scene), 'settings', 'render.useBakes') === true : isCanvas);
+    const useBakes = !blockers && (opts.useBakes ?? (final ? readParam<boolean>(settingsRec(scene), 'settings', 'render.useBakes') === true : isCanvas));
     const bakeRes = useBakes ? this.resolveBakes(doc, scene, fv, view, isCanvas) : { exclude: new Set<Id>(), draws: new Map<number, BakeDraw[]>() };
 
     // automatic image cache: unchanged strokes from cached images, changing ones live (tilecache/)
-    const useCache = isCanvas && !final && opts.imageCache !== false && opts.passSeed === undefined && (passes === 1 || progressive);
+    const useCache = !blockers && isCanvas && !final && opts.imageCache !== false && opts.passSeed === undefined && (passes === 1 || progressive);
     const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? acc.passes : 1) : undefined;
     if (!useCache && isCanvas) this.cacheStats = undefined;
 
@@ -601,6 +610,7 @@ class WebGpuEngine implements Engine {
     const clear = opts.clearColor ?? [0.16, 0.16, 0.18, 1];
     const showOnion = isCanvas && !final;
     const bg: Background = { view2d: viewMatrix2D(view, fv.size), color: scene.settings.background };
+    this.blockDepth = blockers ? this.meshes().blockerDepth(width, height, scene, fv.vp) : null;
 
     let passesDrawn = 1;
     if (progressive) {
@@ -628,6 +638,7 @@ class WebGpuEngine implements Engine {
     }
     this.pool.releaseAll();
     this.fb = null;
+    this.blockDepth = null;
     if (timed) this.gpuTimer!.end();
 
     let dots = 0, segments = 0, fill = 0;
@@ -885,6 +896,25 @@ class WebGpuEngine implements Engine {
     for (const r of this.renderers.values()) r.compute?.(encoder, this.frameBindGroup!);
   }
 
+  private meshes(): MeshDrawPass {
+    return (this.meshDraw ??= new MeshDrawPass(this.device));
+  }
+
+  /** Depth attachment for stroke passes while mesh blockers are active (read-only). */
+  private blockAttachment(): GPURenderPassDepthStencilAttachment | undefined {
+    return this.blockDepth ? { view: this.blockDepth, depthReadOnly: true } : undefined;
+  }
+
+  /** encodeLayer into a pass that carries the blockers' depth (pipelines pick their depth variant). */
+  private encodeLayerBlocked(pass: GPURenderPassEncoder, c: Content, li: number, format: GPUTextureFormat) {
+    passDepth.format = this.blockDepth ? DEPTH_FORMAT : null;
+    try {
+      this.encodeLayer(pass, c, li, format);
+    } finally {
+      passDepth.format = null;
+    }
+  }
+
   /** Draw one layer's bakes and draw groups into an open pass. */
   private encodeLayer(pass: GPURenderPassEncoder, c: Content, li: number, format: GPUTextureFormat) {
     for (const d of c.bakeDraws.get(li) ?? []) this.compositor.quad(pass, format, 'normal', d.img.view, d.m, [1, 1, 1, 1]);
@@ -931,6 +961,12 @@ class WebGpuEngine implements Engine {
       });
     let pass = begin(false);
     if (bg) this.background.encode(pass, bg.view2d, bg.color);
+    // imported meshes (engine/meshdraw): drawn over the background, under every layer
+    if (meshesToDraw(c.scene, this.meshFinal).length) {
+      pass.end();
+      this.meshes().encode(encoder, outView, format, c.size.canvasW, c.size.canvasH, c.scene, c.vp, this.meshFinal);
+      pass = begin(true);
+    }
     if (onion) this.onion.encode(pass, false);
     const layers = new Set(this.layerList(c));
     if (layerImages) for (const li of layerImages.keys()) layers.add(li);
@@ -962,14 +998,23 @@ class WebGpuEngine implements Engine {
         this.compositor.fullscreen(pass, format, L.blend, img.view, [k, k, k, k]);
         continue;
       }
+      if (!L.isolate && this.blockDepth) {
+        // mesh blockers: this layer's strokes in a pass with the blockers' depth
+        pass.end();
+        const dp = encoder.beginRenderPass({ label: 'layer (blocked)', colorAttachments: [{ view: outView, loadOp: 'load', storeOp: 'store' }], depthStencilAttachment: this.blockAttachment() });
+        this.encodeLayerBlocked(dp, c, li, format);
+        dp.end();
+        pass = begin(true);
+        continue;
+      }
       if (!L.isolate) {
         this.encodeLayer(pass, c, li, format);
         continue;
       }
       pass.end();
       const tex = this.pool.get(c.size.canvasW, c.size.canvasH, LAYER_FORMAT, 'layer');
-      const lp = encoder.beginRenderPass({ label: 'layer', colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
-      this.encodeLayer(lp, c, li, LAYER_FORMAT);
+      const lp = encoder.beginRenderPass({ label: 'layer', colorAttachments: [{ view: tex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }], depthStencilAttachment: this.blockAttachment() });
+      this.encodeLayerBlocked(lp, c, li, LAYER_FORMAT);
       lp.end();
       pass = begin(true);
       this.compositor.fullscreen(pass, format, L.blend, tex.createView(), [L.opacity, L.opacity, L.opacity, L.opacity]);
@@ -1116,8 +1161,8 @@ class WebGpuEngine implements Engine {
       for (const li of this.layerList(c)) {
         if (!this.layerInfo(c, li).accumulate) continue;
         const scratch = this.pool.get(W, H, LAYER_FORMAT, 'pass');
-        const sp = encoder.beginRenderPass({ label: 'pass', colorAttachments: [{ view: scratch.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
-        this.encodeLayer(sp, c, li, LAYER_FORMAT);
+        const sp = encoder.beginRenderPass({ label: 'pass', colorAttachments: [{ view: scratch.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }], depthStencilAttachment: this.blockAttachment() });
+        this.encodeLayerBlocked(sp, c, li, LAYER_FORMAT);
         sp.end();
         let target = accs.get(li);
         if (!target || target.width !== W || target.height !== H || target.format !== fmt) {
@@ -1155,8 +1200,8 @@ class WebGpuEngine implements Engine {
         t = this.device.createTexture({ label: 'layer once', size: { width: c.size.canvasW, height: c.size.canvasH }, format: LAYER_FORMAT, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING });
         accs.set(li, t);
       }
-      const p = encoder.beginRenderPass({ colorAttachments: [{ view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });
-      this.encodeLayer(p, c, li, LAYER_FORMAT);
+      const p = encoder.beginRenderPass({ colorAttachments: [{ view: t.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }], depthStencilAttachment: this.blockAttachment() });
+      this.encodeLayerBlocked(p, c, li, LAYER_FORMAT);
       p.end();
     }
     this.submit(encoder);
@@ -1864,6 +1909,7 @@ class WebGpuEngine implements Engine {
     if (this.redrawTimer) clearTimeout(this.redrawTimer);
     this.disposeProgressive();
     this.onion.destroy();
+    this.meshDraw?.destroy();
     this.feedbackPass?.destroy();
     for (const t of this.fbWarp.values()) t.destroy();
     this.gpuTimer?.destroy();

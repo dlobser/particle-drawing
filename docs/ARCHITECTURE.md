@@ -863,3 +863,19 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   `PropertyList` rows: `= formula` in number fields (`NumberField` props `expression` / `onExpression`), labels draggable for
   Link (`drivers/fieldSupport.tsx PropLabel`), errors under the field (`DriverRowNote`). Curves tab draws the driven result
   as a lighter curve over keyed tracks.
+
+## Imported meshes — `src/engine/scene/mesh/`, `src/engine/meshdraw/`, `src/editor/mesh/`, `src/io/gltf.io.ts`
+
+* **Node**: a `surface` node with `shape: 'mesh'` and `mesh = { asset, file, center, unitScale }` (`core/nodes/meshSurface.node.ts`);
+  mesh-local = (file space - center) * unitScale. Fields `meshOffset`, `meshDisplay` (flat|wire|texture|hidden), `meshColor`,
+  `meshBlocker`, `meshRender`, `meshAnim.{clip, offset, speed, loop}` (props owner `meshSurface`, Mesh panel). `shapeFor`
+  returns `MeshShape` (`scene/mesh/shape.ts`) for 'mesh', so every surface code path works.
+* **Runtime** (`scene/mesh/store.ts`): `syncMeshes(doc)` parses assets (`gltf.ts`, `obj.ts`) and builds the BVH (`bvh.ts`,
+  `bvh.worker.ts`; flat arrays, binned SAH, ray / closest point / refit). `meshRuntime(node)`, `meshPoseAt(rt, node, frame,
+  fps)` (CPU node animation, morphs, skinning in `pose.ts`, cached). File renders should `await syncMeshes(doc)` first.
+* **Strokes** are stored in rest-pose mesh-local space. Modifier `meshBind` (order 2) binds baked samples to triangles
+  (`binding.ts`, barycentrics + offset in the triangle frame, cached) and moves them with the pose; static meshes only get
+  normals. The brush hook converts strokes drawn on a posed frame to rest space (`editor/mesh/rebind.ts`).
+* **Display** (`meshdraw/meshDraw.ts`): engine `drawLayers` runs it after the background (own depth). **Blockers**: engine
+  renders the blockers' depth per frame and attaches it read-only to stroke passes; `gpu/records.ts passDepth` makes every
+  `PipelineSet` pick a depth-testing variant. Image cache and bakes are off while a blocker exists.

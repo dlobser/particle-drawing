@@ -154,7 +154,7 @@ export function buildBvhAsync(positions: Float32Array, indices: Uint32Array): Pr
 // ------------------------------------------------------------------ loading
 
 /** Load (once) the runtime for a mesh node's asset. */
-export function loadMesh(asset: Asset | undefined, n: MeshNodeFields): Promise<MeshRuntime | null> {
+export function loadMesh(asset: Asset | undefined, n: MeshNodeFields, parsed?: MeshModel): Promise<MeshRuntime | null> {
   const key = meshKeyOf(n);
   if (!key) return Promise.resolve(null);
   const have = runtimes.get(key);
@@ -165,10 +165,13 @@ export function loadMesh(asset: Asset | undefined, n: MeshNodeFields): Promise<M
   const p = (async (): Promise<MeshRuntime | null> => {
     try {
       if (!asset) throw new ModelLoadError(`Model asset ${n.mesh?.asset} is missing from the project`);
-      const bytes = assetBytes(asset);
-      if (!bytes) throw new ModelLoadError(`Model asset ${asset.name ?? asset.id} has no data (file not found next to the project?)`);
       const t0 = performance.now();
-      const model = parseModelFile(bytes, String(n.mesh?.file ?? asset.name ?? ''));
+      let model = parsed;
+      if (!model) {
+        const bytes = assetBytes(asset);
+        if (!bytes) throw new ModelLoadError(`Model asset ${asset.name ?? asset.id} has no data (file not found next to the project?)`);
+        model = parseModelFile(bytes, String(n.mesh?.file ?? asset.name ?? ''));
+      }
       const center = (n.mesh?.center ?? [0, 0, 0]).map((x) => +x || 0) as [number, number, number];
       const unitScale = +(n.mesh?.unitScale ?? 1) || 1;
       const rest = evaluatePose(model, { center, unitScale, clip: -1, time: 0 });

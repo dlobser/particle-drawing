@@ -46,6 +46,8 @@ const MIME_EXT: Record<string, string> = {
   'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg',
   'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/wave': '.wav', 'audio/mpeg': '.mp3', 'audio/ogg': '.ogg', 'audio/flac': '.flac',
   'application/json': '.json',
+  // imported models (mesh surfaces, io/gltf.io.ts)
+  'model/gltf-binary': '.glb', 'model/gltf+json': '.gltf', 'model/obj': '.obj',
 };
 const EXT_MIME: Record<string, string> = Object.fromEntries(Object.entries(MIME_EXT).map(([m, e]) => [e, m]));
 
