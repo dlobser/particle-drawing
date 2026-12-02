@@ -335,3 +335,10 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   Look assignment from the outliner is not added.
 - **(Select tool) Box select**: press on empty canvas and drag; hits = strokes on the current frame whose projected outline
   (vertex or segment) touches the box, updated live while dragging.
+- **(Render = converged viewport)** File renders take their accumulation passes from the project (Quality panel,
+  `settings.accumulation.passes`); the Render panel's own "Accumulation" field (default 1, which silently overrode the
+  project) is gone, render motion blur multiplies the project passes by its sub-frames. The progressive viewport now
+  converges to min(passes, viewport limit) instead of max(...), so the idle viewport and a render are the same picture;
+  with Passes = 1 the progressive viewport has nothing to add. Final quality and the panel's density x add dots at the
+  same ink (finer grain, same tone) instead of brightening the render. Built-in sprite mips are box-filtered so ink does
+  not change with output resolution.

@@ -371,7 +371,8 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   store)` wires both to a DocStore.
 * `engine.renderFrame(frame, { camera?, view?, target?, passSeed?, clearColor?, ghosts?, final?, accumulation?,
   lod?, useBakes? })`. `target` renders into a texture (same format as `engine.format`). `final: true` = a
-  file render: full dot count x `settings.render.quality`, the project's accumulation passes
+  file render: full dot count x `settings.render.quality` x `densityScale` at the same ink (dot alpha / that
+  factor, like the level of detail: a finer version of the same picture), the project's accumulation passes
   (`accumulation: { passes, combine, shutter, spreadShutter, ... }` overrides), no ghosts, bakes only with
   `settings.render.useBakes`. An explicit `passSeed` without `accumulation` = exactly one pass with that seed
   (callers that average passes themselves). `engine.renderToPixels(frame, w, h, opts)` renders offscreen and
@@ -384,7 +385,10 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   own float target (RGBA32F additive with float32-blendable, else RGBA16F running average), then layers
   composite once. Scope: `look.accumulation.enabled`, `layer.accumulate`; `look.accumulation.seed` re-rolls a
   Look. Canvas renders accumulate only with `settings.accumulation.viewport` (progressive, more passes per
-  idle redraw up to `viewportLimit`).
+  idle redraw up to `viewportPasses` = min(passes, `viewportLimit`): the passes a file render uses, so the
+  converged viewport IS the render; passes 1 = no progressive). Finished pictures drawn inside passes (bake
+  images, image-cache images) are weighted `passImageWeight` = 1 / resolveScale so the resolve returns them
+  once. Every per-dot random (position, grain, depth-of-field spread) folds the pass seed in (`recPassSeed`).
 * **Interactive level of detail**: while the canvas camera/view changes on the same frame, or strokes/nodes
   are edited non-structurally (manipulators), particles draw `settings.render.lod` of their dots with
   opacity compensation; a timer redraws at full count ~220 ms after the last change.
@@ -410,7 +414,9 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   ink-preserving fade, built-in soft/hard/square sprites or PNG assets (256 px, mipmapped; grid atlas cells
   random or flipbook), size-across-width curve, facing camera or flat on surface, rotation fixed/random/
   aligned (+offset), stretch along/across, hue/sat/brightness ranges, gradient across width, conserve ink,
-  noise space line/world. 4-vertex triangle strip per dot, one instanced draw per draw group.
+  noise space line/world. 4-vertex triangle strip per dot, one instanced draw per draw group. Sprite mips are
+  box-filtered (`gpu/sprites.ts` `downsampleRGBA`), so a dot's ink does not depend on its size in pixels
+  (output resolution).
 * **Dot pre-pass** (`dotpass/dotShader.ts`, used by `styles/particles.style.ts`): the style's `compute()`
   runs one compute thread per dot (same maths as the old vertex stage, modifier WGSL hooks included) and
   writes an 80-byte dot (view-space centre + half axes for camera-facing dots, world centre + axes for
@@ -647,15 +653,27 @@ gizmo.pointerMove(px, py, view, mods); gizmo.pointerUp(); gizmo.cancel();
   the render camera) and SVG path import (`svgToStrokes`, used by Render > Import SVG paths), baked
   polylines JSON/CSV (`POLYLINE_COLUMNS`), USD `.usda` BasisCurves. glTF ribbons: not implemented.
 * **Render pipeline** (`io/render/`): `settings.ts` (RenderSettings, frame lists, sizes, sample times,
-  naming via `naming.ts` `{project}_{camera}_{pass}.{frame:05}.{ext}`), `runner.ts` (per frame: samples x
-  tiles -> `renderFrame(time, { target, view, camera, passSeed, ghosts: false })` -> readback ->
+  naming via `naming.ts` `{project}_{camera}_{pass}.{frame:05}.{ext}`; `fileRenderOptions` = the engine
+  options of a file render: final, the PROJECT's accumulation passes (Quality panel; render motion blur
+  multiplies them by the sub-frames), panel density / tessellation, nothing that disables depth effects,
+  forces or bakes; `renderSummary` for the panel), `runner.ts` (per frame: tiles ->
+  `renderFrame(time, { ...fileRenderOptions, target, view, camera })` -> readback ->
   `Accumulator` (linear float, `color.ts`) -> PNG 8/16 (worker, `png.ts`), JPG/WebP (canvas)),
   `sinks.ts` (helper / folder / zip), `webcodecs.ts` (MP4 via mp4-muxer + offline audio from
   `audio.ts`), `helperClient.ts`. Time = frame number (+ shutter offset), never the clock. Background off
   and per-layer passes override `settings.background` alpha / `layer.visible` synchronously around each
   `renderFrame` call (`withOverrides`). Extra engine options `densityScale`, `tessellation` are passed
-  through and ignored until the engine reads them. When the engine gains native accumulation / shutter /
-  depth / stroke-id passes, use them in `renderAccumulated` / `renderPlan` instead of the CPU loops.
+  through (the engine keeps ink constant). A file render at the canvas size must equal the converged
+  viewport through the render camera. **Viewport vs render check** (dev server, browser console; done for the
+  render/viewport mismatch fix): build a scene (black background, white particle Look, planes at different
+  depths, depth of field, passes 16, progressive viewport), then (1) call `engine.renderFrame(0, { view:
+  identityView() })` until `stats.passes` = 16 and copy the canvas with `drawImage` in the same task,
+  cropping the frame rect (`min(cw/W, ch/H) x FIT_MARGIN`); (2) `renderAccumulated(engine, doc, 0, { ...
+  defaultRenderSettings(doc), resolution: 'custom', customWidth/Height: that rect, background: true },
+  { background: true })` and at project size, or `runRender` with an in-memory sink `{ kind, label, write,
+  finish, abort }`; (3) compare per-band mean luminance, ink area (> 0.1) and a gradient blur measure, plus
+  the mean absolute difference of 96 x 54 downscales. Import app modules with the `?t=` URL the app uses (or
+  restore `window.__pd` afterwards): a second copy of `editor/state/session.ts` replaces `__pd`.
 * **Editor**: Render workspace panels `render` and `export` (`panels/render.panel.tsx` ->
   `editor/render/`), queue in `render/renderQueue.ts` (Zustand; pause/cancel via `JobControl`), Render menu
   in `actions/render.actions.ts`.
