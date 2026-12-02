@@ -112,6 +112,19 @@ export function depthShadeBaked(data: Float32Array, count: number, model: ArrayL
   }
 }
 
+/**
+ * Depth shading for live (pen) samples [from, to): a shaded copy (the builder keeps the raw samples),
+ * or null when depth effects are off for this stroke. `stub` stands in for the stroke (engine.ts).
+ */
+export function shadeLiveSamples(stub: Stroke, ctx: ModifierContext, model: ArrayLike<number>, data: Float32Array, from: number, to: number): Float32Array | null {
+  if (to <= from) return null;
+  const a = active(stub, ctx);
+  if (!a || !a.f.cpu) return null;
+  const out = data.slice(from * SAMPLE_FLOATS, to * SAMPLE_FLOATS);
+  depthShadeBaked(out, to - from, model, a.f, { particles: !!particleStyle(a.look), focus: lookFocus(a.look), seed: stub.seed >>> 0 });
+  return out;
+}
+
 registerModifier({
   id: 'depthfx',
   label: 'Depth effects',

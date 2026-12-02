@@ -3,7 +3,9 @@
  *  - affects "stroke" / "both": bake stage, sample centres displaced (ribbons and dots follow),
  *    frames rebuilt from the displaced positions;
  *  - affects "particles": per dot in the particle vertex stage (WGSL `pdSmear`, smear/smear.wgsl.ts)
- *    from records in the parameter buffer (stroke vec4 23.x);
+ *    from records in the parameter buffer (stroke vec4 23.x); ribbons run the same WGSL per station;
+ *  - affects "both": the line bends (bake stage, as "stroke") and the dots are also smudged one by one
+ *    (particle stage) at BOTH_DOT_STRENGTH, which feathers the bent line instead of carrying dots twice;
  *  - always: displaced ink tinted toward the carried colour by load x w (per sample, bake stage).
  * Smears apply in draw order, after the target's own shape (surfaceNormal) and before forces.
  * Targets re-bake only when a smear touching them changes (signature, see smear/scene.ts).
@@ -77,7 +79,7 @@ registerModifier({
     const sig = targetSignature(ctx.scene, es, stroke.id);
     if (sig) bakedSig.set(stroke.id, sig);
     else bakedSig.delete(stroke.id);
-    const part = smears.filter((s) => s.affects === 'particles');
+    const part = smears.filter((s) => s.affects !== 'stroke');
     if (part.length) particleSmears.set(stroke, part.slice(-MAX_SMEARS_PER_STROKE));
     else particleSmears.delete(stroke);
     if (!es || !smears.length) return;
@@ -89,12 +91,16 @@ registerModifier({
 
 // ---- particle stage records (parameter buffer)
 const RECORD_SLOTS = Math.ceil(SMEAR_RECORD_VEC4S / 32);
+/** Strength of the per-dot pass of an "affects both" smear, relative to the smear's own. */
+export const BOTH_DOT_STRENGTH = 0.5;
 let gen: { table: StrokeParamTable; generation: number; bases: Map<SmearPath, number> } | null = null;
 
 function writeRecord(table: StrokeParamTable, sm: SceneSmear): number {
   if (!gen || gen.table !== table || gen.generation !== table.generation) gen = { table, generation: table.generation, bases: new Map() };
   const hit = gen.bases.get(sm.path);
   if (hit !== undefined) return hit;
+  // "both": the bake stage already bent the line; the per-dot pass only feathers it
+  const k = sm.affects === 'both' ? BOTH_DOT_STRENGTH : 1;
   const base = table.reserve(RECORD_SLOTS);
   const o = base * STROKE_PARAM_FLOATS;
   const d = table.data;
@@ -108,7 +114,7 @@ function writeRecord(table: StrokeParamTable, sm: SceneSmear): number {
     const q = o + (2 + 3 * i) * 4;
     attrAt(P, P.pos, 3, s, a); d[q] = a[0]; d[q + 1] = a[1]; d[q + 2] = a[2]; d[q + 3] = s;
     attrAt(P, P.side, 3, s, a); d[q + 4] = a[0]; d[q + 5] = a[1]; d[q + 6] = a[2]; d[q + 7] = attrAt(P, P.radius, 1, s, one)[0];
-    attrAt(P, P.normal, 3, s, a); d[q + 8] = a[0]; d[q + 9] = a[1]; d[q + 10] = a[2]; d[q + 11] = attrAt(P, P.strength, 1, s, one)[0];
+    attrAt(P, P.normal, 3, s, a); d[q + 8] = a[0]; d[q + 9] = a[1]; d[q + 10] = a[2]; d[q + 11] = attrAt(P, P.strength, 1, s, one)[0] * k;
   }
   gen.bases.set(sm.path, base);
   return base;

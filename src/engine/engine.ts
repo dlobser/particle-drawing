@@ -18,7 +18,8 @@ import { hashInts } from '../core/random';
 import { readParam } from '../core/properties/resolve';
 import type { DocStore } from '../core/store';
 import { drawingAt } from '../core/defaults';
-import type { Id, Look, LookStyle, PDDocument, RGBA, Vec3 } from '../core/types';
+import type { Id, Look, LookStyle, PDDocument, RGBA, Stroke, Vec3 } from '../core/types';
+import { shadeLiveSamples } from './modifiers/depthfx.mod';
 import { SAMPLE_FLOATS } from './bake/layout';
 import { BakeCache, type BakeEntry } from './bake/cache';
 import { LiveStrokeBuilder, type LiveChannels } from './bake/live';
@@ -256,6 +257,12 @@ interface LiveState {
   uploadedFrom: number;
   /** Non-zero once held after pen-up (LiveStrokeApi.hold). */
   handle: number;
+  /** Stand-in stroke for modifiers and the parameter block (depth of field). */
+  stub?: Stroke;
+}
+
+function liveStrokeStub(p: LiveStrokeParams): Stroke {
+  return { id: '__live__', kind: 'ink', surface: p.surfaceId, look: p.lookId, color: [...p.color] as RGBA, seed: p.seed, curve: { type: 'bezier', closed: false, count: 0, points: [] }, channels: {} };
 }
 const LAYER_FORMAT: GPUTextureFormat = 'rgba16float';
 /** The view counts as moving this long after the last camera / manipulator change (level of detail). */
@@ -707,7 +714,8 @@ class WebGpuEngine implements Engine {
         // per-copy variation (symmetry): own grain seed and draw-on delay / fade per copy when asked
         const copy = ci > 0 ? (entry.baked.copies[ci - 1] as CopyMatrix) : undefined;
         seeds.push((es.stroke.seed + (copy?.seedOffset ?? 0)) >>> 0);
-        slots.push(copyNeedsParams(copy) ? this.strokeParams.add(copyParamStroke(es.stroke, copy!, doc, time), entry.baked.length, seconds) : paramSlot);
+        // the copy's own draw-on/fade, with the source stroke's extension data (forces, depth of field)
+        slots.push(copyNeedsParams(copy) ? this.strokeParams.add(copyParamStroke(es.stroke, copy!, doc, time), entry.baked.length, seconds, es.stroke) : paramSlot);
       }
       this.pushLookItems(ordered, look, models, slots, seeds, es, entry, o);
     }
@@ -787,13 +795,21 @@ class WebGpuEngine implements Engine {
     // curved surfaces: frames from the shape for the changed samples (final cross-section while drawing)
     const curved = curvedSurface(scene.nodes.get(live.params.surfaceId));
     if (curved) reframeOnSurface(b.data, live.uploadedFrom, needed, curved);
-    this.cache.arena.write(live.offset, b.data, live.uploadedFrom, needed);
+    const model = (scene.worldMatrices.get(live.params.surfaceId) as mat4 | undefined) ?? mat4.create();
+    // the live stroke gets the committed stroke's depth shading (fog, depth colour) and per-dot modifiers
+    // (depth of field) through a stand-in stroke (modifiers/depthfx.mod.ts)
+    const mctx = { doc: this.doc, scene, time: scene.time, frame: scene.frame };
+    const stub = (live.stub ??= liveStrokeStub(live.params));
+    const shaded = shadeLiveSamples(stub, mctx, model as ArrayLike<number>, b.data, live.uploadedFrom, needed);
+    if (shaded) this.cache.arena.write(live.offset + live.uploadedFrom, shaded);
+    else this.cache.arena.write(live.offset, b.data, live.uploadedFrom, needed);
     live.uploadedFrom = needed;
+    for (const m of modifiers.all()) if (m.wgsl) m.appliesTo(stub, mctx);
+    const paramSlot = this.strokeParams.add(stub, b.length, scene.time / Math.max(1, scene.settings.fps));
 
     let width = 0;
     for (let i = 0; i < needed; i++) width += b.data[i * SAMPLE_FLOATS + 3];
     const layerIndex = Math.max(0, this.doc.layers.findIndex((l) => l.id === live.params.layerId));
-    const model = (scene.worldMatrices.get(live.params.surfaceId) as mat4 | undefined) ?? mat4.create();
     const liveCopies = liveCopiesProvider ? liveCopiesProvider(scene, model, live.params) : [];
     const liveModels = [model, ...liveCopies.map((c) => mat4.multiply(mat4.create(), model, c as mat4))];
     const look = scene.looks.get(live.params.lookId) ?? scene.looks.get(this.doc.settings.defaultLook);
@@ -820,6 +836,7 @@ class WebGpuEngine implements Engine {
             lookId: look.id,
             model: m as Float32Array,
             liveDotSpacing: 1 / Math.max(1e-6, d * Math.max(0.1, live.params.baseWidth)),
+            paramSlot,
             lodScale: o.lod,
             bakedData: b.data,
             bakeVersion: -1,

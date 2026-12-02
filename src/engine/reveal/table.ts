@@ -49,14 +49,17 @@ export class StrokeParamTable {
     return first;
   }
 
-  /** Pack an evaluated stroke; returns its slot (0 when it has nothing to say). */
-  add(stroke: Stroke, length: number, seconds: number): number {
-    const ext = paramExtensions.filter((e) => e.needsSlot(stroke));
+  /**
+   * Pack an evaluated stroke; returns its slot (0 when it has nothing to say). `extSource` is the stroke
+   * extensions look up (a symmetry copy's own reveal with its source stroke's forces / depth of field).
+   */
+  add(stroke: Stroke, length: number, seconds: number, extSource: Stroke = stroke): number {
+    const ext = paramExtensions.filter((e) => e.needsSlot(extSource));
     if (!hasStrokeParams(stroke) && !ext.length) return 0;
     const slot = this.used++;
     this.grow();
     packStrokeParams(this.data, slot, stroke, length, seconds);
-    for (const e of ext) e.pack(this, slot, stroke);
+    for (const e of ext) e.pack(this, slot, extSource);
     return slot;
   }
 
