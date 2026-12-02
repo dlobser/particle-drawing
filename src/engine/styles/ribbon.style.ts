@@ -131,7 +131,7 @@ class RibbonRenderer implements StyleRenderer {
 
   private stationsFor(item: StyleItem, style: LookStyle, frame: FrameInfo | undefined): CachedStations {
     const p = <T>(path: string) => readParam<T>(style, OWNER, path);
-    const detail = Number(readParam<number>((frame?.scene.settings ?? {}) as Record<string, unknown>, 'settings', 'ribbon.detail') ?? 1);
+    const detail = Number(readParam<number>((frame?.scene.settings ?? {}) as Record<string, unknown>, 'settings', 'ribbon.detail') ?? 1) * (frame?.tessellation ?? 1);
     const tess = { mode: p<TessMode>('tess.mode'), perSpan: Number(p('tess.perSpan')), tolerancePx: Number(p('tess.tolerance')), spacing: Number(p('tess.spacing')), detail };
     // units per canvas px at the stroke origin (adaptive tolerance)
     let upp = 1;

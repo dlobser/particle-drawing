@@ -224,10 +224,10 @@ export function RenderPanel() {
       <Row label="Accumulation" title="Passes per frame, each with its own repeatable seed (more effective dots)">
         <NumberField integer value={s.passes} min={1} max={4096} onChange={(v) => set({ passes: v })} />
       </Row>
-      <Row label="Dot density ×" title="Passed to the engine as densityScale (only effective once the engine supports it)">
+      <Row label="Dot density ×" title="Multiplies every particle Look's dot count in the render (more dots = denser, darker grain)">
         <NumberField value={s.density} min={0.1} max={16} step={0.1} onChange={(v) => set({ density: v })} />
       </Row>
-      <Row label="Ribbon tess. ×" title="Passed to the engine as tessellation (only effective once the engine supports it)">
+      <Row label="Ribbon tess. ×" title="Multiplies ribbon tessellation (smoother curves on large renders)">
         <NumberField value={s.tessellation} min={0.25} max={8} step={0.25} onChange={(v) => set({ tessellation: v })} />
       </Row>
       <Row label="Motion blur">
@@ -247,7 +247,7 @@ export function RenderPanel() {
 
       <div className="pd-group">Passes</div>
       <div className="pd-buttons" style={{ flexWrap: 'wrap' }}>
-        {([['beauty', 'Beauty'], ['alpha', 'Alpha matte'], ['layers', 'Per layer'], ['depth', 'Depth (n/a)'], ['strokeId', 'Stroke id (n/a)']] as [PassId, string][]).map(([p, l]) => (
+        {([['beauty', 'Beauty'], ['alpha', 'Alpha matte'], ['layers', 'Per layer'], ['depth', 'Depth'], ['strokeId', 'Stroke id']] as [PassId, string][]).map(([p, l]) => (
           <label key={p} className="pd-muted" style={{ marginRight: 8 }}>
             <input type="checkbox" checked={passes.has(p)} onChange={() => togglePass(p)} /> {l}
           </label>

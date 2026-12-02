@@ -108,7 +108,7 @@ class ParticleRenderer implements StyleRenderer {
         styleIndex.set(item.style, pi);
         styles.push(item.style);
       }
-      const plan = planDots(item, item.style);
+      const plan = planDots(item, item.style, frame?.densityScale ?? 1);
       writeStrokeRec(recF, recU, idx, item, pi, plan.spacing, first, plan.count);
       if ((item.paramSlot ?? 0) !== 0 && plan.count) {
         // instance range the 'full' pre-pass (modifier hooks) has to cover

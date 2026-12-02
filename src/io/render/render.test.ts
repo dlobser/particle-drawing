@@ -5,7 +5,7 @@ import { fitScale, viewMatrix2D } from '../../engine/camera';
 import { encodeWav } from './audio';
 import { Accumulator, linearToSrgb, srgbToLinear } from './color';
 import { encodePng, pngInfo } from './png';
-import { defaultRenderSettings, frameFileName, frameList, outputSize, sampleTimes } from './settings';
+import { defaultRenderSettings, engineAccumulation, frameFileName, frameList, outputSize, sampleTimes } from './settings';
 import { planTiles, tileView } from './tiles';
 
 describe('render settings', () => {
@@ -32,6 +32,14 @@ describe('render settings', () => {
     expect(t).toHaveLength(8);
     expect(t.map((x) => x.time)).toEqual([9.8125, 9.8125, 9.9375, 9.9375, 10.0625, 10.0625, 10.1875, 10.1875]);
     expect(t.map((x) => x.passSeed)).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+  });
+  it('engine accumulation: sub-frames x passes spread over the shutter, centred on the frame', () => {
+    expect(engineAccumulation(10, { motionBlur: false, shutterAngle: 180, subframes: 4, passes: 3 })).toEqual({ time: 10, accumulation: { passes: 3, spreadShutter: false, shutter: 0 } });
+    const e = engineAccumulation(10, { motionBlur: true, shutterAngle: 180, subframes: 4, passes: 1 });
+    expect(e.accumulation).toEqual({ passes: 4, spreadShutter: true, shutter: 0.5 });
+    // engine pass k at time + shutter * k / N = the sub-frame times of sampleTimes
+    const times = [0, 1, 2, 3].map((k) => e.time + (e.accumulation.shutter * k) / e.accumulation.passes);
+    expect(times).toEqual(sampleTimes(10, { motionBlur: true, shutterAngle: 180, subframes: 4, passes: 1 }).map((x) => x.time));
   });
   it('file names from the template', () => {
     const s = defaultRenderSettings(doc);

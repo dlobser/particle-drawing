@@ -1,19 +1,19 @@
 /**
- * Runs one render job with the engine: for every frame, every output pass, every sample (motion-blur
- * sub-frame x accumulation pass) and every tile, render offscreen with `renderFrame(time, { target })`,
- * read back, accumulate in linear float, then encode and hand files to the sink. Time is always the
- * frame number (+ sub-frame offset), never the wall clock, so a render is the same every time.
+ * Runs one render job with the engine: for every frame, every output pass and every tile, render
+ * offscreen with `renderFrame(time, { target, accumulation })`, read back, then encode and hand files to
+ * the sink. Time is always the frame number (+ sub-frame offset), never the wall clock, so a render is the
+ * same every time.
  *
- * Engine options used: camera, view (tiles/supersampling), target, passSeed (one pass per call),
- * final: true (full dot count, project quality), lod: false, useBakes: false, ghosts: false.
- * Accumulation passes and motion blur are driven from here (one renderFrame per pass seed and
- * sub-frame time, averaged in linear float) rather than the engine's own `accumulation` option, so
- * tiles, supersampling and 16-bit output share one path. The engine has no background /
- * layer-isolate options, so:
- *   background off and per-layer passes = the document's background alpha / layer visibility are
- *   overridden synchronously around each renderFrame call (restored before any await).
- * `densityScale` and `tessellation` are passed through as extra options; they only take effect when
- * the engine reads them.
+ * Accumulation passes and motion blur use the engine's native accumulation (float per-layer accumulators,
+ * per-pass seeds and jitter, combine / compensate / dot scale from the project, Looks and layers that opt
+ * out drawn once): sub-frames x passes = N engine passes spread over the shutter, centred on the frame
+ * (settings.ts `engineAccumulation`). The CPU `Accumulator` only averages supersampling blocks in linear
+ * light and encodes 8/16-bit output.
+ *
+ * Engine options used: camera, view (tiles/supersampling), target, accumulation, densityScale,
+ * tessellation, aux (depth / stroke-id passes), final: true, lod: false, useBakes: false, ghosts: false.
+ * The engine has no background / layer-isolate options, so background off and per-layer passes override
+ * the document's background alpha / layer visibility synchronously around each renderFrame call.
  */
 import { cameraFromNode, type CameraState } from '../../engine/camera';
 import type { Engine, RenderOptions } from '../../engine/engine';
@@ -28,7 +28,7 @@ import { encodeWav, renderAudio } from './audio';
 import { helperMakeVideo, type HelperInfo } from './helperClient';
 import { encodePng } from './png';
 import { encodePngAsync } from './pngPool';
-import { defaultRenderSettings, extensionFor, frameFileName, outputSize, sampleTimes, type PassId, type RenderSettings } from './settings';
+import { defaultRenderSettings, engineAccumulation, extensionFor, frameFileName, outputSize, type PassId, type RenderSettings } from './settings';
 import type { FrameSink } from './sinks';
 import { planTiles, tileView, type Tile } from './tiles';
 import { WebCodecsVideo } from './webcodecs';
@@ -137,46 +137,92 @@ export interface RenderedFrame {
   width: number;
   height: number;
   acc: Accumulator;
+  /** Packed depth (passes/depthPack.ts) at output size, when asked for. */
+  depth?: Uint8Array;
+  /** Depth range used for the packing (near, far in units). */
+  depthRange?: [number, number];
+  /** Packed stroke ids (passes/depthPack.ts) at output size, when asked for. */
+  strokeId?: Uint8Array;
+}
+
+export interface AuxRequest {
+  depth?: boolean;
+  strokeId?: boolean;
+}
+
+/** Copy the top-left source pixel of each ss x ss block of an RGBA8 tile into an output image (ids and depth are never averaged). */
+function placeNearest(out: Uint8Array, outW: number, outH: number, src: Uint8Array, rowBytes: number, sw: number, sh: number, ox: number, oy: number, ss: number) {
+  const ow = Math.floor(sw / ss), oh = Math.floor(sh / ss);
+  for (let y = 0; y < oh && oy + y < outH; y++) {
+    for (let x = 0; x < ow && ox + x < outW; x++) {
+      const si = y * ss * rowBytes + x * ss * 4;
+      const di = ((oy + y) * outW + ox + x) * 4;
+      out[di] = src[si];
+      out[di + 1] = src[si + 1];
+      out[di + 2] = src[si + 2];
+      out[di + 3] = src[si + 3];
+    }
+  }
 }
 
 /**
- * Render one picture (all samples, all tiles) into an accumulator. Exposed for previews and tests in
- * the running app.
+ * Render one picture (all tiles; accumulation and motion blur inside the engine) into an accumulator,
+ * plus the depth / stroke-id passes when asked. Exposed for previews and tests in the running app.
  */
-export async function renderAccumulated(engine: Engine, doc: PDDocument, frame: number, s: RenderSettings, overrides: Overrides, control?: JobControl): Promise<RenderedFrame> {
+export async function renderAccumulated(engine: Engine, doc: PDDocument, frame: number, s: RenderSettings, overrides: Overrides, control?: JobControl, aux: AuxRequest = {}): Promise<RenderedFrame> {
   const { width, height } = outputSize(s, doc);
   const ss = Math.max(1, Math.min(4, Math.floor(s.supersample)));
   const maxDim = engine.device.limits.maxTextureDimension2D;
   const maxTile = Math.floor(Math.min(maxDim, 4096) / ss);
   const tiles = planTiles(width, height, maxTile);
   const targets = new Map<string, TileTarget>();
-  const targetFor = (t: Tile) => {
-    const key = `${t.w * ss}x${t.h * ss}`;
+  const targetFor = (t: Tile, kind: string, format: GPUTextureFormat) => {
+    const key = `${kind}:${t.w * ss}x${t.h * ss}`;
     let tt = targets.get(key);
-    if (!tt) targets.set(key, (tt = new TileTarget(engine.device, engine.format, t.w * ss, t.h * ss)));
+    if (!tt) targets.set(key, (tt = new TileTarget(engine.device, format, t.w * ss, t.h * ss)));
     return tt;
   };
   const bgra = engine.format.startsWith('bgra');
   const acc = new Accumulator(width, height);
-  const extra = { densityScale: s.density, tessellation: s.tessellation };
+  const { time, accumulation } = engineAccumulation(frame, s);
+  const quality = { densityScale: s.density, tessellation: s.tessellation };
+  const out: RenderedFrame = { width, height, acc };
+  if (aux.depth) out.depth = new Uint8Array(width * height * 4);
+  if (aux.strokeId) out.strokeId = new Uint8Array(width * height * 4);
+  // one depth range for every tile of the frame: the render camera's near / far at the frame
+  const camera = cameraAt(doc, s.camera, time);
   try {
-    for (const sample of sampleTimes(frame, s)) {
-      if (control?.cancelled) throw new Error('cancelled');
-      const camera = cameraAt(doc, s.camera, sample.time);
-      for (const tile of tiles) {
-        const tt = targetFor(tile);
-        const view = tileView(tile, width, height, doc.settings.width, doc.settings.height, ss);
-        const opts = { camera, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h }, passSeed: sample.passSeed, clearColor: [0, 0, 0, 0], ghosts: false, final: true, lod: false, useBakes: false, ...extra } as RenderOptions;
-        withOverrides(doc, overrides, () => engine.renderFrame(sample.time, opts));
-        const px = await tt.read();
-        acc.addTile(px, tt.w, tt.h, tt.rowBytes, bgra, tile.x, tile.y, ss);
+    if (control?.cancelled) throw new Error('cancelled');
+    for (const tile of tiles) {
+      const tt = targetFor(tile, 'beauty', engine.format);
+      const dt = aux.depth ? targetFor(tile, 'depth', 'rgba8unorm') : null;
+      const it = aux.strokeId ? targetFor(tile, 'id', 'rgba8unorm') : null;
+      const view = tileView(tile, width, height, doc.settings.width, doc.settings.height, ss);
+      const opts: RenderOptions = {
+        camera, view, target: { view: tt.texture.createView(), width: tt.w, height: tt.h }, accumulation, clearColor: [0, 0, 0, 0],
+        ghosts: false, final: true, lod: false, useBakes: false, ...quality,
+      };
+      if (dt || it) {
+        const auxTargets = {
+          depth: dt?.texture.createView(), id: it?.texture.createView(), depthRange: out.depthRange,
+          onRange: (n: number, f: number) => (out.depthRange ??= [n, f]),
+        };
+        // depth / ids describe the frame itself: with motion blur the beauty's base time is shifted, so
+        // they get their own single-pass render at the frame (its beauty is overwritten below)
+        if (time !== frame) withOverrides(doc, overrides, () => engine.renderFrame(frame, { ...opts, accumulation: { passes: 1 }, aux: auxTargets }));
+        else opts.aux = auxTargets;
       }
-      acc.endSample();
+      withOverrides(doc, overrides, () => engine.renderFrame(time, opts));
+      const px = await tt.read();
+      acc.addTile(px, tt.w, tt.h, tt.rowBytes, bgra, tile.x, tile.y, ss);
+      if (dt && out.depth) placeNearest(out.depth, width, height, await dt.read(), dt.rowBytes, dt.w, dt.h, tile.x, tile.y, ss);
+      if (it && out.strokeId) placeNearest(out.strokeId, width, height, await it.read(), it.rowBytes, it.w, it.h, tile.x, tile.y, ss);
     }
+    acc.endSample();
   } finally {
     for (const t of targets.values()) t.destroy();
   }
-  return { width, height, acc };
+  return out;
 }
 
 async function encodeImage(pixels8or16: Uint8Array | Uint16Array, w: number, h: number, s: RenderSettings): Promise<Uint8Array | Blob> {
@@ -187,19 +233,20 @@ async function encodeImage(pixels8or16: Uint8Array | Uint16Array, w: number, h: 
   return canvas.convertToBlob({ type: s.format === 'jpg' ? 'image/jpeg' : 'image/webp', quality: s.quality });
 }
 
-/** Which renders a pass list needs: beauty (also serves alpha matte), one per layer for 'layers'. */
-function renderPlan(s: RenderSettings, doc: PDDocument, warnings: string[]): { pass: PassId | string; overrides: Overrides; outputs: ('beauty' | 'alpha')[] }[] {
-  const plan: { pass: PassId | string; overrides: Overrides; outputs: ('beauty' | 'alpha')[] }[] = [];
+type PlanOutput = 'beauty' | 'alpha' | 'depth' | 'strokeId';
+
+/**
+ * Which renders a pass list needs: beauty (also serves alpha matte, depth and stroke id, which the engine
+ * draws in the same call), one per layer for 'layers'.
+ */
+function renderPlan(s: RenderSettings, doc: PDDocument): { pass: PassId | string; overrides: Overrides; outputs: PlanOutput[] }[] {
+  const plan: { pass: PassId | string; overrides: Overrides; outputs: PlanOutput[] }[] = [];
   const passes = s.renderPasses.length ? s.renderPasses : ['beauty' as PassId];
-  const outs: ('beauty' | 'alpha')[] = [];
-  if (passes.includes('beauty')) outs.push('beauty');
-  if (passes.includes('alpha')) outs.push('alpha');
+  const outs: PlanOutput[] = [];
+  for (const p of ['beauty', 'alpha', 'depth', 'strokeId'] as const) if (passes.includes(p)) outs.push(p);
   if (outs.length) plan.push({ pass: 'beauty', overrides: { background: s.background }, outputs: outs });
   if (passes.includes('layers')) {
     for (const l of doc.layers) if (l.visible !== false) plan.push({ pass: `layer-${safeFilePart(l.name || l.id)}`, overrides: { background: false, soloLayer: l.id }, outputs: ['beauty'] });
-  }
-  for (const p of ['depth', 'strokeId'] as PassId[]) {
-    if (passes.includes(p)) warnings.push(`The ${p === 'depth' ? 'depth' : 'stroke id'} pass is not available yet (the engine does not expose it); skipped.`);
   }
   return plan;
 }
@@ -212,7 +259,8 @@ export async function runRender(d: RunDeps): Promise<RunResult> {
   const done: number[] = [];
   const project = safeFilePart(projectBaseName(doc));
   const bits: 8 | 16 = s.format === 'png16' ? 16 : 8;
-  const plan = renderPlan(s, doc, warnings);
+  const plan = renderPlan(s, doc);
+  let depthRangeNoted = false;
   const wantVideo = s.output !== 'frames';
   const wantFrames = s.output !== 'video';
   const useFfmpeg = wantVideo && (s.videoRoute === 'ffmpeg' || (s.videoRoute === 'auto' && sink.kind === 'helper' && !!d.helper?.ffmpeg));
@@ -243,8 +291,20 @@ export async function runRender(d: RunDeps): Promise<RunResult> {
       try {
         const cam = cameraName(doc, s.camera, frame);
         for (const p of plan) {
-          const r = await renderAccumulated(engine, doc, frame, s, p.overrides, control);
+          const r = await renderAccumulated(engine, doc, frame, s, p.overrides, control, { depth: p.outputs.includes('depth'), strokeId: p.outputs.includes('strokeId') });
           for (const out of p.outputs) {
+            if (out === 'depth' || out === 'strokeId') {
+              // packed 8-bit RGBA (engine passes/depthPack.ts), always lossless PNG
+              const px = out === 'depth' ? r.depth : r.strokeId;
+              if (!writeFrames || !px) continue;
+              const name = frameFileName({ ...s, format: 'png8' }, { project, camera: cam, pass: out === 'depth' ? 'depth' : 'strokeid', frame });
+              await sink.write(name, await encodePngAsync(r.width, r.height, px));
+              if (out === 'depth' && r.depthRange && !depthRangeNoted) {
+                depthRangeNoted = true;
+                warnings.push(`Depth pass: linear depth ${r.depthRange[0].toFixed(2)}..${r.depthRange[1].toFixed(2)} units packed as 16 bits in R (coarse) + G (fine), white = near; B = coverage.`);
+              }
+              continue;
+            }
             const passName = out === 'alpha' ? 'alpha' : String(p.pass);
             if (writeFrames) {
               const px = out === 'alpha' ? r.acc.alphaMatte(bits) : r.acc.output({ bits, alpha: s.alpha, over: s.format === 'jpg' ? bg : null });

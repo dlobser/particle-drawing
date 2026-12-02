@@ -167,6 +167,22 @@ export function sampleTimes(frame: number, s: Pick<RenderSettings, 'motionBlur' 
   return out;
 }
 
+/**
+ * One engine render per output frame with the engine's native accumulation: motion-blur sub-frames x
+ * accumulation passes become N engine passes spread over the shutter, each with its own seed and
+ * sub-pixel jitter (engine accumulate/settings.ts). The engine puts pass k at `time + shutter x k / N`,
+ * so the base time is shifted to centre the samples on the frame: pass k lands at
+ * frame + shutter x ((k + 0.5) / N - 0.5), the same sub-frame times as `sampleTimes`.
+ */
+export function engineAccumulation(frame: number, s: Pick<RenderSettings, 'motionBlur' | 'shutterAngle' | 'subframes' | 'passes'>): { time: number; accumulation: { passes: number; spreadShutter: boolean; shutter: number } } {
+  const subs = s.motionBlur ? Math.max(1, Math.floor(s.subframes)) : 1;
+  const passes = Math.max(1, Math.min(4096, Math.floor(s.passes)));
+  const N = Math.min(4096, subs * passes);
+  const open = s.motionBlur ? Math.min(360, Math.max(0, s.shutterAngle)) / 360 : 0;
+  const time = open > 0 && N > 1 ? frame + open * (0.5 / N - 0.5) : frame;
+  return { time, accumulation: { passes: N, spreadShutter: open > 0 && N > 1, shutter: open } };
+}
+
 export function extensionFor(f: ImageFormat): string {
   return f === 'jpg' ? 'jpg' : f === 'webp' ? 'webp' : 'png';
 }

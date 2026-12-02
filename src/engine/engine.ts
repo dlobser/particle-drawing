@@ -102,6 +102,10 @@ export interface RenderOptions {
    * encoding in passes/depthPack.ts). Used by the Forge node and exports.
    */
   aux?: AuxPassTargets;
+  /** Final-render quality: dot density multiplier (particle counts x this). Default 1. */
+  densityScale?: number;
+  /** Final-render quality: ribbon tessellation multiplier (station density x this). Default 1. */
+  tessellation?: number;
 }
 
 export interface FrameStats {
@@ -510,6 +514,7 @@ class WebGpuEngine implements Engine {
     const height = opts.target?.height ?? this.canvas.height;
     if (!doc || width < 1 || height < 1) return this.stats;
     const isCanvas = !opts.target;
+    this.quality = { densityScale: Math.max(0.01, opts.densityScale ?? 1), tessellation: Math.max(0.01, opts.tessellation ?? 1) };
     const final = opts.final === true;
     const settingsRec = (s: EvaluatedScene) => s.settings as unknown as Record<string, unknown>;
     const timed = isCanvas && this.gpuTimer ? this.gpuTimer.begin() : false;
@@ -856,7 +861,7 @@ class WebGpuEngine implements Engine {
   }
 
   private prepareContent(doc: PDDocument, c: Content, time: number) {
-    const info: FrameInfo = { doc, scene: c.scene, time, frame: c.scene.frame, vp: c.vp, size: c.size };
+    const info: FrameInfo = { doc, scene: c.scene, time, frame: c.scene.frame, vp: c.vp, size: c.size, ...this.quality };
     for (const [type, r] of this.renderers) r.prepare(c.byType.get(type) ?? [], info);
     this.uploadShared();
   }
@@ -1502,6 +1507,8 @@ class WebGpuEngine implements Engine {
   // automatic image cache (tilecache/deps.ts explains the design)
 
   private imageCacheOn = false;
+  /** Render quality multipliers of the frame being rendered (RenderOptions densityScale / tessellation). */
+  private quality = { densityScale: 1, tessellation: 1 };
   /** Last canvas camera / 2D view change (navigation); manipulator edits only set lastMotion. */
   private lastViewMotion = -1e9;
   private cacheStats: ImageCacheStats | undefined;

@@ -73,7 +73,7 @@ export function buildStations(inp: StationInput): number[] {
   const L = Math.max(0, inp.length);
   const [r0, r1] = inp.range ?? [0, L];
   const s0 = Math.max(0, Math.min(L, r0)), s1 = Math.max(s0, Math.min(L, r1));
-  const detail = Math.min(4, Math.max(0.1, inp.tess.detail || 1));
+  const detail = Math.min(16, Math.max(0.1, inp.tess.detail || 1)); // global detail (0.1..4) x render tessellation multiplier
   let full: number[];
   if (L <= 1e-6) return [s0, s1];
   if (inp.tess.mode === 'spacing') {

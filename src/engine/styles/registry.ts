@@ -76,6 +76,10 @@ export interface FrameInfo {
   /** Camera and canvas of the frame being prepared (tessellation, fill estimates). */
   vp?: ViewProjection;
   size?: FrameSize;
+  /** Final-render dot density multiplier (RenderOptions.densityScale; default 1). */
+  densityScale?: number;
+  /** Final-render ribbon tessellation multiplier (RenderOptions.tessellation; default 1). */
+  tessellation?: number;
 }
 
 export interface StyleRenderer {
