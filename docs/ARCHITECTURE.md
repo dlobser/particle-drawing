@@ -323,6 +323,8 @@ registerModifier({
 * `wgsl`: a function composed into the particle vertex stage, called per dot with the surface-local
   position and a `DotContext` (u, s, time, frame, stroke/dot index, rand, tangent, side, normal).
   Composed once at engine creation. Per-stroke parameters: `ctx.pslot` indexes `strokeParams` (below).
+  It runs in the particle dot pre-pass (compute, `dotpass/dotShader.ts`), and **must return p unchanged for
+  `ctx.pslot == 0`** (the defaults slot): strokes without a parameter slot use a pre-pass variant without hooks.
 * `timeDependent`: otherwise a stroke is only re-baked when a command touches it.
 
 ### 8. Importers / exporters (`src/io/*.io.ts`)
@@ -408,7 +410,8 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   only expands the quad (`F.proj * (centre + corner * axes)`, the same arithmetic as before: pixel hashes
   are unchanged). Hidden / faded / off-screen dots get colour.a < 0 and collapse; no compaction, so dot
   order and blending stay deterministic. `particlePath.mode = 'vertex'` switches back (A/B checks); the
-  vertex path is also used when the dot buffer would exceed the storage binding limit. Every prepare that
+  vertex path is also used when the dot buffer would exceed the storage binding limit. Two compute variants: 'plain'
+  (no modifier hooks) for records with parameter slot 0 and 'full' for the rest, dispatched over its instance range. Every prepare that
   draws particles must call the style's `compute` after the frame uniform write (the engine's
   `encodeCompute` does, in every path).
 * **Automatic image cache** (`tilecache/`, `engine.resolveImageCache`): canvas renders (not final, not
