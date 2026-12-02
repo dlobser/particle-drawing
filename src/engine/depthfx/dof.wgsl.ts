@@ -47,7 +47,10 @@ fn pdDof(p: vec3f, c: DotContext) -> vec3f {
   let viewDepth = max(0.0, dot(pw - strokeParams[g].v[6].xyz, strokeParams[g].v[7].xyz));
   let amp = min(amount * falloff, G2.w) * viewDepth / max(G3.y, 1e-6);
   if (amp <= 0.0) { return p; }
-  var n = pdDofNoise(strokes[c.strokeIndex].seed, c.dotIndex, h.z);
+  // the accumulation pass seed re-rolls the spread every pass (spec): with the stroke seed alone every
+  // dot kept its offset while its position along the line moved, so passes drew streaks along the line
+  let rec = strokes[c.strokeIndex];
+  var n = pdDofNoise(rec.seed ^ recPassSeed(rec), c.dotIndex, h.z);
   var offs: vec3f;
   if (G3.z > 0.5) {
     var d = n.xy;
