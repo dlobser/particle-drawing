@@ -810,6 +810,17 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   **Not wired into renderFrame yet**: it needs the per-layer render targets (rendering wave). Wiring: after a
   layer with `feedbackSettings(layer)` renders into its target, run the planned steps and composite the
   returned texture instead of the layer texture.
+* **Activity** (`core/effects/activity.ts`, props `activity.props.ts`, group "Active"): `enabled` (keyable, stepped),
+  `activeStart` / `activeEnd` (inclusive frames, -1 = project start / end, follows the project length), `fadeIn` / `fadeOut`
+  (frames, linear). `activityAt(readActivity(obj, owner, prefix), t, frames)` -> `{ factor, state, reason }`; applied in
+  `prepareForces` (factor 0 = not prepared, else strength x factor), `sceneFluids` (fluid strength) and `feedbackSettings(layer, t,
+  frames)` (decay). Editor model `editor/effects/effects.ts` (`effectEntries`, `effectStatus` with the reason, `setActivity`,
+  `toggleEffectEnabled`), lanes `frames/EffectsLanes.tsx` (Frames tab, below the layers), `effects/StatusBadge.tsx`; the Dope
+  sheet adds a closed "Effects reaching this stroke" row (`RowOptions.effectsFor`).
+* **Time dependence for caches** (`tilecache/timeDependence.ts` `strokeTimeDependence`): the image cache run keys and bake image
+  keys include the frame only when the picture changes with `F.time` by itself (Look grain / flipbooks, moving dashes, parameter
+  extensions whose `timeDependent?(stroke)` says so; forces: `particleForcesTimeDependent` = a time term or a moving timing ramp).
+  Everything else reaches the GPU through hashed data. A static force keeps strokes cacheable across frames.
 * Editor: Forces panel (list, add by type, reach, settings, follow, fields), Effects panel, Echo panel,
   tools `force` (Shift+F: place, drag to move, Alt+drag radius, Bind To pick) and `fieldPaint` (Shift+V),
   Forces menu. Viewport guides via `paneOverlayHooks` (`viewport3d/overlay.ts`).

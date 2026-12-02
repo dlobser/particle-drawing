@@ -342,3 +342,11 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   with Passes = 1 the progressive viewport has nothing to add. Final quality and the panel's density x add dots at the
   same ink (finer grain, same tone) instead of brightening the render. Built-in sprite mips are box-filtered so ink does
   not change with output resolution.
+- **(Effects over time)** Extending the project holds each layer's last drawing that reached the old end to the new end
+  and moves an out mark on the old last frame (`extendToProjectEnd`, `extendedRangeOut`); shortening changes nothing.
+  Effect activity: `enabled` (keyable; boolean tracks now evaluate stepped and as booleans, they were 0/1 numbers and a
+  keyed "off" never switched anything off), `activeStart` / `activeEnd` (-1 = project start / end, read live) and
+  `fadeIn` / `fadeOut` (frames, linear) on forces, fluids and feedback trails, multiplied into strength (feedback: decay).
+  Echo has no activity yet. "Changes with time by itself" is one function (`tilecache/timeDependence.ts`) for the image
+  cache and bake image keys; parameter extensions answer through `timeDependent?(stroke)` (forces: time term or moving
+  ramp; others: always). The bake cache still re-bakes every stroke a force reaches every frame (safe, not minimal).
