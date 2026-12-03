@@ -18,6 +18,7 @@
 import { lookIsTimeVarying, strokeIsTimeVarying } from '../bakeimage/records';
 import { NEVER } from '../forces/age';
 import { FLOW_KINDS, FORCE_KINDS, R_DELAY, R_KIND, R_P, R_RISE, R_TIMING, type ForceKind } from '../forces/record';
+import { shapeRangeActive } from '../../core/tween/shapeKeys';
 import type { Look, Stroke } from '../../core/types';
 
 /** Particle-stage force record (packed, record.ts) as the shader sees it. */
@@ -84,6 +85,14 @@ export function particleForcesTimeDependent(forces: readonly ForceRecordLike[], 
 export interface TimeDependenceInput {
   look: Look | undefined;
   stroke: Stroke;
+  /**
+   * Frame time. Shape keys (core/tween/shapeKeys.ts; the evaluated copy carries `__shapeRange` = first and
+   * last key time) reach the GPU through the baked samples (hashed), so they never need the frame in the key
+   * for correctness; strictly between the first and last key the stroke is still reported frame-dependent
+   * (it changes every frame anyway: one image per frame), and outside that range the held shape keeps
+   * reusing its cached image.
+   */
+  time?: number;
   /** Parameter extensions that give the stroke a slot this frame (reveal/table.ts); no `timeDependent` = always. */
   extensions: readonly { id: string; timeDependent?(stroke: Stroke): boolean }[];
 }
@@ -100,5 +109,6 @@ export function strokeTimeDependence(i: TimeDependenceInput): TimeDependence {
   if (lookIsTimeVarying(i.look)) reasons.push('look');
   if (strokeIsTimeVarying(i.stroke)) reasons.push('dashes');
   for (const e of i.extensions) if (!e.timeDependent || e.timeDependent(i.stroke)) reasons.push(e.id);
+  if (i.time !== undefined && shapeRangeActive(i.stroke.__shapeRange, i.time)) reasons.push('shape keys');
   return { frameDependent: reasons.length > 0, reasons };
 }

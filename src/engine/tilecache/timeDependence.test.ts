@@ -29,6 +29,17 @@ describe('strokeTimeDependence', () => {
     expect(dep({})).toBe(false);
   });
 
+  it('shape keys: frame-dependent only strictly between the first and the last key', () => {
+    const keyed = { ...stroke, __shapeRange: [6, 20] } as Stroke;
+    const at = (time: number) => strokeTimeDependence({ look: holdLook, stroke: keyed, extensions: [], time }).frameDependent;
+    expect(at(0)).toBe(false);
+    expect(at(6)).toBe(false);
+    expect(at(12)).toBe(true);
+    expect(at(19.5)).toBe(true);
+    expect(at(20)).toBe(false);
+    expect(at(80)).toBe(false);
+  });
+
   it('a static force (speed 0, origin timing) keeps the stroke cacheable across frames', () => {
     expect(dep({ particleForces: [force({ kind: 'noise', strength: 25, speed: 0 })] })).toBe(false);
     expect(dep({ particleForces: [force({ kind: 'gravity', strength: 40 })] })).toBe(false);

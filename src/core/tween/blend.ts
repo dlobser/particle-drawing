@@ -43,7 +43,7 @@ export interface ChainNode {
 
 const shapeCache = new WeakMap<object, { sig: number; samples: ShapeSamples; anchors: number }>();
 
-function curveSignature(c: StrokeCurve): number {
+export function curveSignature(c: StrokeCurve): number {
   let h = c.points.length * 31 + (c.closed ? 7 : 3);
   const p = c.points;
   for (let i = 0; i < p.length; i++) h = (h * 1.0000001 + p[i] * (1 + (i % 17))) % 1e12;

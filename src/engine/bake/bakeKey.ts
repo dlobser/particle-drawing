@@ -14,7 +14,8 @@ export const NON_BAKE_FIELDS = new Set(['transform', 'reveal', 'dash', 'visible'
 
 export function isBakeAffectingPath(path: string): boolean {
   const head = path.split('.')[0];
-  return !NON_BAKE_FIELDS.has(head);
+  // shape keys (`shape` track) re-bake through the evaluated stroke's `__bakeKey` (hash of the shape)
+  return !NON_BAKE_FIELDS.has(head) && path !== 'shape';
 }
 
 const pathCache = new WeakMap<object, Map<Id, string[]>>();

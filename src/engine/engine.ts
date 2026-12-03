@@ -1352,8 +1352,8 @@ class WebGpuEngine implements Engine {
    * dashes, parameter extensions that say so (forces: a time term or a moving ramp). Needs the stroke's bake
    * cache entry for this frame first (the force modifier records the forces reaching it).
    */
-  private timeDependence(es: EvaluatedStroke, look: Look | undefined) {
-    return strokeTimeDependence({ look, stroke: es.stroke, extensions: paramExtensions.filter((e) => e.needsSlot(es.stroke)) });
+  private timeDependence(es: EvaluatedStroke, look: Look | undefined, time?: number) {
+    return strokeTimeDependence({ look, stroke: es.stroke, extensions: paramExtensions.filter((e) => e.needsSlot(es.stroke)), time });
   }
 
   /** Key of everything a bake image depends on. */
@@ -1365,7 +1365,7 @@ class WebGpuEngine implements Engine {
     for (const es of covered) {
       const e = this.cache.get(es, ctx);
       const look = this.resolveLook(doc, scene, es);
-      if (this.timeDependence(es, look).frameDependent) varying = true;
+      if (this.timeDependence(es, look, scene.time).frameDependent) varying = true;
       s += `${es.stroke.id}:${e.version}:${e.fingerprint}:${look?.id}:${Array.from(es.model as Float32Array, (x) => x.toPrecision(6)).join(',')}:${JSON.stringify(es.stroke.reveal ?? null)}:${JSON.stringify(es.stroke.dash ?? null)};`;
     }
     if (varying) s += `|f${scene.time}`;
@@ -1839,7 +1839,7 @@ class WebGpuEngine implements Engine {
           ? planDots({ length: entry.baked.length, meanWidth: entry.baked.meanWidth, meanDensity: entry.baked.meanDensity, lodScale: 1 } as StyleItem, st).count * models.length
           : entry.baked.count * 8 * models.length;
       }
-      const frameDependent = this.timeDependence(es, look).frameDependent;
+      const frameDependent = this.timeDependence(es, look, scene.time).frameDependent;
       if (frameDependent) h.num(scene.time);
       const L = es.layer as unknown as Record<string, unknown>;
       if (Number(L.opacity ?? 1) < 0.9999 || blendName(L.blend) !== 'normal') layerFlags.set(es.layerIndex, { isolated: true });

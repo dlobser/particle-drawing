@@ -11,6 +11,7 @@ import { resolveProperty } from '../core/properties/resolve';
 import { setByPath, clone, getByPath } from '../core/path';
 import { evaluateDrivers, hasChannelScale, scaledChannels } from '../core/drivers';
 import { SETTINGS_ID, type CameraNode, type Id, type Layer, type Look, type PDDocument, type SceneNode, type Settings, type Stroke } from '../core/types';
+import { applyShapeKeys, isShapeTrack, shapeTrackLive, SHAPE_PATH, type ShapeData } from '../core/tween/shapeKeys';
 import { activeRenderCameraId } from './scene/cameras';
 import { evaluateHierarchy } from './scene/hierarchy';
 
@@ -91,6 +92,7 @@ function applyTracks(doc: PDDocument, time: number) {
   const solo = doc.tracks.some((t) => t.solo === true);
   for (const track of doc.tracks) {
     if (!track.keys.length || track.mute === true || (solo && track.solo !== true)) continue;
+    if (isShapeTrack(track)) continue; // shape keys: applyShapeTracks
     const value = isBooleanTrack(doc, track) ? steppedBoolean(track, time) : evaluateTrackObject(track as TrackLike, time);
     if (value === undefined) continue;
     if (track.target === SETTINGS_ID) {
@@ -121,6 +123,27 @@ function applyTracks(doc: PDDocument, time: number) {
     }
   }
   return { copies, settings };
+}
+
+/**
+ * Shape keys (core/tween/shapeKeys.ts): a stroke with a `shape` track gets a copy whose curve, channels,
+ * colour and dot width are the keyed shape at `time` (or its pending, not-yet-keyed shape: the editor's
+ * evaluation override on path `shape` at that frame). Runs after tracks and before drivers, so channel
+ * multipliers apply to the evaluated channels. `__bakeKey` = hash of the shape: re-bakes only when it changes
+ * (outside the key range the shape holds and the bake / cached images are reused).
+ */
+function applyShapeTracks(doc: PDDocument, time: number, copies: Map<Id, Record<string, unknown>>) {
+  for (const track of doc.tracks) {
+    if (!isShapeTrack(track) || !track.keys.length || !shapeTrackLive(doc, track)) continue;
+    const original = findById<Stroke>(doc, track.target);
+    if (!original || !original.curve) continue;
+    let copy = copies.get(track.target) as Stroke | undefined;
+    const pending = copy?.[SHAPE_PATH] as ShapeData | undefined;
+    if (!copy) copy = clone(original);
+    delete copy[SHAPE_PATH];
+    const out = applyShapeKeys(copy, track, time, pending && typeof pending === 'object' ? pending : undefined);
+    copies.set(track.target, out as unknown as Record<string, unknown>);
+  }
 }
 
 /** Progress (0..1) of member i of n for a sequence head h with overlap o (0 = one after another). */
@@ -206,6 +229,7 @@ function applyDriverStacks(doc: PDDocument, time: number, copies: Map<Id, Record
 export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
   const keyed = applyTracks(doc, time);
   const copies = keyed.copies;
+  applyShapeTracks(doc, time, copies);
   const settings = applyDriverStacks(doc, time, copies, keyed.settings);
   applyGroupReveal(doc, copies);
   const pick = <T>(o: T & { id: Id }): T => (copies.get(o.id) as T | undefined) ?? o;

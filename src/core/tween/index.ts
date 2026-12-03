@@ -3,3 +3,4 @@ export * from './types';
 export * from './pairs';
 export * from './blend';
 export * from './evaluate';
+export * from './shapeKeys';
