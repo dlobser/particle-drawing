@@ -32,6 +32,8 @@ interface Active {
   brush: Brush;
   /** Local units per canvas px at the stroke start (fit tolerance). */
   perPx: number;
+  /** Surface units per brush unit where the stroke started (1 on the home plane). */
+  unitScale: number;
   /** Last few accepted pen positions (canvas px), for the predicted tip's direction. */
   recent: [number, number][];
 }
@@ -135,6 +137,8 @@ function commit(ctx: ToolContext, a: Active, brush: Brush, look: ReturnType<type
     channels: res.channels,
     // reference width for the dot spacing: the same rule as the live stroke (engine liveDotSpacingFor)
     dotWidth: a.brush.width,
+    // so the dot count matches the same brush on the home plane, whatever the surface's scale or distance
+    ...(Math.abs(a.unitScale - 1) > 1e-6 ? { unitScale: Math.round(a.unitScale * 1e6) / 1e6 } : {}),
   };
   // surface normal per anchor, surface-local (spec "space": stored with the stroke)
   stroke.normals = surfaceNormals(a.surfaceId, stroke.curve.points);
@@ -168,7 +172,7 @@ registerTool({
     const seed = newSeed();
     const look = activeLook();
     const home = activeDrawing();
-    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx, recent: [] };
+    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx, recent: [], unitScale: scales.width };
     runBrushHooks((h) => h.begin?.({ brush, surfaceId, seed }));
     penFilter.begin();
     ctx.engine?.live.begin({
@@ -178,6 +182,7 @@ registerTool({
       color: hookLiveColor() ?? [...brush.color],
       seed,
       baseWidth: brush.width,
+      unitScale: scales.width,
       // about one canvas pixel: the live stroke trails the pen by at most this (bake/live.ts)
       spacing: scales.perCanvasPx,
     });

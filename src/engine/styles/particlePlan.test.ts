@@ -7,6 +7,17 @@ describe('brush stroke dot spacing (live = committed)', () => {
   const look = { styles: [style] };
   const item = { strokeId: 'k', seed: 1, layerIndex: 0, sampleOffset: 0, sampleCount: 10, length: 200, meanWidth: 7, meanDensity: 0.8, style, lookId: 'l', model: mat4.create() };
 
+  it('a surface whose units differ from brush units gets the same number of dots (spacing x k squared)', () => {
+    // brush width 10 over a 200-unit gesture on the home plane
+    const home = planDots({ ...item, length: 200, liveDotSpacing: liveDotSpacingFor(look, 10) }, style);
+    for (const k of [0.25, 0.5, 2]) {
+      // the same gesture on a surface with k surface units per brush unit: length and width both scale by k
+      const sp = liveDotSpacingFor(look, 10 * k) * k * k;
+      const on = planDots({ ...item, length: 200 * k, liveDotSpacing: sp }, style);
+      expect(Math.abs(on.count - home.count)).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('spacing = 1 / (density x reference width), independent of the mean width', () => {
     const sp = liveDotSpacingFor(look, 10);
     expect(sp).toBeCloseTo(0.2);

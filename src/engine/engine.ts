@@ -175,6 +175,8 @@ export interface LiveStrokeParams {
   seed: number;
   /** Width used to fix the live dot spacing (usually the brush base width). */
   baseWidth: number;
+  /** Surface units per brush unit (1 on the home plane): keeps the dot count the same on any surface. */
+  unitScale?: number;
   /** Live sample spacing in surface units (about one canvas pixel; default the bake spacing). */
   spacing?: number;
 }
@@ -787,7 +789,11 @@ class WebGpuEngine implements Engine {
     const lookSeed = Number(readParam(L, 'look', 'accumulation.seed') ?? 0) >>> 0;
     // strokes drawn with the brush keep the live stroke's dot spacing, so pen-up does not re-lay out dots
     const dotWidth = Number(es.stroke.dotWidth);
-    const dotSpacing = dotWidth > 0 ? liveDotSpacingFor(look, dotWidth) : undefined;
+    // dotWidth is in surface units; on a surface whose units differ from brush units by k (a scaled model, a
+    // nearer or farther page in screen-width mode) the spacing scales by k squared, so the stroke gets the
+    // dots the same brush would lay on the home plane
+    const k = Number(es.stroke.unitScale) > 0 ? Number(es.stroke.unitScale) : 1;
+    const dotSpacing = dotWidth > 0 ? liveDotSpacingFor(look, dotWidth) * k * k : undefined;
     for (const style of look.styles) {
       if (!this.styleUsable(style)) continue;
       const blend = blendName(readParam<string>(style, `style:${style.type}`, 'blend'));
@@ -887,7 +893,7 @@ class WebGpuEngine implements Engine {
             style,
             lookId: look.id,
             model: m as Float32Array,
-            liveDotSpacing: liveDotSpacingFor(look, live.params.baseWidth),
+            liveDotSpacing: liveDotSpacingFor(look, live.params.baseWidth) * (live.params.unitScale && live.params.unitScale > 0 ? live.params.unitScale ** 2 : 1),
             paramSlot,
             lodScale: o.lod,
             bakedData: b.data,
