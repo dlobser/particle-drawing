@@ -46,13 +46,13 @@ function RunBox({ node }: { node: SceneNode }) {
         <Row label="Status"><span className="pd-muted">Not simulated</span></Row>
       )}
       {mine && run ? (
-        <div className="pd-row">
+        <div className="pd-flow">
           <progress max={run.total} value={run.done} style={{ flex: 1 }} />
           <span className="pd-muted">frame {run.frame}</span>
           <Btn onClick={cancelFluidSim}>Cancel</Btn>
         </div>
       ) : (
-        <div className="pd-row" style={{ gap: 4, flexWrap: 'wrap' }}>
+        <div className="pd-flow">
           <Btn onClick={() => void runFluidSim(node.id)} disabled={!!run} title={`Simulate frames ${plan.start}-${plan.end} and store ${formatBytes(plan.bytes)}`}>
             {meta ? (stale !== null ? 'Re-run sim' : 'Run sim again') : 'Run sim'}
           </Btn>
@@ -77,7 +77,7 @@ function Marking() {
   return (
     <div>
       <div className="pd-group">Mark selected strokes</div>
-      <div className="pd-row" style={{ gap: 4, flexWrap: 'wrap' }}>
+      <div className="pd-flow">
         <Btn onClick={() => markStrokes(ids, 'emitter')} disabled={!ids.length} title="Pushes flow along / sideways / outward from the line">Emitter</Btn>
         <Btn onClick={() => markStrokes(ids, 'wall')} disabled={!ids.length} title="Flow cannot pass through the line (its width)">Wall</Btn>
         <Btn onClick={() => markStrokes(ids, 'none')} disabled={!ids.length} title="Unmarked strokes are carried by the flow">Carried</Btn>
@@ -112,7 +112,7 @@ function FluidPanel() {
   const parent = node?.parent ? docStore.doc.nodes.find((n) => n.id === node.parent) : undefined;
   return (
     <div>
-      <div className="pd-row" style={{ gap: 4, flexWrap: 'wrap' }}>
+      <div className="pd-flow">
         <Btn onClick={() => addFluidToPlane()} title="Fluid over the project frame on the active plane">Add to plane</Btn>
         <Btn onClick={() => addFluidToSelection()} disabled={!useEditor.getState().selection.length} title="Fluid on the selection's plane, in a padded box around it">Add to selection</Btn>
         <label style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
@@ -133,7 +133,7 @@ function FluidPanel() {
             <Select<'plane' | 'scene'> value={parent ? 'plane' : 'scene'} options={[['plane', `Strokes on its plane`], ['scene', 'Whole scene']]}
               onChange={(v) => setForceScope(node.id, v === 'plane' ? { kind: 'node', id: String(node.surface) } : { kind: 'global' })} />
           </Row>
-          <div className="pd-row" style={{ gap: 4, flexWrap: 'wrap' }}>
+          <div className="pd-flow">
             <Btn active={previewing && ui.fieldDisplay === 'arrows'} disabled={!node.sim}
               onClick={() => ui.set({ activeField: (node.field as string) ?? null, fieldDisplay: previewing && ui.fieldDisplay === 'arrows' ? 'off' : 'arrows' })}>Arrows</Btn>
             <Btn active={previewing && ui.fieldDisplay === 'streamlines'} disabled={!node.sim}

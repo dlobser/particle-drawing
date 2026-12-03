@@ -105,6 +105,12 @@ button, input, select { font: inherit; color: inherit; }
 .pd-label { color: var(--pd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-value { min-width: 0; }
 .pd-buttons { display: flex; gap: 4px; }
+/* A row of buttons and notes that wraps to the next line instead of squeezing (pd-row is a fixed
+   label / value / key grid and must not hold loose buttons). */
+.pd-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 28px; min-width: 0; }
+.pd-flow > * { min-width: 0; }
+.pd-flow > .pd-btn { flex: none; white-space: nowrap; }
+.pd-flow > progress { flex: 1 1 120px; }
 .pd-number { display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 8px; background: var(--pd-bg); border: 1px solid var(--pd-border); border-radius: 4px; cursor: ew-resize; font-variant-numeric: tabular-nums; }
 .pd-number:hover { border-color: var(--pd-accent); }
 .pd-number-edit { width: 100%; cursor: text; outline: none; border-color: var(--pd-accent); }
