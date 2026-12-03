@@ -19,6 +19,8 @@ registerProperties([
   p('strength', 'Strength', 'number', 1, 'Effect', { softMin: 0, softMax: 2, keyable: true, description: '1 = ink goes exactly where the flow carries it.' }),
   p('strokeMul', 'Stroke amount', 'number', 1, 'Effect', { softMin: 0, softMax: 2, keyable: true }),
   p('particleMul', 'Particle amount', 'number', 1, 'Effect', { softMin: 0, softMax: 2, keyable: true }),
+  p('particleSpread', 'Particle spread', 'number', 0.5, 'Effect', { min: 0, max: 1, step: 0.01, keyable: true, description: 'Particles target: each dot is carried a different fraction of the way (0 = all dots move together like the line, 1 = from not at all to all the way), so the line smears out along the flow.' }),
+  p('particleDiffuse', 'Particle diffusion', 'number', 0.2, 'Effect', { min: 0, softMax: 1, step: 0.01, keyable: true, description: 'Particles target: each dot also strays sideways by this fraction of how far it has been carried, so the ink breaks up into a cloud.' }),
   p('falloff', 'Edge falloff', 'enum', 'smooth', 'Effect', { options: opts(['none', 'None'], ['linear', 'Linear'], ['smooth', 'Smooth']) }),
   p('falloffWidth', 'Falloff width', 'number', 0.1, 'Effect', { min: 0, max: 0.5, description: 'Fraction of the domain over which the effect fades out at its edges.' }),
   p('timing', 'Timing', 'enum', 'afterDrawn', 'Effect', { options: opts(['origin', 'Present from the start'], ['afterDrawn', 'After drawn (lands, then drifts)']) }),

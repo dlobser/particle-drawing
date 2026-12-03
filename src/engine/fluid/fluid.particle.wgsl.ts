@@ -88,7 +88,17 @@ fn pdFluid(p: vec3f, c: DotContext) -> vec3f {
   }
   let g2 = vec2f((q.x / W + 0.5) * f32(pw), (q.y / H + 0.5) * f32(ph));
   q = q + pdFlMap(base, 0u, pw, ph, g2.x, g2.y);
-  let delta = (q - d) * wgt;
+  var delta = (q - d) * wgt;
+  // Per-dot variation, so "particles" does not just look like the line bending: every dot is carried a
+  // different fraction of the way, and strays sideways in proportion to how far it has been carried.
+  let s5 = strokeParams[ps].v[5];
+  if (s5.x > 0.0 || s5.y > 0.0) {
+    let rr = rand4(hash2(strokes[c.strokeIndex].seed, 0xf1d5u), c.dotIndex);
+    let carried = length(delta);
+    delta = delta * (1.0 - s5.x * rr.x);
+    let a = rr.y * 6.2831853;
+    delta = delta + vec2f(cos(a), sin(a)) * sqrt(rr.z) * s5.y * carried;
+  }
   let dw = (wm * vec4f(delta, 0.0, 0.0)).xyz;
   let m3 = mat3x3f(c.model[0].xyz, c.model[1].xyz, c.model[2].xyz);
   return p + pdFlInv3(m3) * dw;

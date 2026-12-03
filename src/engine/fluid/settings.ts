@@ -15,6 +15,8 @@ export interface FluidSettings {
   strength: number;
   strokeMul: number;
   particleMul: number;
+  particleSpread: number;
+  particleDiffuse: number;
   falloff: 'none' | 'linear' | 'smooth';
   falloffWidth: number;
   timing: 'origin' | 'afterDrawn';
@@ -53,6 +55,8 @@ export function fluidSettings(n: SceneNode, doc?: PDDocument): FluidSettings {
     strength: num(n, 'strength'),
     strokeMul: num(n, 'strokeMul'),
     particleMul: num(n, 'particleMul'),
+    particleSpread: Math.max(0, Math.min(1, num(n, 'particleSpread'))),
+    particleDiffuse: Math.max(0, num(n, 'particleDiffuse')),
     falloff: (String(rd(n, 'falloff') ?? 'smooth') as FluidSettings['falloff']),
     falloffWidth: Math.max(0, Math.min(0.5, num(n, 'falloffWidth'))),
     timing: rd(n, 'timing') === 'origin' ? 'origin' : 'afterDrawn',

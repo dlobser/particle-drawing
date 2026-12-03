@@ -11815,7 +11815,6 @@
     "wall",
     "whole",
     "width",
-    "wrap",
     "x",
     "x $",
     "zustand",
@@ -14142,26 +14141,16 @@
   },
   {
    "owner": "node:fluid",
-   "path": "falloff",
-   "label": "Edge falloff",
-   "type": "enum",
-   "default": "smooth",
-   "keyable": false,
-   "options": [
-    {
-     "value": "none",
-     "label": "None"
-    },
-    {
-     "value": "linear",
-     "label": "Linear"
-    },
-    {
-     "value": "smooth",
-     "label": "Smooth"
-    }
-   ],
-   "group": "Effect"
+   "path": "particleSpread",
+   "label": "Particle spread",
+   "type": "number",
+   "default": 0.5,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "group": "Effect",
+   "description": "Particles target: each dot is carried a different fraction of the way (0 = all dots move together like the line, 1 = from not at all to all the way), so the line smears out along the flow."
   },
   {
    "owner": "node:force",
@@ -14413,15 +14402,16 @@
   },
   {
    "owner": "node:fluid",
-   "path": "falloffWidth",
-   "label": "Falloff width",
+   "path": "particleDiffuse",
+   "label": "Particle diffusion",
    "type": "number",
-   "default": 0.1,
-   "keyable": false,
+   "default": 0.2,
+   "keyable": true,
    "min": 0,
-   "max": 0.5,
+   "softMax": 1,
+   "step": 0.01,
    "group": "Effect",
-   "description": "Fraction of the domain over which the effect fades out at its edges."
+   "description": "Particles target: each dot also strays sideways by this fraction of how far it has been carried, so the ink breaks up into a cloud."
   },
   {
    "owner": "node:force",
@@ -14640,19 +14630,23 @@
   },
   {
    "owner": "node:fluid",
-   "path": "timing",
-   "label": "Timing",
+   "path": "falloff",
+   "label": "Edge falloff",
    "type": "enum",
-   "default": "afterDrawn",
+   "default": "smooth",
    "keyable": false,
    "options": [
     {
-     "value": "origin",
-     "label": "Present from the start"
+     "value": "none",
+     "label": "None"
     },
     {
-     "value": "afterDrawn",
-     "label": "After drawn (lands, then drifts)"
+     "value": "linear",
+     "label": "Linear"
+    },
+    {
+     "value": "smooth",
+     "label": "Smooth"
     }
    ],
    "group": "Effect"
@@ -14822,26 +14816,15 @@
   },
   {
    "owner": "node:fluid",
-   "path": "affects.mode",
-   "label": "Affects",
-   "type": "enum",
-   "default": "all",
+   "path": "falloffWidth",
+   "label": "Falloff width",
+   "type": "number",
+   "default": 0.1,
    "keyable": false,
-   "options": [
-    {
-     "value": "all",
-     "label": "All in reach"
-    },
-    {
-     "value": "include",
-     "label": "Only listed"
-    },
-    {
-     "value": "exclude",
-     "label": "All except listed"
-    }
-   ],
-   "group": "Effect"
+   "min": 0,
+   "max": 0.5,
+   "group": "Effect",
+   "description": "Fraction of the domain over which the effect fades out at its edges."
   },
   {
    "owner": "node:force",
@@ -15028,13 +15011,22 @@
   },
   {
    "owner": "node:fluid",
-   "path": "carryMarked",
-   "label": "Carry emitters/walls",
-   "type": "boolean",
-   "default": false,
+   "path": "timing",
+   "label": "Timing",
+   "type": "enum",
+   "default": "afterDrawn",
    "keyable": false,
-   "group": "Effect",
-   "description": "Also move strokes marked as emitters or walls."
+   "options": [
+    {
+     "value": "origin",
+     "label": "Present from the start"
+    },
+    {
+     "value": "afterDrawn",
+     "label": "After drawn (lands, then drifts)"
+    }
+   ],
+   "group": "Effect"
   },
   {
    "owner": "node:force",
@@ -15178,15 +15170,26 @@
   },
   {
    "owner": "node:fluid",
-   "path": "resolution",
-   "label": "Resolution",
-   "type": "int",
-   "default": 256,
+   "path": "affects.mode",
+   "label": "Affects",
+   "type": "enum",
+   "default": "all",
    "keyable": false,
-   "min": 16,
-   "max": 1024,
-   "group": "Solver",
-   "description": "Cells along the longer side of the domain."
+   "options": [
+    {
+     "value": "all",
+     "label": "All in reach"
+    },
+    {
+     "value": "include",
+     "label": "Only listed"
+    },
+    {
+     "value": "exclude",
+     "label": "All except listed"
+    }
+   ],
+   "group": "Effect"
   },
   {
    "owner": "node:force",
@@ -15311,15 +15314,13 @@
   },
   {
    "owner": "node:fluid",
-   "path": "viscosity",
-   "label": "Viscosity",
-   "type": "number",
-   "default": 0,
-   "keyable": true,
-   "min": 0,
-   "softMax": 50,
-   "unit": "cells²/s",
-   "group": "Solver"
+   "path": "carryMarked",
+   "label": "Carry emitters/walls",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Effect",
+   "description": "Also move strokes marked as emitters or walls."
   },
   {
    "owner": "node:force",
@@ -15483,15 +15484,15 @@
   },
   {
    "owner": "node:fluid",
-   "path": "vorticity",
-   "label": "Vorticity",
-   "type": "number",
-   "default": 2,
-   "keyable": true,
-   "min": 0,
-   "softMax": 20,
+   "path": "resolution",
+   "label": "Resolution",
+   "type": "int",
+   "default": 256,
+   "keyable": false,
+   "min": 16,
+   "max": 1024,
    "group": "Solver",
-   "description": "Vorticity confinement: curl detail."
+   "description": "Cells along the longer side of the domain."
   },
   {
    "owner": "node:force",
@@ -15608,14 +15609,14 @@
   },
   {
    "owner": "node:fluid",
-   "path": "damping",
-   "label": "Damping",
+   "path": "viscosity",
+   "label": "Viscosity",
    "type": "number",
-   "default": 0.2,
+   "default": 0,
    "keyable": true,
    "min": 0,
-   "softMax": 5,
-   "unit": "1/s",
+   "softMax": 50,
+   "unit": "cells²/s",
    "group": "Solver"
   },
   {
@@ -15752,14 +15753,15 @@
   },
   {
    "owner": "node:fluid",
-   "path": "pressureIters",
-   "label": "Pressure iterations",
-   "type": "int",
-   "default": 40,
-   "keyable": false,
-   "min": 1,
-   "max": 400,
-   "group": "Solver"
+   "path": "vorticity",
+   "label": "Vorticity",
+   "type": "number",
+   "default": 2,
+   "keyable": true,
+   "min": 0,
+   "softMax": 20,
+   "group": "Solver",
+   "description": "Vorticity confinement: curl detail."
   },
   {
    "owner": "node:force",
@@ -15870,21 +15872,14 @@
   },
   {
    "owner": "node:fluid",
-   "path": "advection",
-   "label": "Advection",
-   "type": "enum",
-   "default": "semiLagrangian",
-   "keyable": false,
-   "options": [
-    {
-     "value": "semiLagrangian",
-     "label": "Semi-Lagrangian"
-    },
-    {
-     "value": "macCormack",
-     "label": "MacCormack"
-    }
-   ],
+   "path": "damping",
+   "label": "Damping",
+   "type": "number",
+   "default": 0.2,
+   "keyable": true,
+   "min": 0,
+   "softMax": 5,
+   "unit": "1/s",
    "group": "Solver"
   },
   {
@@ -15991,25 +15986,13 @@
   },
   {
    "owner": "node:fluid",
-   "path": "boundary",
-   "label": "Boundary",
-   "type": "enum",
-   "default": "closed",
+   "path": "pressureIters",
+   "label": "Pressure iterations",
+   "type": "int",
+   "default": 40,
    "keyable": false,
-   "options": [
-    {
-     "value": "closed",
-     "label": "Closed box"
-    },
-    {
-     "value": "open",
-     "label": "Open"
-    },
-    {
-     "value": "wrap",
-     "label": "Wrap"
-    }
-   ],
+   "min": 1,
+   "max": 400,
    "group": "Solver"
   },
   {
@@ -16132,14 +16115,21 @@
   },
   {
    "owner": "node:fluid",
-   "path": "emitterStrength",
-   "label": "Emitter strength",
-   "type": "number",
-   "default": 2000,
-   "keyable": true,
-   "min": 0,
-   "softMax": 4000,
-   "unit": "u/s²",
+   "path": "advection",
+   "label": "Advection",
+   "type": "enum",
+   "default": "semiLagrangian",
+   "keyable": false,
+   "options": [
+    {
+     "value": "semiLagrangian",
+     "label": "Semi-Lagrangian"
+    },
+    {
+     "value": "macCormack",
+     "label": "MacCormack"
+    }
+   ],
    "group": "Solver"
   },
   {
@@ -16232,16 +16222,26 @@
   },
   {
    "owner": "node:fluid",
-   "path": "buoyancy",
-   "label": "Buoyancy",
-   "type": "number",
-   "default": 0,
-   "keyable": true,
-   "softMin": -500,
-   "softMax": 500,
-   "unit": "u/s²",
-   "group": "Solver",
-   "description": "Push on emitted smoke along the gravity direction (negative = sinks)."
+   "path": "boundary",
+   "label": "Boundary",
+   "type": "enum",
+   "default": "closed",
+   "keyable": false,
+   "options": [
+    {
+     "value": "closed",
+     "label": "Closed box"
+    },
+    {
+     "value": "open",
+     "label": "Open"
+    },
+    {
+     "value": "wrap",
+     "label": "Wrap"
+    }
+   ],
+   "group": "Solver"
   },
   {
    "owner": "node:force",
@@ -16311,14 +16311,15 @@
   },
   {
    "owner": "node:fluid",
-   "path": "gravityAngle",
-   "label": "Gravity direction",
+   "path": "emitterStrength",
+   "label": "Emitter strength",
    "type": "number",
-   "default": 90,
-   "keyable": false,
-   "unit": "°",
-   "group": "Solver",
-   "description": "Direction smoke rises, in the plane (90 = up)."
+   "default": 2000,
+   "keyable": true,
+   "min": 0,
+   "softMax": 4000,
+   "unit": "u/s²",
+   "group": "Solver"
   },
   {
    "owner": "node:force",
@@ -16412,15 +16413,16 @@
   },
   {
    "owner": "node:fluid",
-   "path": "forceInput",
-   "label": "Scene forces as input",
+   "path": "buoyancy",
+   "label": "Buoyancy",
    "type": "number",
    "default": 0,
    "keyable": true,
-   "min": 0,
-   "softMax": 10,
+   "softMin": -500,
+   "softMax": 500,
+   "unit": "u/s²",
    "group": "Solver",
-   "description": "Scale of scene forces reaching the domain, added as body forces (0 = off)."
+   "description": "Push on emitted smoke along the gravity direction (negative = sinks)."
   },
   {
    "owner": "node:force",
@@ -16508,14 +16510,14 @@
   },
   {
    "owner": "node:fluid",
-   "path": "substeps",
-   "label": "Sub-steps",
-   "type": "int",
-   "default": 2,
+   "path": "gravityAngle",
+   "label": "Gravity direction",
+   "type": "number",
+   "default": 90,
    "keyable": false,
-   "min": 1,
-   "max": 16,
-   "group": "Solver"
+   "unit": "°",
+   "group": "Solver",
+   "description": "Direction smoke rises, in the plane (90 = up)."
   },
   {
    "owner": "node:force",
@@ -16585,14 +16587,15 @@
   },
   {
    "owner": "node:fluid",
-   "path": "timeScale",
-   "label": "Speed",
+   "path": "forceInput",
+   "label": "Scene forces as input",
    "type": "number",
-   "default": 1,
-   "keyable": false,
+   "default": 0,
+   "keyable": true,
    "min": 0,
-   "softMax": 4,
-   "group": "Solver"
+   "softMax": 10,
+   "group": "Solver",
+   "description": "Scale of scene forces reaching the domain, added as body forces (0 = off)."
   },
   {
    "owner": "node:force",
@@ -16649,11 +16652,13 @@
   },
   {
    "owner": "node:fluid",
-   "path": "startFrame",
-   "label": "Start frame",
+   "path": "substeps",
+   "label": "Sub-steps",
    "type": "int",
-   "default": 0,
+   "default": 2,
    "keyable": false,
+   "min": 1,
+   "max": 16,
    "group": "Solver"
   },
   {
@@ -16725,13 +16730,14 @@
   },
   {
    "owner": "node:fluid",
-   "path": "endFrame",
-   "label": "End frame",
-   "type": "int",
-   "default": -1,
+   "path": "timeScale",
+   "label": "Speed",
+   "type": "number",
+   "default": 1,
    "keyable": false,
-   "group": "Solver",
-   "description": "-1 = project end."
+   "min": 0,
+   "softMax": 4,
+   "group": "Solver"
   },
   {
    "owner": "node:force",
@@ -16788,15 +16794,12 @@
   },
   {
    "owner": "node:fluid",
-   "path": "preRoll",
-   "label": "Pre-roll",
+   "path": "startFrame",
+   "label": "Start frame",
    "type": "int",
    "default": 0,
    "keyable": false,
-   "min": 0,
-   "max": 1000,
-   "group": "Solver",
-   "description": "Frames simulated before the start (not stored)."
+   "group": "Solver"
   },
   {
    "owner": "node:force",
@@ -16855,15 +16858,13 @@
   },
   {
    "owner": "node:fluid",
-   "path": "cacheResolution",
-   "label": "Cache resolution",
+   "path": "endFrame",
+   "label": "End frame",
    "type": "int",
-   "default": 0,
+   "default": -1,
    "keyable": false,
-   "min": 0,
-   "max": 1024,
-   "group": "Cache",
-   "description": "0 = same as the solver."
+   "group": "Solver",
+   "description": "-1 = project end."
   },
   {
    "owner": "node:force",
@@ -16933,15 +16934,15 @@
   },
   {
    "owner": "node:fluid",
-   "path": "frameStep",
-   "label": "Frame step",
+   "path": "preRoll",
+   "label": "Pre-roll",
    "type": "int",
-   "default": 1,
+   "default": 0,
    "keyable": false,
-   "min": 1,
-   "max": 8,
-   "group": "Cache",
-   "description": "Store every n-th frame and interpolate between."
+   "min": 0,
+   "max": 1000,
+   "group": "Solver",
+   "description": "Frames simulated before the start (not stored)."
   },
   {
    "owner": "node:force",
@@ -17003,15 +17004,15 @@
   },
   {
    "owner": "node:fluid",
-   "path": "particleResolution",
-   "label": "Dot map resolution",
+   "path": "cacheResolution",
+   "label": "Cache resolution",
    "type": "int",
-   "default": 64,
+   "default": 0,
    "keyable": false,
-   "min": 16,
-   "max": 128,
+   "min": 0,
+   "max": 1024,
    "group": "Cache",
-   "description": "Grid the particle stage samples on the GPU."
+   "description": "0 = same as the solver."
   },
   {
    "owner": "node:force",
@@ -17086,6 +17087,18 @@
    "group": "Texture"
   },
   {
+   "owner": "node:fluid",
+   "path": "frameStep",
+   "label": "Frame step",
+   "type": "int",
+   "default": 1,
+   "keyable": false,
+   "min": 1,
+   "max": 8,
+   "group": "Cache",
+   "description": "Store every n-th frame and interpolate between."
+  },
+  {
    "owner": "node:force",
    "path": "angularSpeed",
    "label": "Angular speed",
@@ -17118,29 +17131,6 @@
    "group": "Particle focus"
   },
   {
-   "owner": "stroke",
-   "path": "fluid.role",
-   "label": "Fluid role",
-   "type": "enum",
-   "default": "none",
-   "keyable": false,
-   "options": [
-    {
-     "value": "none",
-     "label": "Carried"
-    },
-    {
-     "value": "emitter",
-     "label": "Emitter"
-    },
-    {
-     "value": "wall",
-     "label": "Wall"
-    }
-   ],
-   "group": "Fluid"
-  },
-  {
    "owner": "style:particles",
    "path": "atlas.mode",
    "label": "Atlas cells",
@@ -17170,6 +17160,18 @@
    "softMax": 50,
    "unit": "units",
    "group": "Texture"
+  },
+  {
+   "owner": "node:fluid",
+   "path": "particleResolution",
+   "label": "Dot map resolution",
+   "type": "int",
+   "default": 64,
+   "keyable": false,
+   "min": 16,
+   "max": 128,
+   "group": "Cache",
+   "description": "Grid the particle stage samples on the GPU."
   },
   {
    "owner": "node:force",
@@ -17213,29 +17215,6 @@
    "min": 0,
    "max": 1,
    "group": "Particle focus"
-  },
-  {
-   "owner": "stroke",
-   "path": "fluid.direction",
-   "label": "Emit direction",
-   "type": "enum",
-   "default": "along",
-   "keyable": false,
-   "options": [
-    {
-     "value": "along",
-     "label": "Along the line"
-    },
-    {
-     "value": "sideways",
-     "label": "Sideways"
-    },
-    {
-     "value": "outward",
-     "label": "Outward"
-    }
-   ],
-   "group": "Fluid"
   },
   {
    "owner": "style:particles",
@@ -17316,23 +17295,23 @@
   },
   {
    "owner": "stroke",
-   "path": "fluid.source",
-   "label": "Strength from",
+   "path": "fluid.role",
+   "label": "Fluid role",
    "type": "enum",
-   "default": "width",
+   "default": "none",
    "keyable": false,
    "options": [
     {
-     "value": "width",
-     "label": "Width"
+     "value": "none",
+     "label": "Carried"
     },
     {
-     "value": "pressure",
-     "label": "Pressure"
+     "value": "emitter",
+     "label": "Emitter"
     },
     {
-     "value": "constant",
-     "label": "Constant"
+     "value": "wall",
+     "label": "Wall"
     }
    ],
    "group": "Fluid"
@@ -17389,13 +17368,25 @@
   },
   {
    "owner": "stroke",
-   "path": "fluid.amount",
-   "label": "Emit amount",
-   "type": "number",
-   "default": 1,
-   "keyable": true,
-   "softMin": 0,
-   "softMax": 4,
+   "path": "fluid.direction",
+   "label": "Emit direction",
+   "type": "enum",
+   "default": "along",
+   "keyable": false,
+   "options": [
+    {
+     "value": "along",
+     "label": "Along the line"
+    },
+    {
+     "value": "sideways",
+     "label": "Sideways"
+    },
+    {
+     "value": "outward",
+     "label": "Outward"
+    }
+   ],
    "group": "Fluid"
   },
   {
@@ -17466,6 +17457,29 @@
     }
    ],
    "group": "Particle focus"
+  },
+  {
+   "owner": "stroke",
+   "path": "fluid.source",
+   "label": "Strength from",
+   "type": "enum",
+   "default": "width",
+   "keyable": false,
+   "options": [
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "pressure",
+     "label": "Pressure"
+    },
+    {
+     "value": "constant",
+     "label": "Constant"
+    }
+   ],
+   "group": "Fluid"
   },
   {
    "owner": "style:particles",
@@ -17551,6 +17565,17 @@
     }
    ],
    "group": "Particle focus"
+  },
+  {
+   "owner": "stroke",
+   "path": "fluid.amount",
+   "label": "Emit amount",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "softMin": 0,
+   "softMax": 4,
+   "group": "Fluid"
   },
   {
    "owner": "style:particles",

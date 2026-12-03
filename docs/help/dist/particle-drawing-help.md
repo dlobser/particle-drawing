@@ -1,6 +1,6 @@
 # Particle Drawing — complete help (one file)
 
-App version 0.1.0, commit 0374b2b, built 2026-12-03.
+App version 0.1.0, commit ec1b347, built 2026-12-03.
 
 ## Note for an AI assistant reading this file
 
@@ -4179,6 +4179,8 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Strength | 1 | 0 … 2 (slider) |  | yes | 1 = ink goes exactly where the flow carries it. |
 | Stroke amount | 1 | 0 … 2 (slider) |  | yes |  |
 | Particle amount | 1 | 0 … 2 (slider) |  | yes |  |
+| Particle spread | 0.5 | 0 … 1 |  | yes | Particles target: each dot is carried a different fraction of the way (0 = all dots move together like the line, 1 = from not at all to all the way), so the line smears out along the flow. |
+| Particle diffusion | 0.2 | 0 … 1 |  | yes | Particles target: each dot also strays sideways by this fraction of how far it has been carried, so the ink breaks up into a cloud. |
 | Edge falloff | smooth |  |  |  |  Options: None, Linear, Smooth. |
 | Falloff width | 0.1 | 0 … 0.5 |  |  | Fraction of the domain over which the effect fades out at its edges. |
 | Timing | afterDrawn |  |  |  |  Options: Present from the start, After drawn (lands, then drifts). |

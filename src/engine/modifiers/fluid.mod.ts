@@ -144,6 +144,9 @@ registerParamExtension({
     d[o + 6] = f.domain.size[1];
     d[o + 7] = info.time;
     d.set(info.ages, o + 8);
+    // v[5]: per-dot variation (particles target): spread along the carry, sideways diffusion
+    d[o + 20] = f.settings.particleSpread;
+    d[o + 21] = f.settings.particleDiffuse;
     d[slot * STROKE_PARAM_FLOATS + 31 * 4 + 3] = ls;
   },
 });

@@ -16,7 +16,7 @@ export interface SimInputs {
 }
 
 /** Settings that only change how the cache is used (not the sim itself). */
-const RENDER_ONLY = new Set(['enabled', 'target', 'strength', 'strokeMul', 'particleMul', 'falloff', 'falloffWidth', 'timing', 'affects', 'carryMarked',
+const RENDER_ONLY = new Set(['enabled', 'target', 'strength', 'strokeMul', 'particleMul', 'particleSpread', 'particleDiffuse', 'falloff', 'falloffWidth', 'timing', 'affects', 'carryMarked',
   'particleResolution', 'sim', 'name', 'parent', 'attach', 'tag', 'locked', 'visible', 'transform', 'effectsOff', 'id', 'type', 'center', 'size', 'surface']);
 
 function hash(s: string): string {
