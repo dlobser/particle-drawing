@@ -8,6 +8,7 @@ import { PROFILE_PRESETS, RESPONSE_PRESETS, cloneCurve } from '../../curves/pres
 import { bytesToDataUrl } from '../package/pdraw';
 import { encodePng } from '../render/png';
 import { buildPreset, type BrushPreset } from './format';
+import { OWNER_BRUSHES } from './ownerBrushes';
 
 const DATE = new Date('2026-12-01T00:00:00Z');
 
@@ -95,12 +96,30 @@ function defs(): StarterDef[] {
   ];
 }
 
+/**
+ * The owner's own brushes (see ownerBrushes.ts), shipped as the first built-ins. They also seed new
+ * projects (startDocument.ts).
+ */
+export function ownerStarters(): BrushPreset[] {
+  return (OWNER_BRUSHES as BrushPreset[]).map((src) => {
+    const p = structuredClone(src) as BrushPreset;
+    p.id = `builtin-own-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    p.folder = 'Built-in';
+    p.favourite = false;
+    p.created = DATE.toISOString();
+    p.modified = DATE.toISOString();
+    delete p.thumbnail;
+    p.builtIn = true;
+    return p;
+  });
+}
+
 let cache: BrushPreset[] | null = null;
 
 /** The built-in presets (cached). */
 export function starterPresets(): BrushPreset[] {
   if (cache) return cache;
-  cache = defs().map((d) => {
+  const shipped = defs().map((d) => {
     const look: Look = { id: `lk_bi_${d.key}`, name: d.name, styles: d.styles({}) };
     const { id: _i, name: _n, color: _c, ...brush } = createBrush(d.brush);
     const p = buildPreset({
@@ -111,6 +130,7 @@ export function starterPresets(): BrushPreset[] {
     p.builtIn = true;
     return p;
   });
+  cache = [...ownerStarters(), ...shipped];
   return cache;
 }
 

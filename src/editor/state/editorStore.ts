@@ -2,8 +2,9 @@
  * Editor UI state (Zustand). The document is NOT in here: it lives in the DocStore (see session.ts).
  * `revision` mirrors the DocStore revision so components re-render on document changes.
  */
+import { defaultEditorBrush } from '../../io/brushlib/startDocument';
 import { create } from 'zustand';
-import { createBrush, type Brush, type Id } from '../../core';
+import { type Brush, type Id } from '../../core';
 import { identityView, type ViewTransform } from '../../engine/camera';
 import { defaultLayout, WORKSPACES, type DockAreaId, type WorkspaceId, type WorkspaceLayout } from './workspaces';
 
@@ -77,7 +78,8 @@ export const useEditor = create<EditorState>()((set, get) => ({
   view: identityView(),
   frame: 0,
   playing: false,
-  brush: { ...createBrush(), ...(loadJson<Partial<Brush>>(BRUSH_KEY) ?? {}) },
+  // first run: the owner's first brush with white ink; afterwards whatever was last used
+  brush: { ...defaultEditorBrush(), ...(loadJson<Partial<Brush>>(BRUSH_KEY) ?? {}) },
   activeLookId: null,
   activeLayerId: null,
   revision: 0,

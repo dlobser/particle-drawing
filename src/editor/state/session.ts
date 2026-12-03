@@ -2,13 +2,14 @@
  * The editor session: the one DocStore, the engine handle, and helpers every tool/panel/action uses.
  * Import from here instead of creating stores.
  */
-import { createDocument, DocStore, findHomePlane, findById, drawingAt, type Id, type Look, type PDDocument } from '../../core';
+import { createStartDocument } from '../../io/brushlib/startDocument';
+import { DocStore, findHomePlane, findById, drawingAt, type Id, type Look, type PDDocument } from '../../core';
 import type { Engine } from '../../engine';
 import { useEditor } from './editorStore';
 import { useView3d } from '../viewport3d/view3dStore';
 
 // New projects: TVPaint exposure (a first drawing of one frame; empty frames show nothing).
-export const docStore = new DocStore(createDocument({ exposure: 1 }));
+export const docStore = new DocStore(createStartDocument());
 
 // Mirror document revisions into the UI store, and drop selection of deleted objects.
 docStore.subscribe((c) => {

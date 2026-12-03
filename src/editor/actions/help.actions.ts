@@ -37,7 +37,7 @@ registerActions([
       if (!home?.drawing) return;
       const looks = c.store.doc.looks;
       c.store.beginGesture('Add demo strokes');
-      c.store.execute(addStroke(demoStroke(250, [0.08, 0.08, 0.12, 1]), home.layer.id, home.drawing.id));
+      c.store.execute(addStroke(demoStroke(250, [1, 1, 1, 1]), home.layer.id, home.drawing.id));
       c.store.execute(addStroke(demoStroke(0, [0.8, 0.15, 0.1, 1]), home.layer.id, home.drawing.id));
       c.store.execute(addStroke(demoStroke(-250, [0.1, 0.3, 0.8, 1], looks[1]?.id), home.layer.id, home.drawing.id));
       c.store.endGesture();

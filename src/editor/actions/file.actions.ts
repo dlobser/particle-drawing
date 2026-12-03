@@ -1,5 +1,5 @@
 /** File menu: new, open (any registered importer), save and export (any registered exporter). */
-import { createDocument } from '../../core';
+import { createStartDocument } from '../../io/brushlib/startDocument';
 import { formatForFile, ioFormats } from '../../io';
 import { hasFileSystemAccess, openFolder, openWithPicker, resetLocation, setDownloadLocation } from '../../io/projectFiles';
 import { saveWithPreview } from '../render/exports';
@@ -36,7 +36,10 @@ registerActions([
     shortcut: 'Ctrl+Alt+N',
     run() {
       if (docStore.doc.strokes.length && !confirm('Start a new drawing? Unsaved changes are lost (the autosave is replaced).')) return;
-      docStore.replaceDocument(createDocument({ exposure: 1 }));
+      docStore.replaceDocument(createStartDocument());
+      // keep drawing with the brush in hand: if the new project has its Look, make it the Look for new strokes
+      const mine = docStore.doc.looks.find((l) => l.name === useEditor.getState().brush.name);
+      if (mine) useEditor.setState({ activeLookId: mine.id });
       resetLocation();
     },
   },

@@ -241,9 +241,9 @@ describe('zip, starters, ordering', () => {
     expect(presets[0].assets[0].dataUrl).toBe(PNG);
   });
 
-  it('ships the six starter brushes, self-contained, with a generated texture', () => {
+  it('ships the owner brushes first, then the six starter brushes, self-contained, with a generated texture', () => {
     const s = starterPresets();
-    expect(s.map((p) => p.name)).toEqual(['Pencil dust', 'Soft charcoal', 'Ink ribbon', 'Dry brush', 'Spray', 'Hairline']);
+    expect(s.map((p) => p.name)).toEqual(['Oil', 'Chalk', 'Airbrush', 'Sumi', 'Pencil dust', 'Soft charcoal', 'Ink ribbon', 'Dry brush', 'Spray', 'Hairline']);
     for (const p of s) {
       expect(p.builtIn).toBe(true);
       expect(p.look).toBeTruthy();
