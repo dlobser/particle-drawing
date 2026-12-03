@@ -17,6 +17,16 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* Pen and touch: a sideways drag must never become the browser's back/forward swipe (the arrow
+   circle that slides in from the edge) or a page pan. Dragging is the app's own everywhere; only
+   panel bodies and menus may be scrolled vertically by dragging. */
+html, body { overscroll-behavior: none; }
+.pd-app { touch-action: none; }
+canvas, svg { touch-action: none; }
+.pd-panel-body, .pd-menu-sub { touch-action: pan-y; overscroll-behavior: contain; }
+.pd-panel-body canvas, .pd-panel-body svg, .pd-panel-body input[type="range"] { touch-action: none; }
+.pd-help-toc, .pd-help-body, .pd-modal, .pdl-shelf, .pdf-pop { touch-action: pan-y; overscroll-behavior: contain; }
+.pdb-shelf { touch-action: pan-x; overscroll-behavior: contain; }
 body { background: var(--pd-bg); color: var(--pd-text); font: var(--pd-font); overflow: hidden; user-select: none; }
 button, input, select { font: inherit; color: inherit; }
 
