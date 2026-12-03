@@ -428,6 +428,17 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   (no modifier hooks) for records with parameter slot 0 and 'full' for the rest, dispatched over its instance range. Every prepare that
   draws particles must call the style's `compute` after the frame uniform write (the engine's
   `encodeCompute` does, in every path).
+* **Particle ends and corners** (`styles/particleEnds.ts`, maths in its header; WGSL `particlePlaceWgsl` in
+  `styles/particleShader.ts`, shared by the pre-pass and the vertex path so they stay pixel-identical). Look
+  params `cap` (round | flat | tapered), `join` (round | sharp), `dashCap`, packed in `PLook.ends`. Cap dots
+  follow a record's body dots (`StrokeRec.pad2` = count before | after << 16) with their own random stream,
+  so body dots and their arc length are unchanged; hidden dots near the visible part's ends (draw-on, dashes:
+  `strokeEdges` / `nearestVisible` in `reveal/reveal.wgsl.ts`, mirrored in `reveal/math.ts`) are kept inside
+  the end's half disc. Round joins: corners found on the CPU from the baked samples (`detectCorners`, cached
+  per bake version in `styles/particleCorners.ts`) go to a corner buffer (particle group 1 binding 2 in the
+  vertex path, 4 in the pre-pass; `StrokeRec.pad3` = first << 8 | count); dots of one piece beyond the
+  corner's bisector are reflected through the corner into the outer fan. The plain line style draws two half-disc
+  instances per stroke after its segments when `cap` is round.
 * **Automatic image cache** (`tilecache/`, `engine.resolveImageCache`): canvas renders (not final, not
   `imageCache: false`) draw strokes that are not changing from cached images and only changing strokes
   live. Per stroke a dependency hash (`tilecache/deps.ts` `Hasher`): baked samples (re-hashed when the bake

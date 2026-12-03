@@ -50,6 +50,7 @@ You will give a moving stroke a trail of fading copies (an echo), turn the copie
 - [[prop:Forces (ids)]] is a plain text field that expects the forces' internal ids; leave it empty to use all forces on the stroke.
 - [[prop:Own grain per copy]] (on by default) gives each copy its own particle grain so they do not look stamped.
 - The [[panel:Effects]] panel lists the echo and the dashes among everything that acts on the selected stroke.
+- Particle Looks round the ends of dashes ([[prop:Dash ends]] in the [[panel:Look]] panel). A round end reaches into the gap by half the line's width plus its scatter, so a gap narrower than the line closes up: make the gap longer, or set [[prop:Dash ends]] to [[ui:Flat]].
 - Ribbon Looks have two dash settings of their own in the [[panel:Look]] panel: [[prop:Dash end softness]] and [[prop:Restart texture per dash]].
 - Partial: when a fluid simulation also acts on a stroke, the echo copies' dots use the current frame's time (build notes).
 

@@ -428,3 +428,14 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   from that value). About 10% per press, rounded to 0.1 below 10 and to 1 above; key repeat keeps stepping. The
   view rotation they used to do moved to `Ctrl+[` / `Ctrl+]` (Krita's keys; still in the View menu). Only the
   registered defaults changed: saved keymap overrides (`pd.keymap.v1`) are untouched.
+- Particle Looks get `cap` (round / flat / tapered), `join` (round / sharp) and `dashCap` (round / flat), round by
+  default, and old documents become round too (the owner asked for round ends; Look params are filled from the
+  registry defaults on load, so no migration). Caps extend the dot domain past each end by the band's half
+  extent (half width + scatter) and keep dots inside the half disc, so cap density equals the body's and body
+  dots never move. Joins are solved in the particle shader, not the bake: a corner fan needs the Look's scatter
+  (not known to the bake) and inserting zero-length samples would break the even arc-length sampling every
+  style, reveal and channel relies on. Corners are detected on the CPU from the baked samples (a turn of at
+  least 35 degrees within a window of max(2.5 sample spacings, half the band extent), which does not grow when the
+  window doubles), so the live stroke and the committed curve find the same corners. Hairpins over 165 degrees
+  stay sharp. Round dash ends reach into the gap (SVG round-cap semantics): gaps narrower than the line close up;
+  `dashCap: flat` keeps the old dashes. Ribbons keep their own caps/joins; the plain line got round caps.

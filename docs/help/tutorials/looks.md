@@ -43,6 +43,7 @@ Every stroke remembers which Look it uses. Many strokes can share one Look; edit
 
 ## Why it works / what to know
 - The line under the [[panel:Look > Name]] field says how many strokes use the Look and warns "edits change all of them" when it is shared. To change only some strokes, select them and click [[panel:Look > Make unique]]: they get their own copy.
+- Ends and corners of a particle line: [[prop:Ends]] is [[ui:Round]] by default, so a line ends in a half disc as wide as the band of dots (its width plus scatter) instead of a cut-off edge; [[ui:Flat (cut off)]] gives the old square ends and [[ui:Tapered point]] a point. The same shape is used for the moving end while a line draws on and, with [[prop:Dash ends]] on [[ui:Like the ends]], for dashes. [[prop:Corners]] [[ui:Round]] fills the outside of a hard corner with a fan of dots and takes out the doubled dots inside it. The [[ui:Plain line]] style has round [[prop:Ends]] too.
 - [[panel:Look > Duplicate]] copies the Look you are looking at and assigns the copy to the selection (or uses it for new strokes when nothing is selected).
 - `⋯` > [[ui:Delete…]] removes a Look; its strokes switch to the project default Look. The default Look, and the last remaining Look, cannot be deleted. Undo restores it.
 - The panel shows "Using the project default Look." when you have not chosen a Look for new strokes. There is no control to change which Look is the project default.

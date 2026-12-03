@@ -453,6 +453,14 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Right edge colour | [0.1,0.3,1,1] |  |  | yes |  |
 | Conserve ink | off |  |  |  | Lower opacity as dots scatter so total ink stays constant. |
 
+### Look style: particles: Ends and corners
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Ends | round |  |  |  | Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes. Options: Round, Flat (cut off), Tapered point. |
+| Corners | round |  |  |  | Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it. Options: Round, Sharp (notched). |
+| Dash ends | round |  |  |  |  Options: Like the ends, Flat. |
+
 <a id="props-style-ribbon"></a>
 
 ## Look style: ribbon (Look panel)
@@ -514,6 +522,7 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Enabled | on |  |  |  |  |
 | Width scale | 1 | 0 … 4 |  | yes |  |
 | Opacity | 1 | 0 … 1 |  | yes |  |
+| Ends | round |  |  |  |  Options: Round, Flat. |
 | Blend | normal |  |  |  |  Options: Normal, Add, Screen, Multiply, Erase. |
 
 <a id="props-node"></a>

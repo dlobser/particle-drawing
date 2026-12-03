@@ -1,7 +1,7 @@
 PARTICLE DRAWING — COMPLETE HELP (ONE FILE)
 ===========================================
 
-App version 0.1.0, commit faf3911, built 2026-12-03.
+App version 0.1.0, commit ae71049, built 2026-12-03.
 
 NOTE FOR AN AI ASSISTANT READING THIS FILE
 ==========================================
@@ -948,6 +948,7 @@ Choose the Look for new strokes
 Why it works / what to know
 ---------------------------
 - The line under the "Look > Name" field says how many strokes use the Look and warns "edits change all of them" when it is shared. To change only some strokes, select them and click "Look > Make unique": they get their own copy.
+- Ends and corners of a particle line: "Ends" is "Round" by default, so a line ends in a half disc as wide as the band of dots (its width plus scatter) instead of a cut-off edge; "Flat (cut off)" gives the old square ends and "Tapered point" a point. The same shape is used for the moving end while a line draws on and, with "Dash ends" on "Like the ends", for dashes. "Corners" "Round" fills the outside of a hard corner with a fan of dots and takes out the doubled dots inside it. The "Plain line" style has round "Ends" too.
 - "Look > Duplicate" copies the Look you are looking at and assigns the copy to the selection (or uses it for new strokes when nothing is selected).
 - ⋯ > "Delete…" removes a Look; its strokes switch to the project default Look. The default Look, and the last remaining Look, cannot be deleted. Undo restores it.
 - The panel shows "Using the project default Look." when you have not chosen a Look for new strokes. There is no control to change which Look is the project default.
@@ -1202,6 +1203,7 @@ Why it works / what to know
 - "Forces (ids)" is a plain text field that expects the forces' internal ids; leave it empty to use all forces on the stroke.
 - "Own grain per copy" (on by default) gives each copy its own particle grain so they do not look stamped.
 - The "Effects" panel lists the echo and the dashes among everything that acts on the selected stroke.
+- Particle Looks round the ends of dashes ("Dash ends" in the "Look" panel). A round end reaches into the gap by half the line's width plus its scatter, so a gap narrower than the line closes up: make the gap longer, or set "Dash ends" to "Flat".
 - Ribbon Looks have two dash settings of their own in the "Look" panel: "Dash end softness" and "Restart texture per dash".
 - Partial: when a fluid simulation also acts on a stroke, the echo copies' dots use the current frame's time (build notes).
 
@@ -4057,6 +4059,15 @@ Look style: particles: Colour
 | Right edge colour | [0.1,0.3,1,1] |  |  | yes |  |
 | Conserve ink | off |  |  |  | Lower opacity as dots scatter so total ink stays constant. |
 
+Look style: particles: Ends and corners
+---------------------------------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Ends | round |  |  |  | Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes. Options: Round, Flat (cut off), Tapered point. |
+| Corners | round |  |  |  | Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it. Options: Round, Sharp (notched). |
+| Dash ends | round |  |  |  |  Options: Like the ends, Flat. |
+
 Look style: ribbon (Look panel)
 -------------------------------
 
@@ -4120,6 +4131,7 @@ Look style: line: Line
 | Enabled | on |  |  |  |  |
 | Width scale | 1 | 0 … 4 |  | yes |  |
 | Opacity | 1 | 0 … 1 |  | yes |  |
+| Ends | round |  |  |  |  Options: Round, Flat. |
 | Blend | normal |  |  |  |  Options: Normal, Add, Screen, Multiply, Erase. |
 
 Every scene node: transform (Transform panel, Inspector)
