@@ -28,6 +28,7 @@ export function MenuBar() {
   useKeymap((s) => s.overrides);
   const [open, setOpen] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);
+  const [subPos, setSubPos] = useState({ left: 0, top: 0 });
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(null);
@@ -55,13 +56,22 @@ export function MenuBar() {
                   <div key={a.id}>
                     {i > 0 && (items[i - 1].group ?? '') !== (a.group ?? '') ? <div className="pd-menu-sep" /> : null}
                     {a.submenu ? (
-                      <div className="pd-menu-subhost" onPointerEnter={() => setSub(a.id)} onPointerLeave={() => setSub(null)}>
+                      <div
+                        className="pd-menu-subhost"
+                        onPointerEnter={(e) => {
+                          // the menu list scrolls, so the submenu is placed in window coordinates beside its row
+                          const r = e.currentTarget.getBoundingClientRect();
+                          setSubPos({ left: r.right - 2, top: Math.max(4, r.top - 5) });
+                          setSub(a.id);
+                        }}
+                        onPointerLeave={() => setSub(null)}
+                      >
                         <button className="pd-menu-item" disabled={a.enabled ? !a.enabled(ctx) : false} onClick={() => setSub(sub === a.id ? null : a.id)}>
                           <span>{a.label}</span>
                           <span className="pd-shortcut">›</span>
                         </button>
                         {sub === a.id && (!a.enabled || a.enabled(ctx)) ? (
-                          <div className="pd-menu-list pd-menu-sub">
+                          <div className="pd-menu-list pd-menu-sub" style={{ left: subPos.left, top: subPos.top, maxHeight: `calc(100vh - ${subPos.top + 8}px)` }}>
                             {a.submenu(ctx).map((it) => (
                               <button
                                 key={it.id}
