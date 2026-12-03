@@ -603,7 +603,10 @@ class WebGpuEngine implements Engine {
     const bakeRes = useBakes ? this.resolveBakes(doc, scene, fv, view, isCanvas) : { exclude: new Set<Id>(), draws: new Map<number, BakeDraw[]>() };
 
     // automatic image cache: unchanged strokes from cached images, changing ones live (tilecache/)
-    const useCache = !blockers && isCanvas && !final && opts.imageCache !== false && opts.passSeed === undefined && (passes === 1 || progressive);
+    // motion blur in the viewport: each progressive pass is evaluated at its own sub-frame time, so the
+    // content cannot come from images cached at the frame time
+    const shutterBlur = acc.spreadShutter && acc.shutter > 0;
+    const useCache = !blockers && isCanvas && !final && opts.imageCache !== false && opts.passSeed === undefined && (passes === 1 || (progressive && !shutterBlur));
     const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? viewportPasses(acc) : 1) : undefined;
     if (!useCache && isCanvas) this.cacheStats = undefined;
 
@@ -628,7 +631,14 @@ class WebGpuEngine implements Engine {
 
     let passesDrawn = 1;
     if (progressive) {
-      passesDrawn = this.renderProgressive(doc, content, acc, time, outView, clear, bg, showOnion, view);
+      const rebuildAt = (t: number) => {
+        const s2 = this.evalScene(doc, t);
+        const f2 = frameView(s2, width, height, view, opts.camera);
+        const c2 = this.buildContent(doc, s2, f2.vp, f2.size, f2.camera, { lod: 1, live: false, exclude: bakeRes.exclude });
+        c2.bakeDraws = content.bakeDraws;
+        return c2;
+      };
+      passesDrawn = this.renderProgressive(doc, content, acc, time, outView, clear, bg, showOnion, view, shutterBlur ? rebuildAt : undefined);
     } else {
       this.progressive = this.disposeProgressive();
       if (passes > 1) {
@@ -1267,7 +1277,7 @@ class WebGpuEngine implements Engine {
   /** Progressive viewport: more passes on every idle redraw (same frame, camera, content), up to the limit. */
   private renderProgressive(
     doc: PDDocument, c: Content, acc: AccumulationSettings, time: number, outView: GPUTextureView, clear: RGBA,
-    bg: Background, onion: boolean, view: ViewTransform,
+    bg: Background, onion: boolean, view: ViewTransform, rebuild?: (t: number) => Content,
   ): number {
     // converge to what a file render draws (the project's passes), capped by the viewport limit
     const N = viewportPasses(acc);
@@ -1285,7 +1295,8 @@ class WebGpuEngine implements Engine {
     if (p.done < N) {
       // grow the batch while the GPU keeps up (about 8 ms of passes per display frame)
       const step = p.done === 0 ? 1 : Math.min(N - p.done, Math.max(1, Math.round(8 / Math.max(0.5, this.gpuMs || 8))));
-      this.accumulatePasses(doc, c, acc, N, p.done, p.done + step, time, p.accs, () => c, 1);
+      // with shutter spread each pass rebuilds the scene at its own time (motion blur); otherwise one content serves all
+      this.accumulatePasses(doc, c, acc, N, p.done, p.done + step, time, p.accs, rebuild ?? (() => c), 1);
       p.done += step;
       if (p.done < N) this.scheduleRedraw(0);
     }
