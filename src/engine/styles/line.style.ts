@@ -14,10 +14,35 @@ const PARAM_WORDS = 4;
 function lineShader(common: string) {
   return /* wgsl */ `
 ${common}
-struct LineParams { widthScale: f32, opacity: f32, pad0: f32, pad1: f32 };
+/** cap: 1 = round ends (two extra instances per stroke after its segments, each a half disc). */
+struct LineParams { widthScale: f32, opacity: f32, cap: f32, pad1: f32 };
 @group(1) @binding(1) var<storage, read> lparams: array<LineParams>;
 
-struct VOut { @builtin(position) pos: vec4f, @location(0) color: vec4f, @location(1) u: f32, @location(2) @interpolate(flat) pslot: u32 };
+struct VOut { @builtin(position) pos: vec4f, @location(0) color: vec4f, @location(1) u: f32, @location(2) @interpolate(flat) pslot: u32, @location(3) cap: vec2f };
+
+/** Round end k (0 start, 1 end): a quad from the end point outwards, cut to a half disc in the fragment stage. */
+fn capVertex(rec: StrokeRec, P: LineParams, k: u32, c: vec2f) -> VOut {
+  var o: VOut;
+  let a = loadSample(rec, select(0u, rec.sampleCount - 1u, k == 1u));
+  let u = select(0.0, 1.0, k == 1u);
+  let M = strokeMods(rec.pslot, u);
+  if (M.alpha <= 0.0) { o.pos = vec4f(0.0, 0.0, -2.0, 1.0); o.color = vec4f(0.0); o.u = 0.0; o.pslot = 0u; o.cap = vec2f(-2.0, 0.0); return o; }
+  var halfW = 0.5 * a.width * P.widthScale * M.width;
+  var alpha = a.opacity * a.color.a * P.opacity * M.opacity * F.alphaScale;
+  let centre = F.view * (rec.model * vec4f(a.pos, 1.0));
+  let w = max((F.proj * centre).w, 1e-4);
+  let px = 2.0 * halfW * F.pxScale / w;
+  if (px < 1.0 && px > 0.0) { alpha *= px; halfW = halfW / px; }
+  let along = c.x * 0.5 + 0.5;
+  let outward = select(-1.0, 1.0, k == 1u);
+  let p = a.pos + a.tangent * (outward * along * halfW) + a.side * (c.y * halfW);
+  o.pos = F.proj * (F.view * (rec.model * vec4f(p, 1.0)));
+  o.color = vec4f(a.color.rgb * alpha, alpha);
+  o.u = u;
+  o.pslot = rec.pslot;
+  o.cap = vec2f(along, c.y);
+  return o;
+}
 
 @vertex
 fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
@@ -25,8 +50,11 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   let rec = strokes[k];
   let j = ii - rec.first;
   var o: VOut;
+  o.cap = vec2f(-2.0, 0.0);
   if (j >= rec.count) { o.pos = vec4f(0.0, 0.0, -2.0, 1.0); o.color = vec4f(0.0); o.u = 0.0; o.pslot = 0u; return o; }
   let P = lparams[rec.param];
+  let nSeg = rec.sampleCount - 1u;
+  if (j >= nSeg) { return capVertex(rec, P, j - nSeg, quadCorner(vi)); }
   let a = loadSample(rec, j);
   let b = loadSample(rec, j + 1u);
   let c = quadCorner(vi);
@@ -53,6 +81,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
 
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
+  if (in.cap.x > -1.0 && dot(in.cap, in.cap) > 1.0) { discard; }
   if (in.pslot == 0u) { return in.color; }
   let M = strokeMods(in.pslot, clamp(in.u, 0.0, 1.0));
   if (M.alpha <= 0.0) { discard; }
@@ -101,7 +130,8 @@ class LineRenderer implements StyleRenderer {
         styleIndex.set(item.style, pi);
         styles.push(item.style);
       }
-      const count = Math.max(0, item.sampleCount - 1);
+      const segs = Math.max(0, item.sampleCount - 1);
+      const count = segs > 0 && readParam<string>(item.style, OWNER, 'cap') !== 'flat' ? segs + 2 : segs;
       writeStrokeRec(recF, recU, idx, item, pi, 0, first, count);
       counts.push(count);
       first += count;
@@ -113,6 +143,7 @@ class LineRenderer implements StyleRenderer {
     styles.forEach((s, i) => {
       par[i * PARAM_WORDS] = readParam<number>(s, OWNER, 'widthScale');
       par[i * PARAM_WORDS + 1] = readParam<number>(s, OWNER, 'opacity');
+      par[i * PARAM_WORDS + 2] = readParam<string>(s, OWNER, 'cap') === 'flat' ? 0 : 1;
     });
     const grewA = this.records.ensure(recF.byteLength);
     const grewB = this.params.ensure(par.byteLength);
