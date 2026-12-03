@@ -109,7 +109,12 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   let worldPos = (rec.model * vec4f(S.pos, 1.0)).xyz;
   let n = grainNoise(P, seed, i, s, r.w * 61.7, worldPos);
   let spread = (S.scatter + P.scatter) * S.jitter * P.grainAmount * M.scatter;
-  let offset = S.side * (v * halfW + n.x * spread)
+  // Sideways scatter follows the cross-section as well, so a thin line that is mostly scatter still
+  // shows the profile. With an even profile the table is linear and this equals n.x.
+  let n01 = clamp(n.x * 0.5 + 0.5, 0.0, 0.9999);
+  var ns = mix(lut(P.lutA, n01), lut(P.lutB, n01), S.mix);
+  if (P.flip != 0u) { ns = -ns; }
+  let offset = S.side * (v * halfW + ns * spread)
              + S.normal * ((r.z - 0.5) * P.thickness + n.y * spread * P.depthScatter)
              + S.tangent * (n.z * P.alongJitter * P.grainAmount * S.jitter);
   var p = S.pos + offset;
