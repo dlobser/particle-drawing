@@ -5,3 +5,4 @@ dist/
 .DS_Store
 renders/
 !docs/help/dist/
+examples/local/
