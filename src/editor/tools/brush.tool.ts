@@ -16,6 +16,7 @@ import { submitFit } from '../drawing/fitClient';
 import type { FitResult } from '../drawing/fitJob';
 import { penFilter } from '../drawing/penFilter';
 import { predictedTip } from '../drawing/predictedTip';
+import { drawSizeRing } from '../drawing/brushSize';
 import { eraserCancel, eraserDown, eraserMove, eraserUp, isPenEraser } from '../drawing/eraserSession';
 import { brushScalesAt, scaleBrush, surfaceNormals } from '../viewport3d/paneControl';
 import { registerTool, type ToolContext } from './registry';
@@ -205,13 +206,9 @@ registerTool({
   },
   drawOverlay(g, ctx, pointer) {
     if (active) predictedTip.draw(g, active.brush.width * ctx.pxPerUnit() * 0.5);
-    if (!pointer || active) return;
+    if (active) return;
     const r = (useEditor.getState().brush.width / 2) * ctx.pxPerUnit();
-    g.strokeStyle = 'rgba(128,128,128,0.9)';
-    g.lineWidth = 1;
-    g.beginPath();
-    g.arc(pointer[0], pointer[1], Math.max(2, r), 0, Math.PI * 2);
-    g.stroke();
+    drawSizeRing(g, pointer, Math.max(2, r), 'rgba(128,128,128,0.9)');
   },
 });
 

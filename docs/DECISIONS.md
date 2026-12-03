@@ -423,3 +423,8 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   Stale generated pages do not fail tests (other agents add actions all the time); re-run `npm run help:build`.
 - Help is a floating window mounted in its own React root (no App.tsx change), not a dock tab: the right dock is
   already crowded and docs need width. Pages load lazily from `?raw` imports (offline). F1 and `?` open it.
+- `[` / `]` step the brush size (owner request), in every workspace: brush width (0.1..500 units), the eraser
+  radius while the eraser is active, the smear radius while the smear tool is (0 = "half the brush width" steps
+  from that value). About 10% per press, rounded to 0.1 below 10 and to 1 above; key repeat keeps stepping. The
+  view rotation they used to do moved to `Ctrl+[` / `Ctrl+]` (Krita's keys; still in the View menu). Only the
+  registered defaults changed: saved keymap overrides (`pd.keymap.v1`) are untouched.

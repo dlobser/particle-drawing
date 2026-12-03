@@ -1,6 +1,6 @@
 # Particle Drawing — complete help (one file)
 
-App version 0.1.0, commit eb61699, built 2026-12-02.
+App version 0.1.0, commit faf3911, built 2026-12-03.
 
 ## Note for an AI assistant reading this file
 
@@ -572,7 +572,7 @@ Set how pen pressure and speed shape your lines, calibrate the pen to your hand,
 **Workspace:** **Draw** · **Time:** ~10 min
 
 ### Steps
-1. In the **Draw** workspace open the **Brush** panel (right dock). Under **Brush > Pen**, set **Brush > Width**. This is the full width in units; the default is 10.
+1. In the **Draw** workspace open the **Brush** panel (right dock). Under **Brush > Pen**, set **Brush > Width**. This is the full width in units; the default is 10. While drawing, `[` and `]` (**Stroke > Smaller brush** / **Stroke > Larger brush**) make the brush about 10% smaller or larger per press; hold the key to keep going. The status strip shows the new width and a ring the size of the brush flashes on the canvas.
 2. Scroll down to **Brush > Dynamics (rows: outputs, columns: inputs)**. Rows are what changes (Width, Opacity, Scatter and so on); columns are what drives it, shortened: **Brush > Prs** is pressure, **Brush > Spd** is speed. A lit cell is on.
    *You should see:* two cells on by default: pressure to Width, and speed to Scatter.
 3. Click the cell in the Width row, **Brush > Prs** column. The first click selects a cell (and turns it on if it was off); a second click on the selected cell turns it on or off.
@@ -756,7 +756,7 @@ Use the Eraser in its three modes: remove whole lines, cut pieces out of lines, 
    *You should see:* only the part under the circle is removed. The line becomes two lines, and each half keeps its width and colour along its length.
 6. Set **Tool > Mode** to **Tool > Soft (opacity)**. Two more settings appear: **Tool > Strength** (default 0.5) and **Tool > Hardness** (default 0.4). Brush over the end of a line.
    *You should see:* that part of the line fades instead of going away. The cursor circle is dashed in this mode.
-7. Change **Tool > Size** to make the circle bigger or smaller. The default is 16, in screen pixels, so the eraser feels the same at any zoom.
+7. Change **Tool > Size** to make the circle bigger or smaller, or press `[` / `]` while the eraser is active. The default is 16, in screen pixels, so the eraser feels the same at any zoom.
 8. Switch back to the **Brush** and turn your pen over. The pen's eraser end erases with the same settings while the Brush is active; the **Tool** panel shows the eraser options while the Brush is the current tool.
 
 ### Why it works / what to know
@@ -1010,7 +1010,7 @@ You will smudge finished lines with the Smear tool like a wet finger, replay the
 3. Open the **Smear** tab in the right dock (Draw, Edit and Animate workspaces). The top part, "Smear brush (J)", holds the tool's settings. Start with the defaults: **Smear > Strength** 0.6, **Smear > Drag length** 120, **Smear > Targets** Current layer, **Smear > Affects** Stroke and particles.
 4. Drag across the lines, the way you would drag a finger through wet paint.
    *You should see:* the lines bend and their dots are carried along the drag, tinted with the colour picked up. A drag that touches no line leaves nothing (no undo step).
-5. Change the reach: **Smear > Radius** in pixels (0 = half the brush width). With **Smear > Pressure drives radius** on, pressing harder widens it.
+5. Change the reach: **Smear > Radius** in pixels (0 = half the brush width). With the smear tool active, `[` / `]` step the radius down / up. With **Smear > Pressure drives radius** on, pressing harder widens it.
 6. Try the other settings on a new drag:
    - **Smear > Pick-up**: how fast the smear takes on colour. **Smear > Run out**: how fast it runs dry.
    - **Smear > Pinch**: below 1 gathers the carried ink toward your path, above 1 spreads it.
@@ -1372,7 +1372,7 @@ Learn the two cameras: the work camera you look around with, and the render came
 
 1. In any workspace, the main view shows the render camera's picture. Roll the mouse wheel to zoom at the cursor. Middle-drag, or hold Space and drag, to pan. Hold Shift and Space and drag to rotate the view like a sheet of paper.
    *You should see:* the picture moves, but the render camera does not. This is only your view of the page, like zooming in TVPaint. **View > Reset view** (`Ctrl+0`) puts it back.
-2. The same moves are in the **View > Zoom in** / **View > Zoom out** (`=` / `-`) and **View > Rotate view left 15°** / **View > Rotate view right 15°** items (the [ and ] keys). In **Draw**, `R` picks the **Rotate view** tool; in the other workspaces `H` picks the **Pan view** tool.
+2. The same moves are in the **View > Zoom in** / **View > Zoom out** (`=` / `-`) and **View > Rotate view left 15°** / **View > Rotate view right 15°** items (`Ctrl+[` / `Ctrl+]`; the [ and ] keys alone change the brush size). In **Draw**, `R` picks the **Rotate view** tool; in the other workspaces `H` picks the **Pan view** tool.
 3. Press `Alt+2` (**View > Layout: split render / work**). The right half is the work view: a free 3D camera that is never rendered.
 4. In the work view: Alt + left-drag orbits, middle-drag (or Alt + middle-drag) pans, Alt + right-drag or the wheel moves in and out. With a pen, hold Alt and drag to orbit.
 5. Try **View > Work camera: front**, **View > Work camera: top** and the other quick views. **View > Work camera: match render camera** puts the work camera where the render camera is.
@@ -2155,8 +2155,8 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 |---|---|---|---|
 | Zoom in | `=` | `=` |  |
 | Zoom out | `-` | `-` |  |
-| Rotate view left 15° | `[` | `[` |  |
-| Rotate view right 15° | `]` | `]` |  |
+| Rotate view left 15° | `Ctrl+[` | `Ctrl+[` |  |
+| Rotate view right 15° | `Ctrl+]` | `Ctrl+]` |  |
 | Flip view horizontally | `H` | `Shift+H` |  |
 | Reset view rotation | `Shift+R` |  |  |
 | Reset view | `Ctrl+0` | `Ctrl+0` |  |
@@ -2237,6 +2237,8 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Swap colours A/B | `X` | `X` | Draw, Edit |
 | Add ink colour to swatches |  |  | Draw, Edit |
 | Eraser mode: next | `Shift+K` | `Shift+K` | Draw, Edit |
+| Smaller brush | `[` | `[` |  |
+| Larger brush | `]` | `]` |  |
 | Next library brush | `Alt+]` | `Alt+]` | Draw, Edit |
 | Rebind selected strokes to mesh at this frame |  |  |  |
 | Previous library brush | `Alt+[` | `Alt+[` | Draw, Edit |
@@ -2629,8 +2631,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `,` | Previous frame | View menu |
 | `?` | Help | key only |
 | `.` | Next frame | View menu |
-| `[` | Rotate view left 15° | View menu |
-| `]` | Rotate view right 15° | View menu |
+| `[` | Smaller brush | Stroke menu |
+| `]` | Larger brush | Stroke menu |
 | `+` | Zoom in | key only |
 | `=` | Zoom in | View menu |
 | `1` | Library brush 1 | key only (only in Draw) |
@@ -2675,6 +2677,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Backspace` | Delete selected | key only |
 | `Ctrl+-` | Shrink point selection | Select menu |
 | `Ctrl+'` | Guides: grid | View menu |
+| `Ctrl+[` | Rotate view left 15° | View menu |
+| `Ctrl+]` | Rotate view right 15° | View menu |
 | `Ctrl+=` | Grow point selection | Select menu |
 | `Ctrl+0` | Reset view | View menu |
 | `Ctrl+A` | Select all strokes in frame | Edit menu |
@@ -2747,8 +2751,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `,` | Previous frame | View menu |
 | `?` | Help | key only |
 | `.` | Next frame | View menu |
-| `[` | Rotate view left 15° | View menu |
-| `]` | Rotate view right 15° | View menu |
+| `[` | Smaller brush | Stroke menu |
+| `]` | Larger brush | Stroke menu |
 | `+` | Zoom in | key only |
 | `=` | Zoom in | View menu |
 | `A` | Frame all | View menu |
@@ -2784,6 +2788,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Backspace` | Delete selected | key only |
 | `Ctrl+-` | Shrink point selection | Select menu |
 | `Ctrl+'` | Guides: grid | View menu |
+| `Ctrl+[` | Rotate view left 15° | View menu |
+| `Ctrl+]` | Rotate view right 15° | View menu |
 | `Ctrl+=` | Grow point selection | Select menu |
 | `Ctrl+0` | Reset view | View menu |
 | `Ctrl+A` | Select all strokes in frame | Edit menu |
@@ -2984,7 +2990,7 @@ Labelled controls (label: tooltip):
 
 - **Ink**
 - **Background**
-- **Width**
+- **Width**: Brush width in units. [ / ] make it smaller / larger (about 10% per press, hold to repeat).
 - **Opacity**
 - **Mouse pressure**
 - **Sample spacing**
@@ -3072,7 +3078,7 @@ Options of the drawing helpers: eraser (mode, size, active layer only), shapes a
 Labelled controls (label: tooltip):
 
 - **Mode**
-- **Size**
+- **Size**: Eraser radius in screen px. With the eraser active, [ / ] make it smaller / larger.
 - **Strength**
 - **Hardness**
 - **Active layer only**
@@ -3206,7 +3212,7 @@ Smear tool settings, the wet brush (wet / push on the normal brush, with its own
 
 Labelled controls (label: tooltip):
 
-- **Radius**: 0 = half the brush width
+- **Radius**: 0 = half the brush width. With the smear tool active, [ / ] make it smaller / larger.
 - **Strength**
 - **Drag length**
 - **Pick-up**

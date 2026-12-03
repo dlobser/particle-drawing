@@ -13,7 +13,7 @@ You will smudge finished lines with the Smear tool like a wet finger, replay the
 3. Open the [[panel:Smear]] tab in the right dock (Draw, Edit and Animate workspaces). The top part, "Smear brush (J)", holds the tool's settings. Start with the defaults: [[panel:Smear > Strength]] 0.6, [[panel:Smear > Drag length]] 120, [[panel:Smear > Targets]] Current layer, [[panel:Smear > Affects]] Stroke and particles.
 4. Drag across the lines, the way you would drag a finger through wet paint.
    *You should see:* the lines bend and their dots are carried along the drag, tinted with the colour picked up. A drag that touches no line leaves nothing (no undo step).
-5. Change the reach: [[panel:Smear > Radius]] in pixels (0 = half the brush width). With [[panel:Smear > Pressure drives radius]] on, pressing harder widens it.
+5. Change the reach: [[panel:Smear > Radius]] in pixels (0 = half the brush width). With the smear tool active, [[key:BracketLeft]] / [[key:BracketRight]] step the radius down / up. With [[panel:Smear > Pressure drives radius]] on, pressing harder widens it.
 6. Try the other settings on a new drag:
    - [[panel:Smear > Pick-up]]: how fast the smear takes on colour. [[panel:Smear > Run out]]: how fast it runs dry.
    - [[panel:Smear > Pinch]]: below 1 gathers the carried ink toward your path, above 1 spreads it.

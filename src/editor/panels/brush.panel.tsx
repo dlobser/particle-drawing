@@ -19,9 +19,9 @@ const INPUT_ABBR: Record<DynInput, string> = {
 };
 const GRID_OUTPUTS = ['width', 'opacity', 'scatter', 'profileMix', 'dotSize', 'density', 'jitter', 'hue', 'saturation', 'brightness'];
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, children, title }: { label: string; children: React.ReactNode; title?: string }) {
   return (
-    <div className="pd-row">
+    <div className="pd-row" title={title}>
       <label className="pd-label">{label}</label>
       <div className="pd-value">{children}</div>
       <span className="pd-key-spacer" />
@@ -53,7 +53,7 @@ function BrushPanel() {
         <ColorField value={bg} alpha={false} onChange={(c, ph) => editProperty(SETTINGS_ID, 'background', c, ph, 'Background colour')} />
       </Row>
       <div className="pd-group">Pen</div>
-      <Row label="Width">
+      <Row label="Width" title="Brush width in units. [ / ] make it smaller / larger (about 10% per press, hold to repeat).">
         <NumberField value={brush.width} min={0.1} max={500} step={0.1} unit="units" defaultValue={10} onChange={(v) => setBrush({ width: v })} />
       </Row>
       <Row label="Opacity">

@@ -16,8 +16,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `,` | Previous frame | View menu |
 | `?` | Help | key only |
 | `.` | Next frame | View menu |
-| `[` | Rotate view left 15° | View menu |
-| `]` | Rotate view right 15° | View menu |
+| `[` | Smaller brush | Stroke menu |
+| `]` | Larger brush | Stroke menu |
 | `+` | Zoom in | key only |
 | `=` | Zoom in | View menu |
 | `1` | Library brush 1 | key only (only in Draw) |
@@ -62,6 +62,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Backspace` | Delete selected | key only |
 | `Ctrl+-` | Shrink point selection | Select menu |
 | `Ctrl+'` | Guides: grid | View menu |
+| `Ctrl+[` | Rotate view left 15° | View menu |
+| `Ctrl+]` | Rotate view right 15° | View menu |
 | `Ctrl+=` | Grow point selection | Select menu |
 | `Ctrl+0` | Reset view | View menu |
 | `Ctrl+A` | Select all strokes in frame | Edit menu |
@@ -134,8 +136,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `,` | Previous frame | View menu |
 | `?` | Help | key only |
 | `.` | Next frame | View menu |
-| `[` | Rotate view left 15° | View menu |
-| `]` | Rotate view right 15° | View menu |
+| `[` | Smaller brush | Stroke menu |
+| `]` | Larger brush | Stroke menu |
 | `+` | Zoom in | key only |
 | `=` | Zoom in | View menu |
 | `A` | Frame all | View menu |
@@ -171,6 +173,8 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Backspace` | Delete selected | key only |
 | `Ctrl+-` | Shrink point selection | Select menu |
 | `Ctrl+'` | Guides: grid | View menu |
+| `Ctrl+[` | Rotate view left 15° | View menu |
+| `Ctrl+]` | Rotate view right 15° | View menu |
 | `Ctrl+=` | Grow point selection | Select menu |
 | `Ctrl+0` | Reset view | View menu |
 | `Ctrl+A` | Select all strokes in frame | Edit menu |

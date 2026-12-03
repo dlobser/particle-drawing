@@ -15,7 +15,7 @@ Use the Eraser in its three modes: remove whole lines, cut pieces out of lines, 
    *You should see:* only the part under the circle is removed. The line becomes two lines, and each half keeps its width and colour along its length.
 6. Set [[panel:Tool > Mode]] to [[panel:Tool > Soft (opacity)]]. Two more settings appear: [[panel:Tool > Strength]] (default 0.5) and [[panel:Tool > Hardness]] (default 0.4). Brush over the end of a line.
    *You should see:* that part of the line fades instead of going away. The cursor circle is dashed in this mode.
-7. Change [[panel:Tool > Size]] to make the circle bigger or smaller. The default is 16, in screen pixels, so the eraser feels the same at any zoom.
+7. Change [[panel:Tool > Size]] to make the circle bigger or smaller, or press [[key:BracketLeft]] / [[key:BracketRight]] while the eraser is active. The default is 16, in screen pixels, so the eraser feels the same at any zoom.
 8. Switch back to the [[tool:Brush]] and turn your pen over. The pen's eraser end erases with the same settings while the Brush is active; the [[panel:Tool]] panel shows the eraser options while the Brush is the current tool.
 
 ## Why it works / what to know

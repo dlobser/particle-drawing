@@ -339,8 +339,8 @@
      "menu": "View",
      "group": "rot",
      "keys": {
-      "painter": "[",
-      "maya": "["
+      "painter": "Ctrl+[",
+      "maya": "Ctrl+["
      },
      "submenu": false
     },
@@ -350,8 +350,8 @@
      "menu": "View",
      "group": "rot",
      "keys": {
-      "painter": "]",
-      "maya": "]"
+      "painter": "Ctrl+]",
+      "maya": "Ctrl+]"
      },
      "submenu": false
     },
@@ -1148,6 +1148,28 @@
       "draw",
       "edit"
      ],
+     "submenu": false
+    },
+    {
+     "id": "brush.sizeDown",
+     "label": "Smaller brush",
+     "menu": "Stroke",
+     "group": "brushsize",
+     "keys": {
+      "painter": "[",
+      "maya": "["
+     },
+     "submenu": false
+    },
+    {
+     "id": "brush.sizeUp",
+     "label": "Larger brush",
+     "menu": "Stroke",
+     "group": "brushsize",
+     "keys": {
+      "painter": "]",
+      "maya": "]"
+     },
      "submenu": false
     },
     {
@@ -4225,7 +4247,8 @@
      "label": "Background"
     },
     {
-     "label": "Width"
+     "label": "Width",
+     "tooltip": "Brush width in units. [ / ] make it smaller / larger (about 10% per press, hold to repeat)."
     },
     {
      "label": "Opacity"
@@ -4364,6 +4387,7 @@
     "Brush library linked to",
     "Brush library linked to folder \"",
     "Brush library shelf",
+    "Brush width in units. [ / ] make it smaller / larger (about 10% per press, hold to repeat).",
     "Brushes keep saving in this browser meanwhile and are written to the folder when it is back.",
     "Built into the app (not stored)",
     "Built-in",
@@ -6009,7 +6033,8 @@
      "label": "Mode"
     },
     {
-     "label": "Size"
+     "label": "Size",
+     "tooltip": "Eraser radius in screen px. With the eraser active, [ / ] make it smaller / larger."
     },
     {
      "label": "Strength"
@@ -6049,6 +6074,7 @@
     "Ellipse",
     "Enter",
     "Eraser",
+    "Eraser radius in screen px. With the eraser active, [ / ] make it smaller / larger.",
     "Escape",
     "Even",
     "Eyedropper",
@@ -8187,7 +8213,7 @@
    "controls": [
     {
      "label": "Radius",
-     "tooltip": "0 = half the brush width"
+     "tooltip": "0 = half the brush width. With the smear tool active, [ / ] make it smaller / larger."
     },
     {
      "label": "Strength"
@@ -8271,7 +8297,7 @@
     "./keyStore",
     "./mathExpr",
     "0",
-    "0 = half the brush width",
+    "0 = half the brush width. With the smear tool active, [ / ] make it smaller / larger.",
     "1 ? `s ($",
     "100%",
     "10px 0 4px",
@@ -19188,9 +19214,11 @@
   "(unique)",
   "(up vector)",
   "(using the base value)",
+  "(v",
   "(whole render, ignores cuts)",
   "(whole render, ignores cuts)` : `$",
   "(width ? `%0$",
+  "(x",
   ") among",
   ") among $",
   ") as",
@@ -19337,6 +19365,7 @@
   "../drawing/HueTriangle",
   "../drawing/PenSettings",
   "../drawing/brushHooks",
+  "../drawing/brushSize",
   "../drawing/colorOps",
   "../drawing/drawingState",
   "../drawing/eraserSession",
@@ -19427,6 +19456,7 @@
   "./WorkPane",
   "./audioState",
   "./autoRelock",
+  "./brushSize",
   "./drawingState",
   "./editState",
   "./editorStore",
@@ -19491,7 +19521,7 @@
   "0 8px 24px rgba(0,0,0,0.45)",
   "0 = every raw point, 1 = very few points (Schneider refit with growing tolerance)",
   "0 = full stop, 1 = smooth, 2 = twice as fast through the key",
-  "0 = half the brush width",
+  "0 = half the brush width. With the smear tool active, [ / ] make it smaller / larger.",
   "0 = no loop",
   "0 = through the pivot",
   "0 ?",
@@ -19866,6 +19896,8 @@
   "Brush on surfaces",
   "Brush preset \"",
   "Brush setting: what the stroke does when the pen leaves the model",
+  "Brush width",
+  "Brush width in units. [ / ] make it smaller / larger (about 10% per press, hold to repeat).",
   "Brushes",
   "Brushes keep saving in this browser meanwhile and are written to the folder when it is back.",
   "Buffer reference out of range (buffer",
@@ -20012,6 +20044,8 @@
   "Ctrl+X",
   "Ctrl+Y",
   "Ctrl+Z",
+  "Ctrl+[",
+  "Ctrl+]",
   "Ctrl+click picks the stroke's stored base colour.",
   "Current frame",
   "Current frame. Click: frames / seconds+frames / timecode",
@@ -20204,6 +20238,8 @@
   "Erase (soft)",
   "Eraser",
   "Eraser mode: next",
+  "Eraser radius in screen px. With the eraser active, [ / ] make it smaller / larger.",
+  "Eraser size",
   "Eraser:",
   "Escape",
   "Even",
@@ -20503,6 +20539,7 @@
   "Kind",
   "L",
   "L$",
+  "Larger brush",
   "Lasso",
   "Last frame / out mark",
   "Last frame / out mark (End)",
@@ -21264,9 +21301,11 @@
   "Size",
   "Skip those",
   "Slides off",
+  "Smaller brush",
   "Smear",
   "Smear brush (J)",
   "Smear on / off",
+  "Smear radius",
   "Smear tool",
   "Smooth",
   "Smooth NURBS",
@@ -21763,10 +21802,13 @@
   "brush",
   "brush hook",
   "brush$",
+  "brush.sizeDown",
+  "brush.sizeUp",
   "brushLibrary",
   "brush` : `Brush $",
   "brushlib",
   "brushlib.fromStroke",
+  "brushsize",
   "bt709",
   "buffer",
   "buffers",
@@ -22448,6 +22490,7 @@
   "pulse",
   "px",
   "px $",
+  "px (radius)",
   "px sans-serif",
   "px system-ui, sans-serif",
   "px)",
@@ -22563,6 +22606,7 @@
   "rgba(255,255,255,0.75)",
   "rgba(255,255,255,0.8)",
   "rgba(255,255,255,0.9)",
+  "rgba(255,255,255,0.95)",
   "rgba(255,60,60,0.9)",
   "rgba(255,60,60,0.95)",
   "rgba(255,90,79,0.08)",

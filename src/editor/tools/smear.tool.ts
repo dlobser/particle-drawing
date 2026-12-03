@@ -8,6 +8,7 @@
 import { addStroke, newId, newSeed, replaceObject, type Id, type Stroke } from '../../core';
 import { fitBezierPath } from '../../curves/fit';
 import type { Vec3 } from '../../curves/vec3';
+import { drawSizeRing } from '../drawing/brushSize';
 import { ensureDrawingForStroke } from '../frames/ops';
 import { buildSmearStroke, captureSmear, polylineCurve, type SmearSample, type TargetInk } from '../smear/capture';
 import { gatherInks, surfaceWorld, useSmear, xf } from '../smear/state';
@@ -152,14 +153,7 @@ registerTool({
     ctx.requestRender();
   },
   drawOverlay(g, ctx, pointer) {
-    if (!pointer) return;
     const r = radiusUnits() * ctx.pxPerUnit();
-    g.strokeStyle = 'rgba(200,160,255,0.9)';
-    g.setLineDash([4, 3]);
-    g.lineWidth = 1;
-    g.beginPath();
-    g.arc(pointer[0], pointer[1], Math.max(3, r), 0, Math.PI * 2);
-    g.stroke();
-    g.setLineDash([]);
+    drawSizeRing(g, pointer, Math.max(3, r), 'rgba(200,160,255,0.9)', [4, 3]);
   },
 });

@@ -3,6 +3,7 @@
  * One drag = one undo step (docStore gesture). Coverage is measured against the strokes' projected
  * outlines from the engine's last frame (see erase.ts).
  */
+import { drawSizeRing, sizeFlashActive } from './brushSize';
 import { drawingAt, findById, removeItems, replaceObject, setProperty, type Id, type Stroke } from '../../core';
 import type { Curve1D } from '../../curves/curve1d';
 import { insertStrokesAfter, replaceStrokes } from '../edit/commands';
@@ -150,7 +151,14 @@ function apply(p: [number, number], ctx: ToolContext) {
 
 /** Eraser cursor: a circle of the eraser radius (dashed for soft mode). */
 export function drawEraserCursor(g: CanvasRenderingContext2D, pointer: [number, number] | null): void {
-  if (!pointer) return;
+  if (!pointer) {
+    drawSizeRing(g, null, eraserRadiusPx(), 'rgba(255,255,255,0.9)'); // after [ / ] with the pointer off the canvas
+    return;
+  }
+  if (sizeFlashActive()) {
+    drawSizeRing(g, pointer, eraserRadiusPx(), 'rgba(255,255,255,0.9)');
+    return;
+  }
   const r = eraserRadiusPx();
   g.save();
   g.lineWidth = Math.max(1, window.devicePixelRatio || 1);

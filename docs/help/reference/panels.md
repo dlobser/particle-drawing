@@ -130,7 +130,7 @@ Labelled controls (label: tooltip):
 
 - **Ink**
 - **Background**
-- **Width**
+- **Width**: Brush width in units. [ / ] make it smaller / larger (about 10% per press, hold to repeat).
 - **Opacity**
 - **Mouse pressure**
 - **Sample spacing**
@@ -218,7 +218,7 @@ Options of the drawing helpers: eraser (mode, size, active layer only), shapes a
 Labelled controls (label: tooltip):
 
 - **Mode**
-- **Size**
+- **Size**: Eraser radius in screen px. With the eraser active, [ / ] make it smaller / larger.
 - **Strength**
 - **Hardness**
 - **Active layer only**
@@ -352,7 +352,7 @@ Smear tool settings, the wet brush (wet / push on the normal brush, with its own
 
 Labelled controls (label: tooltip):
 
-- **Radius**: 0 = half the brush width
+- **Radius**: 0 = half the brush width. With the smear tool active, [ / ] make it smaller / larger.
 - **Strength**
 - **Drag length**
 - **Pick-up**

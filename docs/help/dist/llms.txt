@@ -2,7 +2,7 @@
 
 > Web-based 3D vector drawing and animation app for pen-tablet artists: strokes are editable curves rendered as GPU particles or ribbons, with TVPaint-style frames, keys, cameras, forces, fluid, depth effects and file output.
 
-Help version 0.1.0, commit eb61699, built 2026-12-02. The complete help is one file: particle-drawing-help.md (Markdown) or particle-drawing-help.txt (plain text), in docs/help/dist/ of the repository or from Help > Download all help in the app. Give that file to an AI assistant to ask questions about the app.
+Help version 0.1.0, commit faf3911, built 2026-12-03. The complete help is one file: particle-drawing-help.md (Markdown) or particle-drawing-help.txt (plain text), in docs/help/dist/ of the repository or from Help > Download all help in the app. Give that file to an AI assistant to ask questions about the app.
 
 ## Start here
 

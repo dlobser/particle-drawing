@@ -57,8 +57,8 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 |---|---|---|---|
 | Zoom in | `=` | `=` |  |
 | Zoom out | `-` | `-` |  |
-| Rotate view left 15° | `[` | `[` |  |
-| Rotate view right 15° | `]` | `]` |  |
+| Rotate view left 15° | `Ctrl+[` | `Ctrl+[` |  |
+| Rotate view right 15° | `Ctrl+]` | `Ctrl+]` |  |
 | Flip view horizontally | `H` | `Shift+H` |  |
 | Reset view rotation | `Shift+R` |  |  |
 | Reset view | `Ctrl+0` | `Ctrl+0` |  |
@@ -139,6 +139,8 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Swap colours A/B | `X` | `X` | Draw, Edit |
 | Add ink colour to swatches |  |  | Draw, Edit |
 | Eraser mode: next | `Shift+K` | `Shift+K` | Draw, Edit |
+| Smaller brush | `[` | `[` |  |
+| Larger brush | `]` | `]` |  |
 | Next library brush | `Alt+]` | `Alt+]` | Draw, Edit |
 | Rebind selected strokes to mesh at this frame |  |  |  |
 | Previous library brush | `Alt+[` | `Alt+[` | Draw, Edit |

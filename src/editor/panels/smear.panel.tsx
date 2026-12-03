@@ -38,7 +38,7 @@ function SmearPanel() {
   return (
     <div className="pd-panel-body" style={{ padding: 6 }}>
       <div className="pd-muted" style={{ marginBottom: 4 }}>Smear brush (J)</div>
-      <Row label="Radius" title="0 = half the brush width"><Num value={s.radius} min={0} unit="px" onChange={(v) => s.set({ radius: v })} /></Row>
+      <Row label="Radius" title="0 = half the brush width. With the smear tool active, [ / ] make it smaller / larger."><Num value={s.radius} min={0} unit="px" onChange={(v) => s.set({ radius: v })} /></Row>
       <Row label="Strength"><Num value={s.strength} min={0} max={2} step={0.01} onChange={(v) => s.set({ strength: v })} /></Row>
       <Row label="Drag length"><Num value={s.dragLength} min={0} onChange={(v) => s.set({ dragLength: v })} /></Row>
       <Row label="Pick-up"><Num value={s.pickup} min={0} max={1} step={0.01} onChange={(v) => s.set({ pickup: v })} /></Row>

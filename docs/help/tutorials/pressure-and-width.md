@@ -5,7 +5,7 @@ Set how pen pressure and speed shape your lines, calibrate the pen to your hand,
 **Workspace:** [[ws:Draw]] · **Time:** ~10 min
 
 ## Steps
-1. In the [[ws:Draw]] workspace open the [[panel:Brush]] panel (right dock). Under [[panel:Brush > Pen]], set [[panel:Brush > Width]]. This is the full width in units; the default is 10.
+1. In the [[ws:Draw]] workspace open the [[panel:Brush]] panel (right dock). Under [[panel:Brush > Pen]], set [[panel:Brush > Width]]. This is the full width in units; the default is 10. While drawing, [[key:BracketLeft]] and [[key:BracketRight]] ([[menu:Stroke > Smaller brush]] / [[menu:Stroke > Larger brush]]) make the brush about 10% smaller or larger per press; hold the key to keep going. The status strip shows the new width and a ring the size of the brush flashes on the canvas.
 2. Scroll down to [[panel:Brush > Dynamics (rows: outputs, columns: inputs)]]. Rows are what changes (Width, Opacity, Scatter and so on); columns are what drives it, shortened: [[panel:Brush > Prs]] is pressure, [[panel:Brush > Spd]] is speed. A lit cell is on.
    *You should see:* two cells on by default: pressure to Width, and speed to Scatter.
 3. Click the cell in the Width row, [[panel:Brush > Prs]] column. The first click selects a cell (and turns it on if it was off); a second click on the selected cell turns it on or off.

@@ -14,7 +14,7 @@ function EraserOptions() {
       <Row label="Mode">
         <Select value={d.eraserMode} options={[['whole', 'Whole stroke'], ['cut', 'Cut'], ['soft', 'Soft (opacity)']]} onChange={(v) => d.set({ eraserMode: v })} />
       </Row>
-      <Row label="Size">
+      <Row label="Size" title="Eraser radius in screen px. With the eraser active, [ / ] make it smaller / larger.">
         <NumberField value={d.eraserSize} min={1} max={500} step={1} unit="px" defaultValue={16} onChange={(v) => d.set({ eraserSize: v })} />
       </Row>
       {d.eraserMode === 'soft' ? (
