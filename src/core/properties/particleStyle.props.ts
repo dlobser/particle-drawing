@@ -81,5 +81,22 @@ registerProperties([
   { owner: O, path: 'gradient.amount', label: 'Gradient across width', type: 'number', default: 0, min: 0, max: 1, keyable: true, group: 'Colour' },
   { owner: O, path: 'gradient.left', label: 'Left edge colour', type: 'color', default: [1, 0.3, 0.1, 1], keyable: true, group: 'Colour' },
   { owner: O, path: 'gradient.right', label: 'Right edge colour', type: 'color', default: [0.1, 0.3, 1, 1], keyable: true, group: 'Colour' },
+  // Ends and corners: the dot band ends in a half disc of its own half width (+ scatter) at the line's ends, at the
+  // draw-on head and tail and at dash ends, and corners get a round fan instead of a notch (styles/particleEnds.ts)
+  {
+    owner: O, path: 'cap', label: 'Ends', type: 'enum', default: 'round', keyable: false, group: 'Ends and corners',
+    options: [{ value: 'round', label: 'Round' }, { value: 'flat', label: 'Flat (cut off)' }, { value: 'tapered', label: 'Tapered point' }],
+    description: 'Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes.',
+  },
+  {
+    owner: O, path: 'join', label: 'Corners', type: 'enum', default: 'round', keyable: false, group: 'Ends and corners',
+    options: [{ value: 'round', label: 'Round' }, { value: 'sharp', label: 'Sharp (notched)' }],
+    description: 'Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it.',
+  },
+  {
+    owner: O, path: 'dashCap', label: 'Dash ends', type: 'enum', default: 'round', keyable: false, group: 'Ends and corners',
+    options: [{ value: 'round', label: 'Like the ends' }, { value: 'flat', label: 'Flat' }],
+  },
+
   { owner: O, path: 'conserveInk', label: 'Conserve ink', type: 'boolean', default: false, keyable: false, group: 'Colour', description: 'Lower opacity as dots scatter so total ink stays constant.' },
 ]);

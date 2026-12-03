@@ -106,4 +106,92 @@ fn strokeMods(slot: u32, u: f32) -> DotMods {
   }
   return m;
 }
+
+/** Where the visible part begins or ends near u (draw-on ends; with dashes, the gap around u). Mirrors math.ts strokeEdges. */
+fn strokeEdges(slot: u32, u: f32, dashes: bool) -> array<f32, 6> {
+  var e = array<f32, 6>(-9.0, -9.0, -9.0, -9.0, -9.0, -9.0);
+  let r0 = strokeParams[slot].v[0];
+  let r1 = strokeParams[slot].v[1];
+  let head = r0.y;
+  if (head <= 0.0) { return e; }
+  let dir = u32(r1.x);
+  let c = r1.z;
+  let half = max(max(c, 1.0 - c), 1e-6);
+  for (var j = 0u; j < 2u; j++) {
+    let xb = select(min(1.0, head), select(0.0, max(0.0, head - r0.z), r0.x > 0.5), j == 0u);
+    if (dir == 0u) { e[j * 2u] = xb; }
+    else if (dir == 1u) { e[j * 2u] = 1.0 - xb; }
+    else {
+      let d = select(1.0 - xb, xb, dir == 2u) * half;
+      e[j * 2u] = c - d;
+      e[j * 2u + 1u] = c + d;
+    }
+  }
+  let d0 = strokeParams[slot].v[2];
+  if (dashes && d0.x > 0.5) {
+    let d1 = strokeParams[slot].v[3];
+    let misc = strokeParams[slot].v[6];
+    let len = misc.x;
+    var dl = d0.y;
+    var gl = d0.z;
+    if (d1.x > 0.0) {
+      let period = len / d1.x;
+      let f = dl / (dl + gl);
+      dl = period * f;
+      gl = period - dl;
+    }
+    let s = u * len - d0.w;
+    let n = u32(d1.w);
+    var a = -1e30;
+    var b = -1e30;
+    if (n > 0u) {
+      var cycle = 0.0;
+      for (var i = 0u; i < n; i++) { cycle += dl * spF(slot, 16u + i) + gl; }
+      let base = floor(s / cycle) * cycle;
+      let ph = s - base;
+      var pos = 0.0;
+      for (var i = 0u; i < n; i++) {
+        let d = dl * spF(slot, 16u + i);
+        if (ph < pos + d) { break; }
+        if (ph < pos + d + gl) { a = base + pos + d; b = a + gl; break; }
+        pos += d + gl;
+      }
+    } else {
+      let P = dl + gl;
+      let cell = floor(s / P);
+      var onF = dl / P;
+      if (misc.w > 0.5) {
+        let uc = clamp(((cell + 0.5) * P + d0.w) / max(len, 1e-6), 0.0, 1.0);
+        let ta = dl * spTable(slot, 60u, uc);
+        let tb = gl * spTable(slot, 76u, uc);
+        onF = select(0.0, ta / (ta + tb), ta + tb > 0.0);
+      }
+      if (d1.y > 0.0) {
+        let h = hash2(u32(d1.z), bitcast<u32>(i32(cell)));
+        onF = clamp(onF * (1.0 + d1.y * (toUnit(h) * 2.0 - 1.0)), 0.0, 1.0);
+      }
+      a = (cell + onF) * P;
+      b = (cell + 1.0) * P;
+    }
+    if (len > 0.0 && a > -1e29) { e[4] = (a + d0.w) / len; e[5] = (b + d0.w) / len; }
+  }
+  return e;
+}
+
+/** Nearest visible u to a hidden u within reach (units) along a line of length units, or -1. Mirrors math.ts nearestVisible. */
+fn nearestVisible(slot: u32, u: f32, length: f32, reach: f32, dashes: bool) -> f32 {
+  if (reach <= 0.0 || length <= 0.0) { return -1.0; }
+  let eps = min(1e-4, 1e-3 / length);
+  let e = strokeEdges(slot, u, dashes);
+  var best = -1.0;
+  var bestD = reach;
+  for (var j = 0u; j < 6u; j++) {
+    if (e[j] < -8.0) { continue; }
+    let d = abs(e[j] - u) * length;
+    if (d > bestD) { continue; }
+    let t = clamp(e[j] + select(-eps, eps, e[j] >= u), 0.0, 1.0);
+    if (strokeMods(slot, t).alpha > 0.0) { best = t; bestD = d; }
+  }
+  return best;
+}
 `;

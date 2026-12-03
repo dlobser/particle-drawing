@@ -11,7 +11,7 @@
  * get colour.a < 0 and collapse in the vertex stage. Dots keep their order (no compaction), so blending
  * is deterministic.
  */
-import { PARTICLE_HELPERS_WGSL, PARTICLE_PARAMS_WGSL } from '../styles/particleShader';
+import { PARTICLE_HELPERS_WGSL, PARTICLE_PARAMS_WGSL, particlePlaceWgsl } from '../styles/particleShader';
 
 export const DOT_BYTES = 80;
 export const DOT_WORKGROUP = 128;
@@ -50,6 +50,7 @@ struct DotRange { base: u32, end: u32, pad0: u32, pad1: u32 };
 
 ${plain ? '' : modifierCode}
 ${PARTICLE_HELPERS_WGSL}
+${particlePlaceWgsl(4)}
 
 fn worldOf(m: mat4x4f, p: vec3f) -> vec3f { return (m * vec4f(p, 1.0)).xyz; }
 
@@ -75,34 +76,22 @@ fn cs(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: v
   if (P.grainMode == 2u && P.reroll != 0u) {
     seed = hash2(seed, u32(floor(F.frame / max(P.grainHold, 1.0))) + 1u);
   }
-  let r = rand4(seed, i);
-  let r2 = rand4(seed ^ 0x5bd1e995u, i);
-  let r3 = rand4(seed ^ 0x68bc21ebu, i);
+  let st = dotStream(rec, seed, i);
+  seed = st.x;
+  let ri = st.y;
+  let r = rand4(seed, ri);
+  let r2 = rand4(seed ^ 0x5bd1e995u, ri);
+  let r3 = rand4(seed ^ 0x68bc21ebu, ri);
 
-  let s = clamp((f32(i) + r.x) * rec.spacing, 0.0, rec.length);
-  let fi = select(0.0, s / rec.length * f32(rec.sampleCount - 1u), rec.length > 1e-6);
-  let S = sampleAt(rec, fi);
-
-  let M = strokeMods(rec.pslot, s / max(rec.length, 1e-6));
-  if (M.alpha <= 0.0) { hide(ii); return; }
-  if (M.density < 1.0 && rand4(seed ^ 0x27d4eb2du, i).x >= M.density) { hide(ii); return; }
-
-  var v = mix(lut(P.lutA, r.y), lut(P.lutB, r.y), S.mix);
-  if (P.flip != 0u) { v = -v; }
-  let x01 = clamp(v * 0.5 + 0.5, 0.0, 1.0);
-  let halfW = 0.5 * S.width * M.width;
-  let worldPos = (rec.model * vec4f(S.pos, 1.0)).xyz;
-  let n = grainNoise(P, seed, i, s, r.w * 61.7, worldPos);
-  let spread = (S.scatter + P.scatter) * S.jitter * P.grainAmount * M.scatter;
-  // Sideways scatter follows the cross-section as well, so a thin line that is mostly scatter still
-  // shows the profile. With an even profile the table is linear and this equals n.x.
-  let n01 = clamp(n.x * 0.5 + 0.5, 0.0, 0.9999);
-  var ns = mix(lut(P.lutA, n01), lut(P.lutB, n01), S.mix);
-  if (P.flip != 0u) { ns = -ns; }
-  let offset = S.side * (v * halfW + ns * spread)
-             + S.normal * ((r.z - 0.5) * P.thickness + n.y * spread * P.depthScatter)
-             + S.tangent * (n.z * P.alongJitter * P.grainAmount * S.jitter);
-  var p = S.pos + offset;
+  let pl = placeDot(rec, P, seed, i, ri, r);
+  if (!pl.ok) { hide(ii); return; }
+  let S = pl.S;
+  let M = pl.M;
+  let s = pl.s;
+  let x01 = pl.x01;
+  let halfW = pl.halfW;
+  let spread = pl.spread;
+  var p = pl.p;
 
   var ctx: DotContext;
   ctx.u = s / max(rec.length, 1e-6);
@@ -110,7 +99,7 @@ fn cs(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) nwg: v
   ctx.time = F.time;
   ctx.frame = F.frame;
   ctx.strokeIndex = k;
-  ctx.dotIndex = i;
+  ctx.dotIndex = ri;
   ctx.rand = r;
   ctx.tangent = S.tangent;
   ctx.side = S.side;

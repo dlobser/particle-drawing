@@ -2,6 +2,7 @@
 import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
 import type { StyleItem } from './registry';
+import { packEnds } from './particleEnds';
 
 const OWNER = 'style:particles';
 export const GRAIN_MODES = ['hold', 'flow', 'boil', 'loop'];
@@ -90,7 +91,7 @@ export function packParticleLook(
   u32[o + 20] = lutA;
   u32[o + 21] = lutB;
   u32[o + 22] = sprite;
-  u32[o + 23] = 0;
+  u32[o + 23] = packEnds(style);
   u32[o + 24] = sizeLut < 0 ? NO_TABLE : sizeLut;
   u32[o + 25] = Math.max(0, FACING.indexOf(e<string>('facing')));
   u32[o + 26] = Math.max(0, ROTATION_MODES.indexOf(e<string>('rotation.mode')));

@@ -6,7 +6,9 @@ struct PLook {
   scatter: f32, thickness: f32, depthScatter: f32, alongJitter: f32,
   grainMode: u32, grainAmount: f32, grainFreq: f32, grainSpeed: f32,
   grainHold: f32, loopFrames: f32, reroll: u32, flip: u32,
-  lutA: u32, lutB: u32, sprite: u32, pad0: u32,
+  lutA: u32, lutB: u32, sprite: u32,
+  /** Ends and corners (particleEnds.ts): bits 0-1 cap 0 flat | 1 round | 2 tapered, 4 round joins, 8 round dash ends. */
+  ends: u32,
   sizeLut: u32, facing: u32, rotMode: u32, rotAngle: f32,
   rotRange: f32, stretchAlong: f32, stretchAcross: f32, satJitter: f32,
   conserveInk: u32, noiseWorld: u32, atlasCols: u32, atlasRows: u32,
@@ -51,6 +53,153 @@ fn rot2(v: vec2f, a: f32) -> vec2f {
 }
 `;
 
+/**
+ * Dot placement shared by the vertex path and the dot pre-pass (same maths, so pixels match): position along
+ * the line, visibility (draw-on, dashes), cross-section, grain offsets, and the round / tapered ends and round
+ * corners (styles/particleEnds.ts explains the maths). StrokeRec.pad2 = cap dots before | after << 16 (they
+ * follow the body dots), StrokeRec.pad3 = first corner << 8 | corner count (corners: 3 vec4 each).
+ */
+export function particlePlaceWgsl(cornerBinding: number): string {
+  return /* wgsl */ `
+@group(1) @binding(${cornerBinding}) var<storage, read> corners: array<vec4f>;
+
+struct Placed {
+  ok: bool,
+  p: vec3f,
+  S: Sample,
+  M: DotMods,
+  s: f32,
+  halfW: f32,
+  spread: f32,
+  x01: f32,
+};
+
+/**
+ * Random stream of dot i: body dots keep (seed, i); cap dots get their own stream and index, so they stay put
+ * while the live line grows (the body count changes).
+ */
+fn dotStream(rec: StrokeRec, seed: u32, i: u32) -> vec2u {
+  let nc0 = rec.pad2 & 0xffffu;
+  let nc1 = rec.pad2 >> 16u;
+  let nBody = rec.count - min(rec.count, nc0 + nc1);
+  if (i < nBody) { return vec2u(seed, i); }
+  if (i < nBody + nc0) { return vec2u(seed ^ 0x3c6ef372u, i - nBody); }
+  return vec2u(seed ^ 0xa54ff53au, i - nBody - nc0);
+}
+
+fn placeDot(rec: StrokeRec, P: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> Placed {
+  var o: Placed;
+  o.ok = false;
+  let capMode = P.ends & 3u;
+  let nc0 = rec.pad2 & 0xffffu;
+  let nc1 = rec.pad2 >> 16u;
+  let nBody = rec.count - min(rec.count, nc0 + nc1);
+  // stratified along arc length; cap dots continue past the ends along the end tangent (ext)
+  var s = 0.0;
+  var ext = 0.0;
+  if (i < nBody) { s = clamp((f32(i) + r.x) * rec.spacing, 0.0, rec.length); }
+  else if (i < nBody + nc0) { ext = -(f32(ri) + r.x) * rec.spacing; }
+  else { s = rec.length; ext = (f32(ri) + r.x) * rec.spacing; }
+  let fi = select(0.0, s / rec.length * f32(rec.sampleCount - 1u), rec.length > 1e-6);
+  var S = sampleAt(rec, fi);
+  let u = s / max(rec.length, 1e-6);
+
+  // draw-on + dashes (per-stroke parameter block); with round ends a hidden dot near the visible part
+  // belongs to the end there: distance along, and the cross-section of that end
+  var M = strokeMods(rec.pslot, u);
+  var along = abs(ext);
+  var Sb = S;
+  if (M.alpha <= 0.0) {
+    if (capMode == 0u) { return o; }
+    let R0 = 0.5 * S.width + (S.scatter + P.scatter) * S.jitter * P.grainAmount;
+    let reach = select(1.5, 3.0, capMode == 2u) * R0 + 1e-3 - along;
+    let nv = nearestVisible(rec.pslot, u, rec.length, reach, (P.ends & 8u) != 0u);
+    if (nv < 0.0) { return o; }
+    along += abs(nv - u) * rec.length;
+    M = strokeMods(rec.pslot, nv);
+    Sb = sampleAt(rec, select(0.0, nv * f32(rec.sampleCount - 1u), rec.length > 1e-6));
+  }
+  if (M.density < 1.0 && rand4(seed ^ 0x27d4eb2du, ri).x >= M.density) { return o; }
+
+  // cross-section from two inverse-CDF profiles blended by profileMix
+  var v = mix(lut(P.lutA, r.y), lut(P.lutB, r.y), Sb.mix);
+  if (P.flip != 0u) { v = -v; }
+  let x01 = clamp(v * 0.5 + 0.5, 0.0, 1.0);
+  let halfW = 0.5 * Sb.width * M.width;
+  let worldPos = (rec.model * vec4f(S.pos, 1.0)).xyz;
+  let n = grainNoise(P, seed, ri, s, r.w * 61.7, worldPos);
+  let spread = (Sb.scatter + P.scatter) * Sb.jitter * P.grainAmount * M.scatter;
+  // Sideways scatter follows the cross-section as well, so a thin line that is mostly scatter still
+  // shows the profile. With an even profile the table is linear and this equals n.x.
+  let n01 = clamp(n.x * 0.5 + 0.5, 0.0, 0.9999);
+  var ns = mix(lut(P.lutA, n01), lut(P.lutB, n01), Sb.mix);
+  if (P.flip != 0u) { ns = -ns; }
+  let y = v * halfW + ns * spread;
+  let R = halfW + spread;
+  // past an end: a half disc of the band's half extent (round), or a point 2R out (tapered)
+  if (along > 0.0) {
+    if (capMode == 2u) { if (along > 2.0 * (R - abs(y))) { return o; } }
+    else if (along * along + y * y > R * R) { return o; }
+  }
+
+  var pos = S.pos + S.tangent * ext;
+  var side = S.side;
+  var tng = S.tangent;
+  var fold = vec3f(0.0);
+  let cn = rec.pad3 & 0xffu;
+  if ((P.ends & 4u) != 0u && cn != 0u && along == 0.0) {
+    // round corner: nearest corner by arc length (sorted)
+    let cb = rec.pad3 >> 8u;
+    var lo = 0u;
+    var hi = cn;
+    loop {
+      if (hi - lo <= 1u) { break; }
+      let mid = (lo + hi) / 2u;
+      if (corners[(cb + mid) * 3u].w <= s) { lo = mid; } else { hi = mid; }
+    }
+    var k = lo;
+    if (lo + 1u < cn && abs(corners[(cb + lo + 1u) * 3u].w - s) < abs(corners[(cb + lo) * 3u].w - s)) { k = lo + 1u; }
+    let c0 = corners[(cb + k) * 3u];
+    let c1 = corners[(cb + k) * 3u + 1u];
+    let c2 = corners[(cb + k) * 3u + 2u];
+    let d = s - c0.w;
+    if (abs(d) < c1.w + R * c2.w) {
+      let t = select(c2.xyz, c1.xyz, d < 0.0);
+      if (abs(d) < c1.w) {
+        // the two straight pieces meeting at the corner point
+        pos = c0.xyz + t * d;
+        tng = t;
+        side = normalize(cross(t, S.normal) + vec3f(0.0, 1e-7, 0.0));
+      }
+      // beyond the bisector (inside of the turn, doubled by the other piece): reflect through the corner
+      // into this piece's half of the outer wedge, keep within R
+      let q = pos + side * y - c0.xyz;
+      let dq = dot(q, c1.xyz + c2.xyz);
+      if ((d < 0.0 && dq > 0.0) || (d >= 0.0 && dq < 0.0)) {
+        if (dot(q, q) > R * R) { return o; }
+        fold = q;
+      }
+    }
+  }
+  let offset = side * y
+             + S.normal * ((r.z - 0.5) * P.thickness + n.y * spread * P.depthScatter)
+             + tng * (n.z * P.alongJitter * P.grainAmount * S.jitter);
+  o.p = pos + offset - 2.0 * fold;
+  S.pos = pos;
+  S.side = side;
+  S.tangent = tng;
+  o.S = S;
+  o.M = M;
+  o.s = s;
+  o.halfW = halfW;
+  o.spread = spread;
+  o.x01 = x01;
+  o.ok = true;
+  return o;
+}
+`;
+}
+
 export function particleShader(common: string, modifierCode: string, modifierApply: string): string {
   return /* wgsl */ `
 ${common}
@@ -74,6 +223,7 @@ fn culled() -> VOut {
 }
 
 ${PARTICLE_HELPERS_WGSL}
+${particlePlaceWgsl(2)}
 @vertex
 fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
   let k = findRecord(ii);
@@ -87,37 +237,24 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   if (P.grainMode == 2u && P.reroll != 0u) {
     seed = hash2(seed, u32(floor(F.frame / max(P.grainHold, 1.0))) + 1u);
   }
-  let r = rand4(seed, i);
-  let r2 = rand4(seed ^ 0x5bd1e995u, i);
-  let r3 = rand4(seed ^ 0x68bc21ebu, i);
+  // body dots keep (seed, i); cap dots past the ends have their own stream (particlePlaceWgsl)
+  let st = dotStream(rec, seed, i);
+  seed = st.x;
+  let ri = st.y;
+  let r = rand4(seed, ri);
+  let r2 = rand4(seed ^ 0x5bd1e995u, ri);
+  let r3 = rand4(seed ^ 0x68bc21ebu, ri);
 
-  // stratified along arc length
-  let s = clamp((f32(i) + r.x) * rec.spacing, 0.0, rec.length);
-  let fi = select(0.0, s / rec.length * f32(rec.sampleCount - 1u), rec.length > 1e-6);
-  let S = sampleAt(rec, fi);
-
-  // draw-on + dashes (per-stroke parameter block): hidden dots are moved off-screen
-  let M = strokeMods(rec.pslot, s / max(rec.length, 1e-6));
-  if (M.alpha <= 0.0) { return culled(); }
-  if (M.density < 1.0 && rand4(seed ^ 0x27d4eb2du, i).x >= M.density) { return culled(); }
-
-  // cross-section from two inverse-CDF profiles blended by profileMix
-  var v = mix(lut(P.lutA, r.y), lut(P.lutB, r.y), S.mix);
-  if (P.flip != 0u) { v = -v; }
-  let x01 = clamp(v * 0.5 + 0.5, 0.0, 1.0);
-  let halfW = 0.5 * S.width * M.width;
-  let worldPos = (rec.model * vec4f(S.pos, 1.0)).xyz;
-  let n = grainNoise(P, seed, i, s, r.w * 61.7, worldPos);
-  let spread = (S.scatter + P.scatter) * S.jitter * P.grainAmount * M.scatter;
-  // Sideways scatter follows the cross-section as well, so a thin line that is mostly scatter still
-  // shows the profile. With an even profile the table is linear and this equals n.x.
-  let n01 = clamp(n.x * 0.5 + 0.5, 0.0, 0.9999);
-  var ns = mix(lut(P.lutA, n01), lut(P.lutB, n01), S.mix);
-  if (P.flip != 0u) { ns = -ns; }
-  let offset = S.side * (v * halfW + ns * spread)
-             + S.normal * ((r.z - 0.5) * P.thickness + n.y * spread * P.depthScatter)
-             + S.tangent * (n.z * P.alongJitter * P.grainAmount * S.jitter);
-  var p = S.pos + offset;
+  // placement, visibility, ends and corners (shared with the dot pre-pass)
+  let pl = placeDot(rec, P, seed, i, ri, r);
+  if (!pl.ok) { return culled(); }
+  let S = pl.S;
+  let M = pl.M;
+  let s = pl.s;
+  let x01 = pl.x01;
+  let halfW = pl.halfW;
+  let spread = pl.spread;
+  var p = pl.p;
 
   var ctx: DotContext;
   ctx.u = s / max(rec.length, 1e-6);
@@ -125,7 +262,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   ctx.time = F.time;
   ctx.frame = F.frame;
   ctx.strokeIndex = k;
-  ctx.dotIndex = i;
+  ctx.dotIndex = ri;
   ctx.rand = r;
   ctx.tangent = S.tangent;
   ctx.side = S.side;
