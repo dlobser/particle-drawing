@@ -439,3 +439,5 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   window doubles), so the live stroke and the committed curve find the same corners. Hairpins over 165 degrees
   stay sharp. Round dash ends reach into the gap (SVG round-cap semantics): gaps narrower than the line close up;
   `dashCap: flat` keeps the old dashes. Ribbons keep their own caps/joins; the plain line got round caps.
+
+- 2026-12-02: Particle "Ends and corners" (Ends, Corners, Dash ends) and the plain line's Ends now default to off (Flat / Sharp / Flat). The owner found the round versions not convincing yet; the settings stay so they can be switched on per Look. Old files without these settings therefore keep flat ends.

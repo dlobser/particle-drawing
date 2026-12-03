@@ -6,7 +6,7 @@ registerProperties([
   { owner: 'style:line', path: 'widthScale', label: 'Width scale', type: 'number', default: 1, min: 0, softMax: 4, keyable: true, group: 'Line' },
   { owner: 'style:line', path: 'opacity', label: 'Opacity', type: 'number', default: 1, min: 0, max: 1, keyable: true, group: 'Line' },
   {
-    owner: 'style:line', path: 'cap', label: 'Ends', type: 'enum', default: 'round', keyable: false, group: 'Line',
+    owner: 'style:line', path: 'cap', label: 'Ends', type: 'enum', default: 'flat', keyable: false, group: 'Line',
     options: [{ value: 'round', label: 'Round' }, { value: 'flat', label: 'Flat' }],
   },
   {

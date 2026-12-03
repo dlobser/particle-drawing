@@ -86,15 +86,16 @@ describe('particle ends: caps', () => {
     const b = bakePolyline([[0, 0], [100, 0]], 2, 20);
     const item = { bakedData: b.data, sampleCount: b.count, meanWidth: 20 };
     expect(planCaps(item, style({ cap: 'flat' }), 0.5, 100)).toEqual([0, 0]);
-    const [n0, n1] = planCaps(item, style({ scatter: 5 }), 0.5, 100);
+    const [n0, n1] = planCaps(item, style({ cap: 'round', scatter: 5 }), 0.5, 100);
     expect(n0 * 0.5).toBeGreaterThanOrEqual(15); // R = 10 + 5 (jitter 1, grain amount 1)
     expect(n1).toBe(n0);
     const [t0] = planCaps(item, style({ cap: 'tapered', scatter: 5 }), 0.5, 100);
     expect(t0 * 0.5).toBeGreaterThanOrEqual(30);
   });
 
-  it('packs the ends bits (round is the default)', () => {
-    expect(packEnds(style())).toBe(1 | 4 | 8);
+  it('packs the ends bits (flat ends and sharp corners are the default)', () => {
+    expect(packEnds(style())).toBe(0);
+    expect(packEnds(style({ cap: 'round', join: 'round', dashCap: 'round' }))).toBe(1 | 4 | 8);
     expect(packEnds(style({ cap: 'flat', join: 'sharp', dashCap: 'flat' }))).toBe(0);
     expect(packEnds(style({ cap: 'tapered' })) & 3).toBe(2);
   });

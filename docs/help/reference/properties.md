@@ -457,9 +457,9 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 
 | Setting | Default | Range | Unit | Keyable | What it does |
 |---|---|---|---|---|---|
-| Ends | round |  |  |  | Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes. Options: Round, Flat (cut off), Tapered point. |
-| Corners | round |  |  |  | Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it. Options: Round, Sharp (notched). |
-| Dash ends | round |  |  |  |  Options: Like the ends, Flat. |
+| Ends | flat |  |  |  | Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes. Options: Round, Flat (cut off), Tapered point. |
+| Corners | sharp |  |  |  | Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it. Options: Round, Sharp (notched). |
+| Dash ends | flat |  |  |  |  Options: Like the ends, Flat. |
 
 <a id="props-style-ribbon"></a>
 
@@ -522,7 +522,7 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Enabled | on |  |  |  |  |
 | Width scale | 1 | 0 … 4 |  | yes |  |
 | Opacity | 1 | 0 … 1 |  | yes |  |
-| Ends | round |  |  |  |  Options: Round, Flat. |
+| Ends | flat |  |  |  |  Options: Round, Flat. |
 | Blend | normal |  |  |  |  Options: Normal, Add, Screen, Multiply, Erase. |
 
 <a id="props-node"></a>
