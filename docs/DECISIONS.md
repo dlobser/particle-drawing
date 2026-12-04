@@ -441,3 +441,34 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   `dashCap: flat` keeps the old dashes. Ribbons keep their own caps/joins; the plain line got round caps.
 
 - 2026-12-02: Particle "Ends and corners" (Ends, Corners, Dash ends) and the plain line's Ends now default to off (Flat / Sharp / Flat). The owner found the round versions not convincing yet; the settings stay so they can be switched on per Look. Old files without these settings therefore keep flat ends.
+
+- 2026-12-03: **Shape keys live in a track** (`doc.tracks` entry `{ target: strokeId, path: 'shape', keys }`, each key a
+  `Keyframe` with `v: 0`, `shape: { curve, channels?, color?, dotWidth?, pins? }` and optional `timing`), not in morph
+  targets + a `morph` track and not in a new `stroke.shapeKeys` array. Morph targets would tie a pose to its index (moving
+  or deleting one key reorders the others and the `morph` value has to be rewritten); a stroke field would need every
+  dope-sheet operation re-implemented. As a track, each key keeps its own shape whatever the order, and selection, move,
+  scale, ripple, stagger, copy/paste, delete, mute/solo/lock, the summary row and undo (`tracksEdit`) work unchanged.
+  Key types reuse the keyframe tangent fields (smooth = auto/autoClamped/missing, linear, flat, hold = stepped, custom =
+  free with the speed in inSlope/outSlope), so the dope sheet's stepped bar and key colours mean the same thing; the
+  interpolation itself is the tween timing (`interpolateSegment`), not the track evaluator. Value tools (ease presets,
+  bake, simplify, smooth, noise, value scale/offset, insert key) skip shape tracks; the Curves tab lists the Shape row but
+  does not graph it (a key holds a shape, not a number). `applyTracks` skips the path; `evaluateScene` applies shape
+  tracks right after tracks and pending overrides (before drivers, so channel multipliers apply to keyed channels). The
+  stroke's own `curve` is the unkeyed base (like a property's base value under keys): removing every key in the dope
+  sheet returns to it; Remove shape keys / deleting the last key in the Edit panel writes the shown shape into it.
+- 2026-12-03: Shape-key correspondence: equal point counts match point for point (handles included: the usual case, so
+  an in-between keeps the keys' anchors and the Edit tool's handles stay meaningful). Different counts: anchors are aligned
+  by normalised arc length (edit-distance alignment, gap cost half a mean spacing) and missing anchors are inserted into
+  the other keys by exact de Casteljau splits at the same fraction of the matched span, giving one common topology (no
+  resampling, so on a key the shape is exact). Keys with the same NURBS structure interpolate CVs + weights. The tween's
+  dense `matchShapes` blend was not reused for points because its output (a dense Catmull-Rom path) would make the
+  Edit tool show hundreds of handles between keys.
+- 2026-12-03: Shape keys and tweens: no special rule. The tween blends the key drawings' strokes as evaluated at that
+  frame (shape keys applied, like keyed transforms), so a shape-keyed stroke in a key drawing simply changes the pose the
+  tween starts from. Morph targets blend from the keyed shape (target 0). Cut / join refuse shape-keyed strokes.
+- 2026-12-03: Partial shape keys (`shape.pins`): each point has its own key list (whole keys + partial keys pinning it);
+  channels/colour follow whole keys only; if no key is whole, partial keys count as whole. Key shape makes a partial key
+  only with "Key selected points only" on, at point level, with a proper subset selected and another key present.
+- 2026-12-03: Key shape shortcut Alt+S (Edit and Animate workspaces; Shift+S is Live symmetry). Alt+K ("Cycle tween /
+  shape key type", now also in Edit) cycles shape keys first (the selection's key on this frame or dope-sheet-selected
+  shape keys), else the tween key.

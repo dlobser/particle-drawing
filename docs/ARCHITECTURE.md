@@ -980,6 +980,28 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   Tween panel `panels/tween.panel.tsx`, pairs tool `tools/tweenPairs.tool.ts`, morph / blend `editor/tween/strokeOps.tsx`,
   actions `actions/tween.actions.ts`.
 
+## Shape keys — `src/core/tween/shapeKeys.ts`, `src/editor/shapekeys/`
+* Data: a track `{ target: strokeId, path: 'shape', keys: ShapeKeyframe[] }`; a key is a `Keyframe` (`v` unused) with
+  `shape = { curve, channels?, color?, dotWidth?, pins? }` (stroke-local) and optional `timing` (Curve1D progress remap of
+  the segment it starts). Types: keyframe `in`/`out` (smooth = missing/auto/autoClamped, linear, flat, stepped = hold,
+  free = custom, speed in `inSlope`/`outSlope`): `shapeKeySide`, `setShapeKeyType`. See DECISIONS 2026-12-03.
+* Maths: `evaluateShapeKeys(owner, keys, time, base)` (tween timing `interpolateSegment` per number; common topology via
+  `unifyBezier` / `alignAnchors`; per-point key lists for partial keys; holds outside the range; exact on whole keys),
+  `applyShapeKeys(stroke, track, time, pending?)` (copy with `__bakeKey` = `shapeHash`, `__shapeRange`),
+  `shapeKeysTimeDependent`, `shapeRangeActive`. Prepared topology is cached per track object + key signature.
+* Engine: `applyTracks` skips `shape` tracks; `evaluateScene` runs `applyShapeTracks` after tracks + pending overrides
+  (the editor's pending shape arrives as the override path `shape`) and before drivers. Bake cache: `__bakeKey`.
+  `strokeTimeDependence({ ..., time })` adds the reason "shape keys" strictly inside `__shapeRange`; outside it the held
+  shape keeps its bake and cached image.
+* Editor: `viewStroke(s)` / `viewStrokeOf(id)` = the stroke at the current frame (pending included): the Edit tool,
+  point gizmo, Edit panel point ops, resample and the Line Curves panel read through it, and write through
+  `commitStrokeEdits(next, label)` (plain replace without shape keys; on a key's frame: that key; auto key: a new key;
+  else `PendingShapeCommand`, pending key `${id}|shape`, dropped on frame change by `keys/keying.ts`).
+  `ShapeTrackCommand(label, strokeId, fn)` edits one shape track undoably. Ops: `keyShapeSelected`, `deleteShapeKey`,
+  `removeAllShapeKeys`, `updateKeyFromCurrent`, `setShapeKeyTypes`, `cycleShapeKeyTypeOp`; prefs `useShapeKeyPrefs`
+  (`includeChannels`, `selectedOnly`, localStorage). UI `ShapeKeysSection` (Edit panel; compact in Tween panel), actions
+  `actions/shapeKeys.actions.ts`. Dope sheet row "Shape" (`keys/model.ts describePath`); `keys/ops.ts` value tools skip it.
+
 ## Help — `docs/help/`, `src/editor/help/`, `scripts/help-*.mjs`
 * Pages: `docs/help/**/*.md` (contents order in `src/editor/help/toc.ts`; files starting with `_` are not pages).
   Reference syntax `[[kind:…]]` (see `markup.ts`), validated by `helpDocs.test.ts` against `buildInventory()`

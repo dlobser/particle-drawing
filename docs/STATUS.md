@@ -220,3 +220,21 @@ All three options, sharing one blend / timing core (`core/tween`, `curves/tweenT
   unavailable on generated strokes). Not verified: image-cache reuse of in-between images (test scenes stayed under
   the 12k-dot run threshold, so everything drew live anyway), forces / smear / echo / symmetry on in-betweens by eye,
   a real tablet.
+
+## Shape keys (keyframe the points of a line) - built 2026-12-03
+- Animate / Stroke > Key shape (Alt+S in Edit and Animate), Edit panel "Shape keys" section (Key shape, options, key
+  list with frame / type / jump / update from current / delete, segment timing curve, Remove all), Key shape in the
+  Tween panel. Stored as a `shape` track per stroke (Dope sheet row "Shape": select, move, scale, copy/paste, delete,
+  summary). Edit tool edits at the current frame: on a key = that key, auto key = new key, else pending (shown, discarded
+  on frame change, keyed by Key shape). Point counts may differ between keys (arc-length alignment + exact splits).
+  Types smooth / linear / flat / hold / custom (Alt+K cycles), per-segment timing curve. Partial keys ("Key selected
+  points only"). Options: include width/colour curves (default on).
+- Verified in the app ([::1]:5176): Key shape at 0, two points dragged at 12 (pending), Key shape, frame 6 renders and
+  shows handles halfway (numeric), pending at 6 discarded on frame change, auto key added a key at 6, moving the frame-12
+  key to 20 retimed the render, every step undone. Unit tests: evaluation, key types, timing, retiming, different counts,
+  closed curves, partial keys, time dependence, scene evaluation + pending override + mute + morph, editor pending /
+  auto key / Escape / retime / remove all, package round trip + schema.
+- Not done / limits: track pre/post (loop, ping-pong) is ignored for shape tracks (they hold); Cut / Join refuse
+  shape-keyed strokes; copying a stroke does not copy its shape keys (as with other keys); the Curves tab does not graph
+  shape keys. Not verified: tweened layers containing shape-keyed strokes by eye, NURBS shape keys in the app, motion blur
+  and onion ghosts by eye (they follow from evaluation; covered only by sub-frame unit tests).
