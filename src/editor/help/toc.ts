@@ -16,6 +16,7 @@ export const HELP_TOC: TocSection[] = [
       'tutorials/animate-a-line-on.md',
       'tutorials/frame-by-frame-onion-skin.md',
       'tutorials/tweening.md',
+      'tutorials/shape-keys.md',
       'tutorials/pressure-and-width.md',
       'tutorials/resample-and-smooth.md',
       'tutorials/select-move-transform.md',

@@ -8,6 +8,7 @@ If you are new, do the first three in order.
 - [Animate a line on](animate-a-line-on.md): draw a line, make it draw itself; why a one-frame drawing vanishes; holds; keyed layers.
 - [Frame-by-frame drawing with onion skin](frame-by-frame-onion-skin.md): drawings, holds, onion skin, flipping, playback.
 - [Tweening between drawings](tweening.md): in-betweens between two drawings, per-key timing, the bouncing ball.
+- [Shape keys](shape-keys.md): keyframe the points of a line (Key shape, pending edits, auto key, partial keys).
 - [Pressure and width](pressure-and-width.md): dynamics, pen calibration, editing a line's width afterwards.
 - [Resample and smooth a line](resample-and-smooth.md): fewer or more points, smoother, still faithful.
 - [Select, move and transform](select-move-transform.md): which tool does what (V, Q, T, W, E, R, Y), points, soft selection.

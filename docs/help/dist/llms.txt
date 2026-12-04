@@ -2,7 +2,7 @@
 
 > Web-based 3D vector drawing and animation app for pen-tablet artists: strokes are editable curves rendered as GPU particles or ribbons, with TVPaint-style frames, keys, cameras, forces, fluid, depth effects and file output.
 
-Help version 0.1.0, commit ec1b347, built 2026-12-03. The complete help is one file: particle-drawing-help.md (Markdown) or particle-drawing-help.txt (plain text), in docs/help/dist/ of the repository or from Help > Download all help in the app. Give that file to an AI assistant to ask questions about the app.
+Help version 0.1.0, commit de40475, built 2026-12-04. The complete help is one file: particle-drawing-help.md (Markdown) or particle-drawing-help.txt (plain text), in docs/help/dist/ of the repository or from Help > Download all help in the app. Give that file to an AI assistant to ask questions about the app.
 
 ## Start here
 
@@ -16,6 +16,7 @@ Help version 0.1.0, commit ec1b347, built 2026-12-03. The complete help is one f
 - [Animate a line on](../tutorials/animate-a-line-on.md): Draw one line and make it draw itself over a second of animation with Animate On.
 - [Frame-by-frame drawing with onion skin](../tutorials/frame-by-frame-onion-skin.md): Draw a short frame-by-frame animation the TVPaint way: one drawing per cell, holds for timing, onion skin to see the neighbouring drawings, and flipping to check the motion.
 - [Tweening between drawings](../tutorials/tweening.md): Draw two key drawings and let the app fill the frames between them.
+- [Shape keys: keyframe the points of a line](../tutorials/shape-keys.md): Key a stroke's own shape over time: drag its points at one frame, drag them again at another, and the line moves between the poses.
 - [Pressure and width](../tutorials/pressure-and-width.md): Set how pen pressure and speed shape your lines, calibrate the pen to your hand, and fix a line's width after you have drawn it.
 - [Resample and smooth a line](../tutorials/resample-and-smooth.md): Change how many points a line has, or smooth it, without losing the shape your hand made.
 - [Select, move and transform](../tutorials/select-move-transform.md): Learn which selection and transform tool does what, which ones can drag a box, and how to work on single points with soft selection.

@@ -132,6 +132,8 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Live symmetry on / off | `Shift+S` | `Shift+S` |  |
 | Apply ink colour to selected strokes | `Ctrl+Alt+C` | `Ctrl+Alt+C` |  |
 | Pick ink colour from selected stroke |  |  |  |
+| Key shape |  |  |  |
+| Remove shape keys |  |  |  |
 | Morph to… | `Ctrl+Alt+M` | `Ctrl+Alt+M` |  |
 | Add morph target |  |  |  |
 | Clear morph |  |  |  |
@@ -165,7 +167,7 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 | Tween key type > |  |  |  |
 | New audio track |  |  |  |
 | Previous drawing | `ArrowUp` | `Alt+ArrowLeft` |  |
-| Cycle tween key type | `Alt+K` | `Alt+K` | Draw, Animate |
+| Cycle tween / shape key type | `Alt+K` | `Alt+K` | Draw, Animate, Edit |
 | Audio timeline |  |  |  |
 | Next drawing | `ArrowDown` | `Alt+ArrowRight` |  |
 | Make key from in-between |  |  |  |
@@ -185,7 +187,9 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 | Real-time playback (drop frames) |  |  |  |
 | Toggle auto key |  |  |  |
 | Set in mark | `Alt+I` | `Alt+I` |  |
+| Key shape | `Alt+S` | `Alt+S` | Animate, Edit |
 | Set out mark | `Alt+O` | `Alt+O` |  |
+| Remove shape keys |  |  |  |
 | Clear in/out marks |  |  |  |
 | Add marker… |  |  |  |
 | New drawing | `Alt+N` | `Alt+N` |  |

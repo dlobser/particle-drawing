@@ -317,6 +317,8 @@ Labelled controls (label: tooltip):
 - **Cut**
 - **Join**
 - **Reverse**
+- **Include width/colour curves**: Shape keys include the per-line channel curves (width, opacity...), base colour and dot width
+- **Key selected points only**: At point level with some points selected, Key shape pins only those points; the others follow the neighbouring keys
 
 <a id="panel-transform"></a>
 
@@ -328,9 +330,6 @@ Typed move / rotate / scale / pivot values for the first selected object or stro
 
 Labelled controls (label: tooltip):
 
-- **Translate**
-- **Rotate**
-- **Scale**
 - **Look at**
 - **Up object**
 - **Follow path**
@@ -463,6 +462,8 @@ Labelled controls (label: tooltip):
 
 - **Blend**
 - **Cancel**
+- **Include width/colour curves**: Shape keys include the per-line channel curves (width, opacity...), base colour and dot width
+- **Key selected points only**: At point level with some points selected, Key shape pins only those points; the others follow the neighbouring keys
 
 <a id="panel-reference"></a>
 

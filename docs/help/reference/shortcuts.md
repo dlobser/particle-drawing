@@ -43,7 +43,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
 | `Alt+I` | Set in mark | Animate menu |
-| `Alt+K` | Cycle tween key type | Animate menu (only in Draw, Animate) |
+| `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
 | `Alt+P` | Play / pause | View menu |
@@ -156,10 +156,11 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
 | `Alt+I` | Set in mark | Animate menu |
-| `Alt+K` | Cycle tween key type | Animate menu (only in Draw, Animate) |
+| `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
 | `Alt+P` | Play / pause | View menu |
+| `Alt+S` | Key shape | Animate menu (only in Animate, Edit) |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
 | `Alt+Shift+ArrowRight` | Hold longer | Animate menu |
 | `Alt+Shift+C` | Back to shot (follow cuts) | View menu |
