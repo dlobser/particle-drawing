@@ -62,6 +62,7 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Flip view horizontally | `H` | `Shift+H` |  |
 | Reset view rotation | `Shift+R` |  |  |
 | Reset view | `Ctrl+0` | `Ctrl+0` |  |
+| Draft viewport (fewer dots) | `Alt+Q` | `Alt+Q` |  |
 | Hide / show panels | `Tab` | `Tab` |  |
 | Reset panel layout (this workspace) |  |  |  |
 | Play / pause | `Alt+P` | `Alt+P` |  |

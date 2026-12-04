@@ -47,6 +47,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
 | `Alt+P` | Play / pause | View menu |
+| `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
 | `Alt+Shift+ArrowRight` | Hold longer | Animate menu |
 | `Alt+Shift+C` | Back to shot (follow cuts) | View menu |
@@ -160,6 +161,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
 | `Alt+P` | Play / pause | View menu |
+| `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+S` | Key shape | Animate menu (only in Animate, Edit) |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
 | `Alt+Shift+ArrowRight` | Hold longer | Animate menu |

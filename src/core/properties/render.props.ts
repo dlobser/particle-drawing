@@ -20,7 +20,18 @@ registerProperties([
   { owner: 'settings', path: 'accumulation.viewportLimit', label: 'Viewport pass limit', type: 'int', default: 64, min: 1, max: 4096, keyable: false, group: 'Accumulation' },
   { owner: 'settings', path: 'accumulation.seed', label: 'Accumulation seed', type: 'int', default: 0, min: 0, keyable: true, group: 'Accumulation' },
 
-  { owner: 'settings', path: 'render.lod', label: 'Interactive detail', type: 'number', default: 0.3, min: 0.02, max: 1, step: 0.01, keyable: false, group: 'Viewport', description: 'Fraction of dots drawn while the camera or a manipulator moves.' },
+  {
+    owner: 'settings', path: 'render.fastWhen', label: 'Draw fewer dots', type: 'enum', default: 'interacting', keyable: false, group: 'Viewport',
+    options: [
+      { value: 'off', label: 'Never' },
+      { value: 'moving', label: 'While moving the view or objects' },
+      { value: 'interacting', label: 'While interacting' },
+      { value: 'always', label: 'Always (draft)' },
+    ],
+    description: 'When the viewport draws a fraction of the dots to stay fast. While interacting = moving the view or objects, drawing, playing, scrubbing and dragging sliders. Renders are never affected.',
+  },
+  { owner: 'settings', path: 'render.fastFps', label: 'Target frame rate', type: 'number', default: 24, min: 0, max: 120, step: 1, unit: 'fps', keyable: false, group: 'Viewport', description: 'While drawing fewer dots, the dot count drops only as far as needed to hold this rate (down to about 2 %). 0 = always drop to Interactive detail.' },
+  { owner: 'settings', path: 'render.lod', label: 'Interactive detail', type: 'number', default: 0.3, min: 0.02, max: 1, step: 0.01, keyable: false, group: 'Viewport', description: 'Fraction of dots drawn in Always (draft) mode, and while interacting when Target frame rate is 0.' },
   { owner: 'settings', path: 'render.quality', label: 'Final quality', type: 'number', default: 1, min: 0.1, max: 8, step: 0.1, keyable: false, group: 'Output', description: 'Density multiplier for final renders.' },
   { owner: 'settings', path: 'render.useBakes', label: 'Final renders use bakes', type: 'boolean', default: false, keyable: false, group: 'Output' },
   { owner: 'settings', path: 'render.autoBakeIdle', label: 'Auto bake after', type: 'number', default: 2, min: 0.2, max: 60, unit: 's', keyable: false, group: 'Bake' },

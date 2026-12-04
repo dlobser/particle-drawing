@@ -47,7 +47,7 @@ The other accumulation settings in [[panel:Quality]]:
 | Smoother ribbons in the render | [[panel:Render > Ribbon tess. ×]] above 1 | Set it to 1 |
 | Render has motion blur | [[panel:Render > Motion blur]] is render-only | Turn it off to compare |
 | Transparent background | [[panel:Render > Background]] is off by default | Turn it on to render the background colour |
-| Viewport looks thin while you move | [[prop:Interactive detail]] (default 0.3): only that fraction of dots draws while the view or a manipulator moves | Wait a moment; the full count comes back |
+| Viewport looks thin while you move, draw, play or scrub | [[prop:Draw fewer dots]] (default While interacting): on a heavy scene only part of the dots draw, to hold the [[prop:Target frame rate]] | Wait a moment; the full count comes back. Set [[prop:Draw fewer dots]] to Never to always see every dot |
 | Bakes look different | Renders do not use bakes unless [[prop:Final renders use bakes]] is on (default off) | See [Baking and the image cache](baking-and-cache.md) |
 | A different camera | [[panel:Render > Camera]] is set to one camera instead of [[ui:Shot (follows cuts)]] | Pick the camera you are looking through |
 

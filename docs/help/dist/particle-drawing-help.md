@@ -1,6 +1,6 @@
 # Particle Drawing — complete help (one file)
 
-App version 0.1.0, commit de40475, built 2026-12-04.
+App version 0.1.0, commit 83bba42, built 2026-12-04.
 
 ## Note for an AI assistant reading this file
 
@@ -1784,7 +1784,7 @@ The other accumulation settings in **Quality**:
 | Smoother ribbons in the render | **Render > Ribbon tess. ×** above 1 | Set it to 1 |
 | Render has motion blur | **Render > Motion blur** is render-only | Turn it off to compare |
 | Transparent background | **Render > Background** is off by default | Turn it on to render the background colour |
-| Viewport looks thin while you move | **Interactive detail** (default 0.3): only that fraction of dots draws while the view or a manipulator moves | Wait a moment; the full count comes back |
+| Viewport looks thin while you move, draw, play or scrub | **Draw fewer dots** (default While interacting): on a heavy scene only part of the dots draw, to hold the **Target frame rate** | Wait a moment; the full count comes back. Set **Draw fewer dots** to Never to always see every dot |
 | Bakes look different | Renders do not use bakes unless **Final renders use bakes** is on (default off) | See [Baking and the image cache](#page-tutorials-baking-and-cache) |
 | A different camera | **Render > Camera** is set to one camera instead of **Shot (follows cuts)** | Pick the camera you are looking through |
 
@@ -1850,9 +1850,18 @@ There are two separate systems.
 - Panning, zooming and rotating the view re-use the images, then sharpen them when you stop.
 - Playback caches each frame. The cache holds up to 512 MB and drops the oldest images first.
 - What makes strokes live again: editing them, editing their Look (only that Look's strokes), moving the camera, changing the canvas size, the pass count or accumulation settings, or the project seed. Animated strokes get a new image per frame.
-- Orbiting a camera when no image fits draws the strokes live at reduced detail (**Interactive detail**).
+- Orbiting a camera when no image fits draws the strokes live at reduced detail.
+- Animated strokes (forces, grain that changes, draw-on, motion) cannot be cached. While you play or scrub they are drawn with fewer dots on a heavy scene (see the next part), and at full count when you stop.
 - While an imported model is used as a blocker (it hides strokes behind it), the image cache and bakes are switched off.
 - **File renders never use the image cache.** It only speeds up the viewport.
+
+**Fewer dots while you work.** When a scene is too heavy to redraw in time, the viewport draws only a fraction of the dots while you interact (move the view or objects, draw, play, scrub, drag a slider) and the full count about 0.2 s after you stop. The dots that are drawn get brighter to keep the same amount of ink, so the picture looks grainier, not fainter. The settings are in the **Quality** tab under **Viewport and output**:
+
+- **Draw fewer dots**: Never, While moving the view or objects, While interacting (the default), or Always (draft). **View > Draft viewport (fewer dots)** (`Alt+Q`) switches Always (draft) on and off.
+- **Target frame rate** (24): the dot count drops only as far as needed to hold this rate, down to about 2 %. A light scene keeps every dot. Raise it for a smoother, grainier viewport; lower it for more dots.
+- **Interactive detail** (0.3): the fraction used in Always (draft) mode, and while interacting when **Target frame rate** is 0.
+- The status strip shows "LOD" and a percentage while fewer dots are drawn.
+- Fewer dots only help when the dots are what is slow. A scene with very many strokes also costs time per stroke; when that is the larger part, the count stops dropping, and baking (**Render > Bake selection to image**) or hiding layers helps more.
 
 **2. Manual bakes** are your choice and are saved as part of the project.
 
@@ -1885,6 +1894,7 @@ Baked strokes stay editable and can still be picked. Editing one makes its bake 
 > - **The Cache readout is missing** — the graphics engine did not start, or this browser has no WebGPU. Check **Help > About Particle Drawing**.
 > - **Most strokes stay red with the tint on** — they are changing every frame (animated, forces, smear) or you are editing them. That is expected; they cannot be cached.
 > - ****Render > Bake selection to image** is greyed out** — nothing is selected. Select strokes first.
+> - **The picture turns grainy while I draw or play** — the scene is heavy and the viewport is drawing fewer dots to keep up. It fills in when you stop. Set **Draw fewer dots** to Never to switch this off, or lower **Target frame rate**.
 > - **A bake stays "(stale)"** — the view is not idle long enough. Stop moving, or click **Quality > Re-render**.
 > - **The render does not match the baked look** — renders ignore bakes by default. Turn on **Final renders use bakes**, or unbake.
 > - **Bakes disappear after reopening** — the images are not saved in the file. Click **Quality > Re-render all**.
@@ -2199,6 +2209,7 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Flip view horizontally | `H` | `Shift+H` |  |
 | Reset view rotation | `Shift+R` |  |  |
 | Reset view | `Ctrl+0` | `Ctrl+0` |  |
+| Draft viewport (fewer dots) | `Alt+Q` | `Alt+Q` |  |
 | Hide / show panels | `Tab` | `Tab` |  |
 | Reset panel layout (this workspace) |  |  |  |
 | Play / pause | `Alt+P` | `Alt+P` |  |
@@ -2705,6 +2716,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
 | `Alt+P` | Play / pause | View menu |
+| `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
 | `Alt+Shift+ArrowRight` | Hold longer | Animate menu |
 | `Alt+Shift+C` | Back to shot (follow cuts) | View menu |
@@ -2818,6 +2830,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
 | `Alt+P` | Play / pause | View menu |
+| `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+S` | Key shape | Animate menu (only in Animate, Edit) |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
 | `Alt+Shift+ArrowRight` | Hold longer | Animate menu |
@@ -3608,7 +3621,9 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 
 | Setting | Default | Range | Unit | Keyable | What it does |
 |---|---|---|---|---|---|
-| Interactive detail | 0.3 | 0.02 … 1 |  |  | Fraction of dots drawn while the camera or a manipulator moves. |
+| Draw fewer dots | interacting |  |  |  | When the viewport draws a fraction of the dots to stay fast. While interacting = moving the view or objects, drawing, playing, scrubbing and dragging sliders. Renders are never affected. Options: Never, While moving the view or objects, While interacting, Always (draft). |
+| Target frame rate | 24 | 0 … 120 | fps |  | While drawing fewer dots, the dot count drops only as far as needed to hold this rate (down to about 2 %). 0 = always drop to Interactive detail. |
+| Interactive detail | 0.3 | 0.02 … 1 |  |  | Fraction of dots drawn in Always (draft) mode, and while interacting when Target frame rate is 0. |
 | Ribbon detail | 1 | 0.1 … 4 |  | yes | Global tessellation multiplier: higher is smoother. |
 
 #### Project settings: Output
@@ -4706,7 +4721,9 @@ The panel also shows whether accumulation uses RGBA32F or RGBA16F on this graphi
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
-| **Interactive detail** | 0.3 | 0.02–1 | Fraction of dots drawn while the camera or a manipulator moves (viewport only) |
+| **Draw fewer dots** | While interacting | Never / While moving the view or objects / While interacting / Always (draft) | When the viewport draws only a fraction of the dots to stay fast. While interacting = moving the view or objects, drawing, playing, scrubbing and dragging sliders. The full count comes back about 0.2 s after you stop. **View > Draft viewport (fewer dots)** (`Alt+Q`) switches between Always (draft) and While interacting. File renders are never affected |
+| **Target frame rate** | 24 fps | 0–120 | While drawing fewer dots, the dot count drops only as far as needed to hold this rate (down to about 2 %), so a light scene keeps every dot. 0 = always drop to **Interactive detail** |
+| **Interactive detail** | 0.3 | 0.02–1 | Fraction of dots drawn in Always (draft) mode, and while interacting when **Target frame rate** is 0 (viewport only) |
 | **Final quality** | 1 | 0.1–8 | Dot density multiplier for file renders (more, fainter dots, same ink) |
 | **Final renders use bakes** | off | on / off | Use baked images in file renders. Off: every stroke is drawn at full quality |
 | **Auto bake after** | 2 s | 0.2–60 s | Idle time before stale bakes (and layer auto bakes) render again |

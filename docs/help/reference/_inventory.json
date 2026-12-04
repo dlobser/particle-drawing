@@ -389,6 +389,17 @@
      "submenu": false
     },
     {
+     "id": "view.draft",
+     "label": "Draft viewport (fewer dots)",
+     "menu": "View",
+     "group": "quality",
+     "keys": {
+      "painter": "Alt+Q",
+      "maya": "Alt+Q"
+     },
+     "submenu": false
+    },
+    {
      "id": "view.panels",
      "label": "Hide / show panels",
      "menu": "View",
@@ -15505,16 +15516,31 @@
   },
   {
    "owner": "settings",
-   "path": "render.lod",
-   "label": "Interactive detail",
-   "type": "number",
-   "default": 0.3,
+   "path": "render.fastWhen",
+   "label": "Draw fewer dots",
+   "type": "enum",
+   "default": "interacting",
    "keyable": false,
-   "min": 0.02,
-   "max": 1,
-   "step": 0.01,
+   "options": [
+    {
+     "value": "off",
+     "label": "Never"
+    },
+    {
+     "value": "moving",
+     "label": "While moving the view or objects"
+    },
+    {
+     "value": "interacting",
+     "label": "While interacting"
+    },
+    {
+     "value": "always",
+     "label": "Always (draft)"
+    }
+   ],
    "group": "Viewport",
-   "description": "Fraction of dots drawn while the camera or a manipulator moves."
+   "description": "When the viewport draws a fraction of the dots to stay fast. While interacting = moving the view or objects, drawing, playing, scrubbing and dragging sliders. Renders are never affected."
   },
   {
    "owner": "stroke",
@@ -15647,16 +15673,17 @@
   },
   {
    "owner": "settings",
-   "path": "render.quality",
-   "label": "Final quality",
+   "path": "render.fastFps",
+   "label": "Target frame rate",
    "type": "number",
-   "default": 1,
+   "default": 24,
    "keyable": false,
-   "min": 0.1,
-   "max": 8,
-   "step": 0.1,
-   "group": "Output",
-   "description": "Density multiplier for final renders."
+   "min": 0,
+   "max": 120,
+   "step": 1,
+   "unit": "fps",
+   "group": "Viewport",
+   "description": "While drawing fewer dots, the dot count drops only as far as needed to hold this rate (down to about 2 %). 0 = always drop to Interactive detail."
   },
   {
    "owner": "stroke",
@@ -15812,12 +15839,16 @@
   },
   {
    "owner": "settings",
-   "path": "render.useBakes",
-   "label": "Final renders use bakes",
-   "type": "boolean",
-   "default": false,
+   "path": "render.lod",
+   "label": "Interactive detail",
+   "type": "number",
+   "default": 0.3,
    "keyable": false,
-   "group": "Output"
+   "min": 0.02,
+   "max": 1,
+   "step": 0.01,
+   "group": "Viewport",
+   "description": "Fraction of dots drawn in Always (draft) mode, and while interacting when Target frame rate is 0."
   },
   {
    "owner": "stroke",
@@ -15979,15 +16010,16 @@
   },
   {
    "owner": "settings",
-   "path": "render.autoBakeIdle",
-   "label": "Auto bake after",
+   "path": "render.quality",
+   "label": "Final quality",
    "type": "number",
-   "default": 2,
+   "default": 1,
    "keyable": false,
-   "min": 0.2,
-   "max": 60,
-   "unit": "s",
-   "group": "Bake"
+   "min": 0.1,
+   "max": 8,
+   "step": 0.1,
+   "group": "Output",
+   "description": "Density multiplier for final renders."
   },
   {
    "owner": "stroke",
@@ -16090,14 +16122,12 @@
   },
   {
    "owner": "settings",
-   "path": "render.autoBakeBudget",
-   "label": "Auto bake over",
-   "type": "int",
-   "default": 2000000,
+   "path": "render.useBakes",
+   "label": "Final renders use bakes",
+   "type": "boolean",
+   "default": false,
    "keyable": false,
-   "min": 1000,
-   "unit": "dots",
-   "group": "Bake"
+   "group": "Output"
   },
   {
    "owner": "stroke",
@@ -16139,15 +16169,6 @@
    "softMax": 20,
    "unit": "x width",
    "group": "Geometry"
-  },
-  {
-   "owner": "look",
-   "path": "accumulation.enabled",
-   "label": "Accumulate",
-   "type": "boolean",
-   "default": true,
-   "keyable": false,
-   "group": "Accumulation"
   },
   {
    "owner": "node:fluid",
@@ -16207,6 +16228,18 @@
    "group": "Depth colour"
   },
   {
+   "owner": "settings",
+   "path": "render.autoBakeIdle",
+   "label": "Auto bake after",
+   "type": "number",
+   "default": 2,
+   "keyable": false,
+   "min": 0.2,
+   "max": 60,
+   "unit": "s",
+   "group": "Bake"
+  },
+  {
    "owner": "stroke",
    "path": "echo.over.brightness",
    "label": "Brightness over copies",
@@ -16252,16 +16285,6 @@
     }
    ],
    "group": "Texture"
-  },
-  {
-   "owner": "look",
-   "path": "accumulation.seed",
-   "label": "Accumulation seed",
-   "type": "int",
-   "default": 0,
-   "keyable": true,
-   "min": 0,
-   "group": "Accumulation"
   },
   {
    "owner": "node:fluid",
@@ -16319,6 +16342,17 @@
    "min": 0,
    "softMax": 2,
    "group": "Depth colour"
+  },
+  {
+   "owner": "settings",
+   "path": "render.autoBakeBudget",
+   "label": "Auto bake over",
+   "type": "int",
+   "default": 2000000,
+   "keyable": false,
+   "min": 1000,
+   "unit": "dots",
+   "group": "Bake"
   },
   {
    "owner": "stroke",
@@ -16384,13 +16418,13 @@
    "group": "Texture"
   },
   {
-   "owner": "layer",
-   "path": "accumulate",
+   "owner": "look",
+   "path": "accumulation.enabled",
    "label": "Accumulate",
    "type": "boolean",
    "default": true,
    "keyable": false,
-   "group": "Render"
+   "group": "Accumulation"
   },
   {
    "owner": "node:fluid",
@@ -16491,13 +16525,14 @@
    "group": "Texture"
   },
   {
-   "owner": "layer",
-   "path": "autoBake",
-   "label": "Auto bake",
-   "type": "boolean",
-   "default": false,
-   "keyable": false,
-   "group": "Render"
+   "owner": "look",
+   "path": "accumulation.seed",
+   "label": "Accumulation seed",
+   "type": "int",
+   "default": 0,
+   "keyable": true,
+   "min": 0,
+   "group": "Accumulation"
   },
   {
    "owner": "node:fluid",
@@ -16587,6 +16622,15 @@
    "min": 0.01,
    "softMax": 20,
    "group": "Texture"
+  },
+  {
+   "owner": "layer",
+   "path": "accumulate",
+   "label": "Accumulate",
+   "type": "boolean",
+   "default": true,
+   "keyable": false,
+   "group": "Render"
   },
   {
    "owner": "node:fluid",
@@ -16689,6 +16733,15 @@
    "min": 0.05,
    "softMax": 32,
    "group": "Texture"
+  },
+  {
+   "owner": "layer",
+   "path": "autoBake",
+   "label": "Auto bake",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Render"
   },
   {
    "owner": "node:fluid",
@@ -20131,6 +20184,7 @@
   "Alt+N",
   "Alt+O",
   "Alt+P",
+  "Alt+Q",
   "Alt+S",
   "Alt+Shift+ArrowLeft",
   "Alt+Shift+ArrowRight",
@@ -20544,6 +20598,9 @@
   "Double-click: look through this camera · Ctrl+double-click: rename",
   "Download all help (one file for an AI assistant)",
   "Draft",
+  "Draft viewport (fewer dots)",
+  "Draft viewport off: fewer dots only while interacting",
+  "Draft viewport on: fewer dots all the time (renders are not affected)",
   "Drag length",
   "Drag onto another property to make it follow this one (Link driver)",
   "Drag this onto a property label to drive it from the signal",
@@ -22165,6 +22222,7 @@
   "alongJitter",
   "alpha",
   "alternate",
+  "always",
   "amount",
   "anchors,",
   "and store",
@@ -22653,6 +22711,7 @@
   "int",
   "int[] curveVertexCounts = [",
   "integer",
+  "interacting",
   "interp",
   "interpolation = \"constant\"",
   "interpolation = \"varying\"",
@@ -23015,6 +23074,7 @@
   "render the background colour",
   "render tile",
   "render.brushPreset",
+  "render.fastWhen",
   "render.importPreset",
   "render.lookPreset",
   "render.svgImport",

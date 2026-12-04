@@ -62,6 +62,7 @@ import { STROKE_PARAM_FLOATS } from './reveal/params';
 import { liveDotSpacingFor, planDots } from './styles/particlePlan';
 import { FeedbackPass, feedbackSettings, forceWarpGrid, planFeedback, planeProjectors, type FeedbackSettings } from './feedback/feedback';
 import { prepareForces } from './forces/prepare';
+import { detailOf, stepDetail, type DetailState, type FastWhen, type FrameSample } from './fastView';
 import { toHalf } from './fluid/half';
 import { DEPTH_FORMAT, MeshDrawPass, blockersIn, meshesToDraw } from './meshdraw/meshDraw';
 import { passDepth } from './gpu/records';
@@ -290,7 +291,7 @@ function liveStrokeStub(p: LiveStrokeParams): Stroke {
   return { id: '__live__', kind: 'ink', surface: p.surfaceId, look: p.lookId, color: [...p.color] as RGBA, seed: p.seed, curve: { type: 'bezier', closed: false, count: 0, points: [] }, channels: {} };
 }
 const LAYER_FORMAT: GPUTextureFormat = 'rgba16float';
-/** The view counts as moving this long after the last camera / manipulator change (level of detail). */
+/** The view counts as moving this long after the last interaction (camera, manipulator, edit, pen, frame change). */
 const MOTION_MS = 220;
 
 interface FrameUniformExtra {
@@ -397,6 +398,13 @@ class WebGpuEngine implements Engine {
   private autoPending = false;
   private lastMotion = -1e9;
   private lastActivity = 0;
+  /** Last interaction of any kind (edit, pen sample, frame change); drives the fast viewport. */
+  private lastInteract = -1e9;
+  /** Last time the canvas frame changed (playing, scrubbing). */
+  private lastFrameChange = -1e9;
+  /** Fast viewport: automatic detail level (half-stops below full) and the last measured canvas frame. */
+  private detail: DetailState = { k: 0 };
+  private frameSample: (FrameSample & { used: boolean }) | null = null;
   private lastCam = { key: '', frame: NaN };
   /** Automatic image cache (tilecache/). */
   private images: ImageStore;
@@ -526,6 +534,8 @@ class WebGpuEngine implements Engine {
     if (!structural && list.length && list.length < 2000 && list.some((id) => doc.nodes.some((n) => n.id === id) || doc.strokes.some((s) => s.id === id) || doc.looks.some((l) => l.id === id))) {
       this.lastMotion = performance.now();
     }
+    // any other edit in place (a settings or force slider, a key): an interaction for the fast viewport
+    if (!structural && list.length) this.lastInteract = performance.now();
     if (structural) {
       this.cache.retain(new Set(doc.strokes.map((s) => s.id)));
       this.needsLutRebuild = true;
@@ -564,6 +574,8 @@ class WebGpuEngine implements Engine {
     // interactive level of detail: the canvas camera changed on the same frame = navigation
     const now = performance.now();
     if (isCanvas) {
+      // playing or scrubbing: the frame changed since the last canvas frame
+      if (this.lastCam.frame !== scene.frame && !Number.isNaN(this.lastCam.frame)) this.lastInteract = this.lastFrameChange = now;
       const camKey = Array.from(fv.vp.viewProj as Float32Array, (x) => x.toPrecision(6)).join(',');
       if (camKey !== this.lastCam.key) {
         if (this.lastCam.frame === scene.frame) {
@@ -574,10 +586,29 @@ class WebGpuEngine implements Engine {
         this.lastCam = { key: camKey, frame: scene.frame };
       } else this.lastCam.frame = scene.frame;
     }
-    const moving = isCanvas && !final && now - this.lastMotion < MOTION_MS;
-    const lodSetting = Number(readParam(settingsRec(scene), 'settings', 'render.lod') ?? 0.3);
-    const lod = final || opts.lod === false ? 1 : typeof opts.lod === 'number' ? Math.min(1, Math.max(0.01, opts.lod)) : moving ? Math.min(1, Math.max(0.01, lodSetting)) : 1;
-    if (moving) this.scheduleRedraw(this.lastMotion + MOTION_MS + 10 - now);
+    // fast viewport (fastView.ts): fewer dots while interacting, or always in draft mode
+    const fastWhen = String(readParam(settingsRec(scene), 'settings', 'render.fastWhen') ?? 'interacting') as FastWhen;
+    const fastFps = Number(readParam(settingsRec(scene), 'settings', 'render.fastFps') ?? 24);
+    const lodSetting = Math.min(1, Math.max(0.01, Number(readParam(settingsRec(scene), 'settings', 'render.lod') ?? 0.3)));
+    const lastFast = fastWhen === 'interacting' || fastWhen === 'always' ? Math.max(this.lastMotion, this.lastInteract) : this.lastMotion;
+    const moving = isCanvas && !final && fastWhen !== 'off' && now - lastFast < MOTION_MS;
+    const autoLod = opts.lod === undefined && opts.passSeed === undefined;
+    /** Detail at rest: draft mode keeps the reduced dot count when nothing moves. */
+    const restLod = isCanvas && !final && autoLod && fastWhen === 'always' ? lodSetting : 1;
+    let lod = restLod;
+    if (final || opts.lod === false) lod = 1;
+    else if (typeof opts.lod === 'number') lod = Math.min(1, Math.max(0.01, opts.lod));
+    else if (moving) {
+      if (fastFps > 0) {
+        const s = this.frameSample;
+        if (s && !s.used) {
+          s.used = true;
+          this.detail = stepDetail(this.detail, s, 1000 / fastFps);
+        }
+        lod = Math.min(restLod, detailOf(this.detail.k));
+      } else lod = lodSetting;
+    }
+    if (moving) this.scheduleRedraw(lastFast + MOTION_MS + 10 - now);
     // Final quality (settings.render.quality) and the render panel's density x: more dots at the same ink
     // (dot alpha / densityScale in writeFrameUniform), so a render is a finer version of the same picture
     const quality = final ? Math.max(0.01, Number(readParam(settingsRec(scene), 'settings', 'render.quality') ?? 1)) : 1;
@@ -607,7 +638,7 @@ class WebGpuEngine implements Engine {
     // content cannot come from images cached at the frame time
     const shutterBlur = acc.spreadShutter && acc.shutter > 0;
     const useCache = !blockers && isCanvas && !final && opts.imageCache !== false && opts.passSeed === undefined && (passes === 1 || (progressive && !shutterBlur));
-    const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? viewportPasses(acc) : 1) : undefined;
+    const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? viewportPasses(acc) : 1, restLod, moving && now - this.lastFrameChange < MOTION_MS) : undefined;
     if (!useCache && isCanvas) this.cacheStats = undefined;
 
     // feedback trails: step the layers' history up to the previous frame (before the main content is prepared)
@@ -674,6 +705,11 @@ class WebGpuEngine implements Engine {
       fill += r.fillEstimate?.() ?? 0;
     }
     this.lastFrame = { scene, vp: fv.vp, size: fv.size };
+    if (isCanvas && !final && autoLod && !(useCache && this.cacheStats?.rendered)) {
+      // frame cost for the automatic detail: start of this frame to the GPU finishing it
+      // (not a frame that also rendered cache images: that cost does not come back)
+      void this.device.queue.onSubmittedWorkDone().then(() => (this.frameSample = { ms: performance.now() - t0, lod, t: t0, used: false }));
+    }
     this.stats = {
       strokes: scene.strokes.length, dots, segments, bakes: this.cache.bakesThisFrame, cpuMs: performance.now() - t0,
       passes: passesDrawn, fillPx: fill, overdraw: fill / Math.max(1, width * height), gpuMs: this.gpuTimer?.ms || this.gpuMs, lod, bakedStrokes: content.bakedStrokes, cache: useCache ? this.cacheStats : undefined,
@@ -1528,21 +1564,21 @@ class WebGpuEngine implements Engine {
         if (self.liveState) this.end();
         const capacity = 2048;
         self.liveState = { builder: new LiveStrokeBuilder(p.color, p.spacing), params: p, offset: self.cache.arena.alloc(capacity), capacity, uploadedFrom: 0, handle: 0 };
-        self.lastActivity = performance.now();
+        self.lastActivity = self.lastInteract = performance.now();
       },
       append(point, channels) {
         const s = self.liveState;
         if (!s) return;
         const from = s.builder.push(point, channels);
         s.uploadedFrom = Math.min(s.uploadedFrom, from);
-        self.lastActivity = performance.now();
+        self.lastActivity = self.lastInteract = performance.now();
       },
       end() {
         const s = self.liveState;
         if (!s) return;
         self.cache.arena.release(s.offset, s.capacity);
         self.liveState = null;
-        self.lastActivity = performance.now();
+        self.lastActivity = self.lastInteract = performance.now();
       },
       hold() {
         const s = self.liveState;
@@ -1550,7 +1586,7 @@ class WebGpuEngine implements Engine {
         s.handle = ++self.liveHandles;
         self.liveHeld.push(s);
         self.liveState = null;
-        self.lastActivity = performance.now();
+        self.lastActivity = self.lastInteract = performance.now();
         return s.handle;
       },
       release(handle) {
@@ -1780,7 +1816,7 @@ class WebGpuEngine implements Engine {
    */
   private resolveImageCache(
     doc: PDDocument, scene: EvaluatedScene, fv: { vp: ViewProjection; size: FrameSize; camera: CameraState }, view: ViewTransform,
-    camera: CameraState | undefined, moving: boolean, exclude: Set<Id>, passes: number,
+    camera: CameraState | undefined, moving: boolean, exclude: Set<Id>, passes: number, lod = 1, fast = false,
   ): Map<Id, ImageDraw | null> {
     const now = performance.now();
     const t0 = now;
@@ -1791,7 +1827,7 @@ class WebGpuEngine implements Engine {
     // camera key: everything global the pictures depend on, without the 2D view
     const fv0 = frameView(scene, W, H, identityView(), camera);
     const cam = new Hasher().floats(fv0.vp.view as Float32Array).floats(fv0.vp.proj as Float32Array).u32(W).u32(H).u32(passes)
-      .str(JSON.stringify(acc)).num(Number(scene.settings.seed ?? 0)).u32(this.gpuEpoch).str(this.format).hex();
+      .str(JSON.stringify(acc)).num(Number(scene.settings.seed ?? 0)).u32(this.gpuEpoch).str(this.format).num(lod).hex();
     const view2d = viewMatrix2D(view, fv.size) as Float32Array;
     const viewKey = new Hasher().floats(view2d).num(fv.vp.pxScale).hex();
 
@@ -1884,12 +1920,14 @@ class WebGpuEngine implements Engine {
             img = alt;
             stats.hits++;
             if (!exact) refine = true;
-          } else if (moving) {
+          } else if (moving || (fast && run.frameDependent)) {
             // navigating with nothing to transform: draw live (level of detail) until idle
+            // (also animated strokes while playing or scrubbing: their picture is new on every frame, so
+            // rendering it at full detail first would cost more than drawing it reduced)
             stats.liveStrokes += run.ids.length;
             continue;
           } else {
-            img = this.renderRunImage(doc, scene, fv, li, run.ids, run.hashes, content, cam, view2d, viewKey, passes, stats);
+            img = this.renderRunImage(doc, scene, fv, li, run.ids, run.hashes, content, cam, view2d, viewKey, passes, stats, lod);
             this.images.dropStaleViews(content, cam, viewKey);
           }
         }
@@ -1913,7 +1951,7 @@ class WebGpuEngine implements Engine {
   /** Render one cached run (canvas + margin, current camera and view); incremental over a prefix image when possible. */
   private renderRunImage(
     doc: PDDocument, scene: EvaluatedScene, fv: { vp: ViewProjection; size: FrameSize; camera: CameraState }, li: number, ids: Id[], hashes: string[],
-    content: string, cam: string, view2d: Float32Array, viewKey: string, passes: number, stats: ImageCacheStats,
+    content: string, cam: string, view2d: Float32Array, viewKey: string, passes: number, stats: ImageCacheStats, lod = 1,
   ): CacheImage {
     const W = fv.size.canvasW, H = fv.size.canvasH;
     const mx = Math.round(W * IMAGE_MARGIN), my = Math.round(H * IMAGE_MARGIN);
@@ -1930,11 +1968,11 @@ class WebGpuEngine implements Engine {
     const vp: ViewProjection = { ...fv.vp, proj, viewProj, invViewProj: mat4.invert(mat4.create(), viewProj) ?? mat4.create() };
     const size: FrameSize = { ...fv.size, canvasW: w, canvasH: h };
     const only = new Set(prefix ? ids.slice(prefix.members.length) : ids);
-    const c = this.buildContent(doc, scene, vp, size, fv.camera, { lod: 1, live: false, only });
+    const c = this.buildContent(doc, scene, vp, size, fv.camera, { lod, live: false, only });
     stats.rendered++;
     if (passes <= 1) {
       this.prepareContent(doc, c, scene.time);
-      this.writeFrameUniform(vp, size, scene, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 });
+      this.writeFrameUniform(vp, size, scene, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 / lod });
       const encoder = this.device.createCommandEncoder({ label: 'image cache' });
       if (prefix) {
         encoder.copyTextureToTexture({ texture: prefix.tex }, { texture: img.tex }, { width: w, height: h });
@@ -1948,7 +1986,7 @@ class WebGpuEngine implements Engine {
     } else {
       const acc = readAccumulation(scene.settings);
       const accs = new Map<number, GPUTexture>();
-      this.accumulatePasses(doc, c, acc, passes, 0, passes, scene.time, accs, () => c, 1);
+      this.accumulatePasses(doc, c, acc, passes, 0, passes, scene.time, accs, () => c, lod);
       const images = this.resolveImages(acc, passes, passes, accs, []);
       const encoder = this.device.createCommandEncoder({ label: 'image cache resolve' });
       const p = encoder.beginRenderPass({ label: 'image cache resolve', colorAttachments: [{ view: img.view, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } }] });

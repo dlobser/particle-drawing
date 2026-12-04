@@ -50,7 +50,7 @@ function QualityPanel() {
       <div className="pd-group">Frame</div>
       <p className="pd-muted">
         {st
-          ? `${st.dots.toLocaleString()} dots x ${st.passes ?? 1} pass${(st.passes ?? 1) > 1 ? 'es' : ''} · fill ${(st.overdraw ?? 0).toFixed(1)}x screen · CPU ${st.cpuMs.toFixed(1)} ms · GPU ${(st.gpuMs ?? 0).toFixed(1)} ms${(st.lod ?? 1) < 1 ? ` · moving: ${Math.round((st.lod ?? 1) * 100)}% dots` : ''}${st.bakedStrokes ? ` · ${st.bakedStrokes} strokes from bakes` : ''}`
+          ? `${st.dots.toLocaleString()} dots x ${st.passes ?? 1} pass${(st.passes ?? 1) > 1 ? 'es' : ''} · fill ${(st.overdraw ?? 0).toFixed(1)}x screen · CPU ${st.cpuMs.toFixed(1)} ms · GPU ${(st.gpuMs ?? 0).toFixed(1)} ms${(st.lod ?? 1) < 1 ? ` · fast: ${Math.round((st.lod ?? 1) * 100)}% of dots` : ''}${st.bakedStrokes ? ` · ${st.bakedStrokes} strokes from bakes` : ''}`
           : 'No renderer.'}
       </p>
       {engine ? <p className="pd-muted">Accumulates in {engine.features.float32Blendable ? 'RGBA32F (additive)' : 'RGBA16F (running average)'}.</p> : null}

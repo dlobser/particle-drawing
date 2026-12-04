@@ -1,7 +1,9 @@
 /** View menu: zoom, rotate, flip and reset the view (never the camera); hide panels; playback. */
+import { setProperty, SETTINGS_ID } from '../../core';
+import { readParam } from '../../core/properties/resolve';
 import { identityView, rotateViewAt, zoomViewAt } from '../../engine/camera';
 import { useEditor } from '../state/editorStore';
-import { getEngine } from '../state/session';
+import { docStore, getEngine } from '../state/session';
 import { registerActions } from './registry';
 
 function centre(): [number, number, { frameW: number; frameH: number; canvasW: number; canvasH: number }] {
@@ -19,7 +21,16 @@ const rotate = (deg: number) => {
   useEditor.getState().setView((v) => rotateViewAt(v, (deg * Math.PI) / 180, x, y, s));
 };
 
+/** Draft viewport on / off: Always (draft) <-> While interacting. */
+const toggleDraft = () => {
+  const cur = readParam(docStore.doc.settings as unknown as Record<string, unknown>, 'settings', 'render.fastWhen');
+  const next = cur === 'always' ? 'interacting' : 'always';
+  docStore.execute(setProperty(SETTINGS_ID, 'render.fastWhen', next));
+  useEditor.setState({ message: next === 'always' ? 'Draft viewport on: fewer dots all the time (renders are not affected)' : 'Draft viewport off: fewer dots only while interacting' });
+};
+
 registerActions([
+  { id: 'view.draft', label: 'Draft viewport (fewer dots)', menu: 'View', group: 'quality', order: 6.5, shortcut: 'Alt+Q', run: toggleDraft },
   { id: 'view.zoomIn', label: 'Zoom in', menu: 'View', group: 'zoom', order: 1, shortcut: '=', run: () => zoom(1.25) },
   { id: 'view.zoomIn2', label: 'Zoom in', shortcut: '+', run: () => zoom(1.25) },
   { id: 'view.zoomOut', label: 'Zoom out', menu: 'View', group: 'zoom', order: 2, shortcut: '-', run: () => zoom(0.8) },

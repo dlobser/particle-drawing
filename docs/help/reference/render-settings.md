@@ -123,7 +123,9 @@ The panel also shows whether accumulation uses RGBA32F or RGBA16F on this graphi
 
 | Setting | Default | Range | What it does |
 |---|---|---|---|
-| [[prop:Interactive detail]] | 0.3 | 0.02–1 | Fraction of dots drawn while the camera or a manipulator moves (viewport only) |
+| [[prop:Draw fewer dots]] | While interacting | Never / While moving the view or objects / While interacting / Always (draft) | When the viewport draws only a fraction of the dots to stay fast. While interacting = moving the view or objects, drawing, playing, scrubbing and dragging sliders. The full count comes back about 0.2 s after you stop. [[menu:View > Draft viewport (fewer dots)]] ([[key:Alt+Q]]) switches between Always (draft) and While interacting. File renders are never affected |
+| [[prop:Target frame rate]] | 24 fps | 0–120 | While drawing fewer dots, the dot count drops only as far as needed to hold this rate (down to about 2 %), so a light scene keeps every dot. 0 = always drop to [[prop:Interactive detail]] |
+| [[prop:Interactive detail]] | 0.3 | 0.02–1 | Fraction of dots drawn in Always (draft) mode, and while interacting when [[prop:Target frame rate]] is 0 (viewport only) |
 | [[prop:Final quality]] | 1 | 0.1–8 | Dot density multiplier for file renders (more, fainter dots, same ink) |
 | [[prop:Final renders use bakes]] | off | on / off | Use baked images in file renders. Off: every stroke is drawn at full quality |
 | [[prop:Auto bake after]] | 2 s | 0.2–60 s | Idle time before stale bakes (and layer auto bakes) render again |

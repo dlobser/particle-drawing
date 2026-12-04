@@ -76,7 +76,9 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 
 | Setting | Default | Range | Unit | Keyable | What it does |
 |---|---|---|---|---|---|
-| Interactive detail | 0.3 | 0.02 … 1 |  |  | Fraction of dots drawn while the camera or a manipulator moves. |
+| Draw fewer dots | interacting |  |  |  | When the viewport draws a fraction of the dots to stay fast. While interacting = moving the view or objects, drawing, playing, scrubbing and dragging sliders. Renders are never affected. Options: Never, While moving the view or objects, While interacting, Always (draft). |
+| Target frame rate | 24 | 0 … 120 | fps |  | While drawing fewer dots, the dot count drops only as far as needed to hold this rate (down to about 2 %). 0 = always drop to Interactive detail. |
+| Interactive detail | 0.3 | 0.02 … 1 |  |  | Fraction of dots drawn in Always (draft) mode, and while interacting when Target frame rate is 0. |
 | Ribbon detail | 1 | 0.1 … 4 |  | yes | Global tessellation multiplier: higher is smoother. |
 
 ### Project settings: Output

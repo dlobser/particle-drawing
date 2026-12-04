@@ -389,9 +389,16 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   converged viewport IS the render; passes 1 = no progressive). Finished pictures drawn inside passes (bake
   images, image-cache images) are weighted `passImageWeight` = 1 / resolveScale so the resolve returns them
   once. Every per-dot random (position, grain, depth-of-field spread) folds the pass seed in (`recPassSeed`).
-* **Interactive level of detail**: while the canvas camera/view changes on the same frame, or strokes/nodes
-  are edited non-structurally (manipulators), particles draw `settings.render.lod` of their dots with
-  opacity compensation; a timer redraws at full count ~220 ms after the last change.
+* **Fast viewport** (`fastView.ts`): while the user interacts, particles draw a fraction of their dots with
+  opacity compensation; a timer redraws at full count ~220 ms after the last interaction.
+  `settings.render.fastWhen` picks what counts: `moving` (the canvas camera/view changes on the same frame, or
+  a non-structural edit of strokes/nodes/Looks), `interacting` (default: also any non-structural edit, live pen
+  samples, and a frame change = playing/scrubbing), `always` (draft: also at rest, and the image cache renders
+  its images at that detail), `off`. With `render.fastFps` > 0 the fraction is automatic (`stepDetail`):
+  each canvas frame is timed start to GPU done, two samples at different details split the cost into a fixed
+  and a per-dot part, and the level (half-stops, down to ~2 %) is the most detail that fits the budget; it
+  stops dropping where dots no longer matter. With `fastFps` 0 the fraction is `render.lod`. While the frame
+  changes, frame-dependent cache runs are not rendered (they would be new every frame): they draw live.
 * **Bakes** (`bakeimage/`): records in `doc.bakes` (plain data, undoable, `editor/bake/bakeCommands.ts`);
   images are GPU-only rgba16float, keyed by a hash of covered strokes (bake versions, keyed bake inputs,
   model matrices, reveal/dash, Look epoch, accumulation settings) + camera (view bakes) + frame (only when

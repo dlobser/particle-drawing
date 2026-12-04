@@ -34,9 +34,18 @@ There are two separate systems.
 - Panning, zooming and rotating the view re-use the images, then sharpen them when you stop.
 - Playback caches each frame. The cache holds up to 512 MB and drops the oldest images first.
 - What makes strokes live again: editing them, editing their Look (only that Look's strokes), moving the camera, changing the canvas size, the pass count or accumulation settings, or the project seed. Animated strokes get a new image per frame.
-- Orbiting a camera when no image fits draws the strokes live at reduced detail ([[prop:Interactive detail]]).
+- Orbiting a camera when no image fits draws the strokes live at reduced detail.
+- Animated strokes (forces, grain that changes, draw-on, motion) cannot be cached. While you play or scrub they are drawn with fewer dots on a heavy scene (see the next part), and at full count when you stop.
 - While an imported model is used as a blocker (it hides strokes behind it), the image cache and bakes are switched off.
 - **File renders never use the image cache.** It only speeds up the viewport.
+
+**Fewer dots while you work.** When a scene is too heavy to redraw in time, the viewport draws only a fraction of the dots while you interact (move the view or objects, draw, play, scrub, drag a slider) and the full count about 0.2 s after you stop. The dots that are drawn get brighter to keep the same amount of ink, so the picture looks grainier, not fainter. The settings are in the [[panel:Quality]] tab under [[ui:Viewport and output]]:
+
+- [[prop:Draw fewer dots]]: Never, While moving the view or objects, While interacting (the default), or Always (draft). [[menu:View > Draft viewport (fewer dots)]] ([[key:Alt+Q]]) switches Always (draft) on and off.
+- [[prop:Target frame rate]] (24): the dot count drops only as far as needed to hold this rate, down to about 2 %. A light scene keeps every dot. Raise it for a smoother, grainier viewport; lower it for more dots.
+- [[prop:Interactive detail]] (0.3): the fraction used in Always (draft) mode, and while interacting when [[prop:Target frame rate]] is 0.
+- The status strip shows "LOD" and a percentage while fewer dots are drawn.
+- Fewer dots only help when the dots are what is slow. A scene with very many strokes also costs time per stroke; when that is the larger part, the count stops dropping, and baking ([[menu:Render > Bake selection to image]]) or hiding layers helps more.
 
 **2. Manual bakes** are your choice and are saved as part of the project.
 
@@ -69,6 +78,7 @@ Baked strokes stay editable and can still be picked. Editing one makes its bake 
 > - **The Cache readout is missing** — the graphics engine did not start, or this browser has no WebGPU. Check [[menu:Help > About Particle Drawing]].
 > - **Most strokes stay red with the tint on** — they are changing every frame (animated, forces, smear) or you are editing them. That is expected; they cannot be cached.
 > - **[[menu:Render > Bake selection to image]] is greyed out** — nothing is selected. Select strokes first.
+> - **The picture turns grainy while I draw or play** — the scene is heavy and the viewport is drawing fewer dots to keep up. It fills in when you stop. Set [[prop:Draw fewer dots]] to Never to switch this off, or lower [[prop:Target frame rate]].
 > - **A bake stays "(stale)"** — the view is not idle long enough. Stop moving, or click [[panel:Quality > Re-render]].
 > - **The render does not match the baked look** — renders ignore bakes by default. Turn on [[prop:Final renders use bakes]], or unbake.
 > - **Bakes disappear after reopening** — the images are not saved in the file. Click [[panel:Quality > Re-render all]].
