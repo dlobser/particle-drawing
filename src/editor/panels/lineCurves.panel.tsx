@@ -9,7 +9,7 @@ import { useRef, useState } from 'react';
 import { buildChannelCurves, clone, type Stroke } from '../../core';
 import { channelNeutral } from '../../core/channels';
 import { evaluateCurve1D, type Curve1D } from '../../curves/curve1d';
-import { replaceStrokes } from '../edit/commands';
+import { commitStrokeEdits } from '../shapekeys/shapeKeys';
 import { selectedStrokes } from '../edit/editActions';
 import { LANES, markManualEdit, rerunWithOffsets, type DynamicsBase, flipCurve1D, invertCurve1D, offsetCurve1D, replaceSection, scaleCurve1D, smoothCurve1D } from '../edit/lineCurves';
 import { rawPenSamples } from '../edit/ops';
@@ -27,7 +27,7 @@ const neutralCurve = (id: string): Curve1D => ({ keys: [[0, channelNeutral(id)],
 /** Apply a per-stroke channel transform to all selected strokes. */
 function applyAll(id: string, fn: (c: Curve1D, s: Stroke) => Curve1D, label: string) {
   const next = selectedStrokes().map((s) => markManualEdit(s, { ...clone(s), channels: { ...s.channels, [id]: fn(s.channels?.[id] ?? neutralCurve(id), s) } }));
-  if (next.length) docStore.execute(replaceStrokes(next, label));
+  if (next.length) docStore.execute(commitStrokeEdits(next, label));
 }
 
 function setCurve(id: string, c: Curve1D, phase: EditPhase) {
@@ -156,7 +156,7 @@ function rerunDynamics() {
       else delete out.dynamicsBase;
       return out;
     });
-  if (next.length) docStore.execute(replaceStrokes(next, 'Re-run dynamics'));
+  if (next.length) docStore.execute(commitStrokeEdits(next, 'Re-run dynamics'));
   else useEditor.setState({ message: 'Re-run dynamics needs strokes with a raw recording.' });
 }
 
@@ -183,7 +183,7 @@ function LineCurvesPanel() {
           onClick={() => {
             const cb = channelClipboard;
             if (!cb) return;
-            docStore.execute(replaceStrokes(strokes.map((x) => markManualEdit(x, { ...clone(x), channels: { ...x.channels, ...clone(cb) } })), 'Paste channel curves'));
+            docStore.execute(commitStrokeEdits(strokes.map((x) => markManualEdit(x, { ...clone(x), channels: { ...x.channels, ...clone(cb) } })), 'Paste channel curves'));
           }}
         >
           Paste

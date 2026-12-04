@@ -3,13 +3,18 @@ import { CompositeCommand, findById, newId, type Command, type Id, type Stroke }
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
 import { deleteStrokes, insertStrokesAfter, replaceStrokes } from './commands';
+import { commitStrokeEdits, refuseIfShapeKeyed, viewStroke } from '../shapekeys/shapeKeys';
 import { useEditState } from './editState';
 import {
   convertStroke, cutStroke, deletePoints, insertPointAt, joinStrokes, pointArcPositions, pointCount, resampleStroke,
   reverseStroke, setClosed, setPointType, type CurveKind, type PointType, type ResampleParams,
 } from './ops';
 
-const strokeOf = (id: Id) => findById<Stroke>(docStore.doc, id);
+/** Strokes as shown at the current frame (shape keys evaluated); edits go through commitStrokeEdits. */
+const strokeOf = (id: Id) => {
+  const s = findById<Stroke>(docStore.doc, id);
+  return s ? viewStroke(s) : undefined;
+};
 export const selectedStrokes = (): Stroke[] =>
   useEditor.getState().selection.map(strokeOf).filter((s): s is Stroke => !!s && !!s.curve);
 
@@ -39,7 +44,7 @@ export function deleteSelectedPoints(): boolean {
     const sel = es.points[s.id];
     if (!sel?.length) continue;
     const next = deletePoints(s, new Set(sel));
-    if (next) cmds.push(replaceStrokes([next], 'Delete points'));
+    if (next) cmds.push(commitStrokeEdits([next], 'Delete points'));
     else gone.push(s.id);
   }
   if (gone.length) cmds.push(deleteStrokes(gone, 'Delete points'));
@@ -62,18 +67,19 @@ export function insertPoints() {
     for (const u of us.sort((a, b) => b - a)) cur = insertPointAt(cur, u);
     if (cur !== s) next.push(cur);
   }
-  if (next.length) docStore.execute(replaceStrokes(next, 'Insert point'));
+  if (next.length) docStore.execute(commitStrokeEdits(next, 'Insert point'));
 }
 
 export function setTypeSelected(type: PointType) {
   const next = selectedStrokes()
     .filter((s) => s.curve.type === 'bezier')
     .map((s) => setPointType(s, pointsOf(s), type));
-  if (next.length) docStore.execute(replaceStrokes(next, type === 'corner' ? 'Break handles' : type === 'smooth' ? 'Rejoin handles' : 'Symmetric handles'));
+  if (next.length) docStore.execute(commitStrokeEdits(next, type === 'corner' ? 'Break handles' : type === 'smooth' ? 'Rejoin handles' : 'Symmetric handles'));
 }
 
 /** Cut each selected stroke at its selected point(s). */
 export function cutAtSelection() {
+  if (refuseIfShapeKeyed(selectedStrokes().map((s) => s.id), 'Cut')) return;
   const cmds: Command[] = [];
   const newSel: Id[] = [];
   for (const s of selectedStrokes()) {
@@ -109,6 +115,7 @@ export function cutAtSelection() {
 export function joinSelected() {
   const ss = selectedStrokes();
   if (ss.length < 2) return msg('Select two or more strokes to join.');
+  if (refuseIfShapeKeyed(ss.map((s) => s.id), 'Join')) return;
   let joined = ss[0];
   for (const s of ss.slice(1)) joined = joinStrokes(joined, s);
   docStore.execute(new CompositeCommand('Join strokes', [replaceStrokes([joined], 'Join strokes'), deleteStrokes(ss.slice(1).map((s) => s.id), 'Join strokes')]));
@@ -118,19 +125,19 @@ export function joinSelected() {
 
 export function setClosedSelected(closed: boolean) {
   const next = selectedStrokes().map((s) => setClosed(s, closed)).filter((s, i) => s !== selectedStrokes()[i]);
-  if (next.length) docStore.execute(replaceStrokes(next, closed ? 'Close stroke' : 'Open stroke'));
+  if (next.length) docStore.execute(commitStrokeEdits(next, closed ? 'Close stroke' : 'Open stroke'));
   useEditState.getState().setPoints({});
 }
 
 export function reverseSelected() {
   const next = selectedStrokes().map(reverseStroke);
-  if (next.length) docStore.execute(replaceStrokes(next, 'Reverse direction'));
+  if (next.length) docStore.execute(commitStrokeEdits(next, 'Reverse direction'));
   useEditState.getState().setPoints({});
 }
 
 export function convertSelected(kind: CurveKind, degree?: number) {
   const next = selectedStrokes().map((s) => convertStroke(s, kind, { degree }));
-  if (next.length) docStore.execute(replaceStrokes(next, kind === 'bezier' ? 'Convert to Bezier' : 'Convert to NURBS'));
+  if (next.length) docStore.execute(commitStrokeEdits(next, kind === 'bezier' ? 'Convert to Bezier' : 'Convert to NURBS'));
   useEditState.getState().setPoints({});
 }
 
@@ -201,7 +208,7 @@ export function resampleUpdate(params: ResampleParams) {
     results[s.id] = o;
     next.push(o.stroke);
   }
-  if (next.length) docStore.execute(replaceStrokes(next, 'Resample'));
+  if (next.length) docStore.execute(commitStrokeEdits(next, 'Resample'));
   es.patch({ resample: { ...r, params, results } });
 }
 

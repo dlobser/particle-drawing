@@ -20,6 +20,7 @@ import { blendStrokesAction, morphToAction, selectedStrokes } from '../tween/str
 import { usePairsTool } from '../tools/tweenPairs.tool';
 import { CurveEditor } from '../widgets/CurveEditor';
 import { NumberField } from '../widgets/NumberField';
+import { ShapeKeysSection } from '../shapekeys/ShapeKeysSection';
 import { registerPanel } from './registry';
 import '../tween/framesDecor';
 
@@ -209,6 +210,7 @@ function TweenPanel() {
           <option value="keep">keep B</option>
         </select>
       </div>
+      <ShapeKeysSection compact />
     </Section>
   );
   if (!layer) return <div className="pd-panel-pad"><p className="pd-muted">No active layer.</p>{strokeTools}</div>;

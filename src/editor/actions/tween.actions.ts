@@ -10,6 +10,7 @@ import { activeLayer } from '../frames/ops';
 import '../tween/framesDecor';
 import { bakeOp, bouncingBallOp, cycleKeyTypeOp, keyAtFrame, makeKeyOp, removeTweenOp, setKeyTypeOp, toggleTweenOp } from '../tween/ops';
 import { blendStrokesAction, clearMorphAction, morphToAction, selectedStrokes } from '../tween/strokeOps';
+import { cycleShapeKeyTypeOp, shapeKeysForTypeChange } from '../shapekeys/shapeKeys';
 import { registerActions } from './registry';
 
 const tweened = () => tweenEnabled(activeLayer());
@@ -31,7 +32,8 @@ registerActions([
       }));
     },
   },
-  { id: 'tween.cycleKey', label: 'Cycle tween key type', menu: 'Animate', group: 'tween', order: 3, shortcut: 'Alt+K', workspaces: ['draw', 'animate'], enabled: () => tweened(), run: cycleKeyTypeOp },
+  // also cycles shape keys (selected strokes' key on this frame, or shape keys selected in the dope sheet)
+  { id: 'tween.cycleKey', label: 'Cycle tween / shape key type', menu: 'Animate', group: 'tween', order: 3, shortcut: 'Alt+K', workspaces: ['draw', 'animate', 'edit'], enabled: () => tweened() || shapeKeysForTypeChange().length > 0, run: () => void (cycleShapeKeyTypeOp() || cycleKeyTypeOp()) },
   { id: 'tween.makeKey', label: 'Make key from in-between', menu: 'Animate', group: 'tween', order: 4, enabled: () => tweened(), run: () => void makeKeyOp() },
   { id: 'tween.bake', label: 'Bake in-betweens to drawings', menu: 'Animate', group: 'tween', order: 5, enabled: () => tweened(), run: () => bakeOp(1) },
   { id: 'tween.bake2', label: 'Bake in-betweens on twos', menu: 'Animate', group: 'tween', order: 6, enabled: () => tweened(), run: () => bakeOp(2) },

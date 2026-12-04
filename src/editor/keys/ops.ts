@@ -25,6 +25,9 @@ export function ensureKeyIds(doc: PDDocument): boolean {
 
 export const sortTrack = (tr: Track) => tr.keys.sort((a, b) => a.t - b.t);
 
+/** Shape-key tracks (core/tween/shapeKeys.ts): keys carry shapes, values are not edited by value tools. */
+const isShape = (tr: Track) => tr.path === 'shape';
+
 export interface KeyHit {
   track: Track;
   key: Keyframe;
@@ -290,6 +293,14 @@ export function setTangents(doc: PDDocument, sel: KeySel, choice: TangentChoice,
   for (const h of selectedKeys(doc, sel)) {
     if (h.track.lock) continue;
     const k = h.key;
+    if (isShape(h.track)) {
+      // shape key types: free = custom (speed 1), weighting does not apply
+      if (choice === 'weighted' || choice === 'unweighted') continue;
+      const mode = choice === 'broken' || choice === 'unified' ? 'free' : choice;
+      if (side !== 'out') { k.in = mode; if (mode === 'free') k.inSlope ??= 1; else delete k.inSlope; }
+      if (side !== 'in') { k.out = mode; if (mode === 'free') k.outSlope ??= 1; else delete k.outSlope; }
+      continue;
+    }
     const keys = h.track.keys;
     if (choice === 'weighted') {
       k.weighted = true;
@@ -319,6 +330,7 @@ export function setTangents(doc: PDDocument, sel: KeySel, choice: TangentChoice,
 
 /** Insert a key on a track at time t without changing the curve's shape. Returns the new key id. */
 export function insertKeyPreserving(track: Track, t: number): string {
+  if (isShape(track)) return '';
   const tl = track as TrackLike;
   const v = evaluateTrackObject(tl, t)!;
   const h = 1e-3;
@@ -384,7 +396,7 @@ function easeFn(p: EasePreset, x: number): number {
 /** Apply an ease preset to every span between consecutive selected keys on each track. */
 export function applyEase(doc: PDDocument, sel: KeySel, preset: EasePreset): void {
   for (const tr of tracksWithSelection(doc, sel)) {
-    if (tr.lock) continue;
+    if (tr.lock || isShape(tr)) continue;
     const idx = tr.keys.map((k, i) => (k.id && sel.has(k.id) ? i : -1)).filter((i) => i >= 0);
     const spans: [Keyframe, Keyframe][] = [];
     for (let j = 0; j + 1 < idx.length; j++) spans.push([tr.keys[idx[j]], tr.keys[idx[j + 1]]]);
@@ -436,7 +448,7 @@ function selRange(tr: Track, sel: KeySel): [number, number] | null {
 /** Bake to a key on every frame over the selected range (linear tangents). */
 export function bakeKeys(doc: PDDocument, sel: KeySel): void {
   for (const tr of tracksWithSelection(doc, sel)) {
-    if (tr.lock) continue;
+    if (tr.lock || isShape(tr)) continue;
     const r = selRange(tr, sel)!;
     const samples = samplePerFrame(tr, r[0], r[1]);
     tr.keys = tr.keys.filter((k) => k.t < r[0] - EPS || k.t > r[1] + EPS);
@@ -448,7 +460,7 @@ export function bakeKeys(doc: PDDocument, sel: KeySel): void {
 /** Simplify the selected range to fewer keys within `tolerance` (value units). Number tracks only. */
 export function simplifyKeys(doc: PDDocument, sel: KeySel, tolerance: number): void {
   for (const tr of tracksWithSelection(doc, sel)) {
-    if (tr.lock || typeof tr.keys[0]?.v !== 'number') continue;
+    if (tr.lock || isShape(tr) || typeof tr.keys[0]?.v !== 'number') continue;
     const r = selRange(tr, sel)!;
     const samples = samplePerFrame(tr, r[0], r[1]);
     // greedy refinement: add the worst-fitting sample until the auto-tangent curve is within tolerance
@@ -473,7 +485,7 @@ export function simplifyKeys(doc: PDDocument, sel: KeySel, tolerance: number): v
 /** 3-tap smoothing of selected key values (ends fixed). */
 export function smoothKeys(doc: PDDocument, sel: KeySel, amount = 0.5): void {
   for (const tr of tracksWithSelection(doc, sel)) {
-    if (tr.lock) continue;
+    if (tr.lock || isShape(tr)) continue;
     const vals = tr.keys.map((k) => clone(k.v));
     tr.keys.forEach((k, i) => {
       if (!(k.id && sel.has(k.id)) || i === 0 || i === tr.keys.length - 1) return;
@@ -485,14 +497,14 @@ export function smoothKeys(doc: PDDocument, sel: KeySel, amount = 0.5): void {
 
 export function noiseKeys(doc: PDDocument, sel: KeySel, amplitude: number, seed = 1): void {
   for (const h of selectedKeys(doc, sel)) {
-    if (h.track.lock) continue;
+    if (h.track.lock || isShape(h.track)) continue;
     h.key.v = mapValue(h.key.v, (x, c) => x + (valueNoise1D(h.key.t * 0.37 + c * 13.1, seed) * 2 - 1) * amplitude);
   }
 }
 
 export function scaleValues(doc: PDDocument, sel: KeySel, pivot: number, factor: number): void {
   for (const h of selectedKeys(doc, sel)) {
-    if (h.track.lock) continue;
+    if (h.track.lock || isShape(h.track)) continue;
     h.key.v = mapValue(h.key.v, (x) => pivot + (x - pivot) * factor);
     if (h.key.inSlope !== undefined) h.key.inSlope = mapValue(h.key.inSlope, (x) => x * factor);
     if (h.key.outSlope !== undefined) h.key.outSlope = mapValue(h.key.outSlope, (x) => x * factor);
@@ -500,5 +512,5 @@ export function scaleValues(doc: PDDocument, sel: KeySel, pivot: number, factor:
 }
 
 export function offsetValues(doc: PDDocument, sel: KeySel, d: number): void {
-  for (const h of selectedKeys(doc, sel)) if (!h.track.lock) h.key.v = mapValue(h.key.v, (x) => x + d);
+  for (const h of selectedKeys(doc, sel)) if (!h.track.lock && !isShape(h.track)) h.key.v = mapValue(h.key.v, (x) => x + d);
 }

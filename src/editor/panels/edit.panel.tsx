@@ -16,6 +16,7 @@ import { Btn, Check, Num, Row, Select } from '../edit/ui';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
 import { CurveEditor } from '../widgets/CurveEditor';
+import { ShapeKeysSection } from '../shapekeys/ShapeKeysSection';
 import { registerPanel } from './registry';
 
 const MODES: [ResampleMode, string][] = [
@@ -205,6 +206,8 @@ function EditPanel() {
         <Btn onClick={() => setClosedSelected(false)}>Open</Btn>
         <Btn onClick={reverseSelected}>Reverse</Btn>
       </div>
+
+      <ShapeKeysSection />
 
       <ResampleSection />
     </div>

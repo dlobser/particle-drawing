@@ -10,7 +10,7 @@ import { Gizmo, type GizmoView } from '../gizmo/Gizmo';
 import { transformPoint, type M4 } from '../../engine/scene/xform';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
-import { replaceStrokes } from './commands';
+import { commitStrokeEdits, viewStroke } from '../shapekeys/shapeKeys';
 import { useEditState } from './editState';
 import { editPoints, softWeights, transformPoints, transformStroke } from './ops';
 import { localToWorld, modelOf, sceneNow, worldToLocal } from './view';
@@ -20,7 +20,11 @@ let originals: Stroke[] = [];
 let whole = false;
 
 const selectedStrokes = () =>
-  useEditor.getState().selection.map((id) => findById<Stroke>(docStore.doc, id)).filter((s): s is Stroke => !!s && !!s.curve);
+  useEditor
+    .getState()
+    .selection.map((id) => findById<Stroke>(docStore.doc, id))
+    .filter((s): s is Stroke => !!s && !!s.curve)
+    .map((s) => viewStroke(s));
 
 /** World-space centre of what the Edit tool would transform (null = nothing selected). */
 export function selectionCentre(): Vec3 | null {
@@ -77,7 +81,7 @@ export const pointGizmo = new Gizmo({
         if (sel.size) next.push(transformPoints(s, softWeights(s, sel, es.soft), fn));
       }
     }
-    if (next.length) docStore.execute(replaceStrokes(next, whole ? 'Transform strokes' : 'Transform points'));
+    if (next.length) docStore.execute(commitStrokeEdits(next, whole ? 'Transform strokes' : 'Transform points'));
     // a moved pivot travels with the selection
     if (es.pivot) es.patch({ pivot: transformPoint(delta, virtual ? (originalPivot ?? es.pivot) : es.pivot) as Vec3 });
     requestRender();

@@ -92,7 +92,8 @@ export function CurveView() {
 
   const rows = buildRows(docStore.doc, { objects: shownObjects(), collapsed: new Set(), filter: ks.filter });
   const chosen = new Set(ks.curveTracks);
-  const leafRows = rows.filter((r) => r.track);
+  // shape tracks (core/tween/shapeKeys.ts) key whole shapes: listed, not graphed
+  const leafRows = rows.filter((r) => r.track && r.track.path !== 'shape');
   const visibleTracks = leafRows.filter((r) => !chosen.size || r.tracks.some((t) => chosen.has(t.id)));
   const curves: Curve[] = [];
   for (const r of visibleTracks) {

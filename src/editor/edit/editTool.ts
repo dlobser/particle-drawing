@@ -15,7 +15,7 @@ import { worldToCanvas } from '../../engine/camera';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import type { ToolContext } from '../tools/registry';
-import { replaceStrokes } from './commands';
+import { commitStrokeEdits, viewStroke } from '../shapekeys/shapeKeys';
 import { useEditState } from './editState';
 import {
   dragCurvePoint, editPoints, moveHandle, pointArcPositions, softWeights, strokePath, transformPoints, transformStroke,
@@ -41,7 +41,11 @@ let lastClick = { t: 0, x: 0, y: 0 };
 let info = '';
 
 const HIT = () => 7 * dpr();
-const strokeOf = (id: Id) => findById<Stroke>(docStore.doc, id);
+/** Strokes as shown at the current frame (shape keys evaluated: shapekeys/shapeKeys.ts). */
+const strokeOf = (id: Id) => {
+  const s = findById<Stroke>(docStore.doc, id);
+  return s ? viewStroke(s) : undefined;
+};
 
 function selectedStrokes(): Stroke[] {
   return useEditor.getState().selection.map(strokeOf).filter((s): s is Stroke => !!s && !!s.curve);
@@ -343,14 +347,14 @@ function applyMove(d: Drag, e: PointerEvent, ctx: ToolContext) {
           next.push(transformPoints(s, softWeights(s, sel, es.soft), f));
         }
       }
-      if (next.length) docStore.execute(replaceStrokes(next, d.whole ? 'Move strokes' : 'Move points'));
+      if (next.length) docStore.execute(commitStrokeEdits(next, d.whole ? 'Move strokes' : 'Move points'));
       break;
     }
     case 'handle': {
       const q = fromCanvas(fv, modelOf(d.original), x, y);
       if (!q) break;
       const z = d.original.curve.points[d.index * 9 + 2];
-      docStore.execute(replaceStrokes([moveHandle(d.original, d.index, d.side, [q[0], q[1], z])], 'Move handle'));
+      docStore.execute(commitStrokeEdits([moveHandle(d.original, d.index, d.side, [q[0], q[1], z])], 'Move handle'));
       break;
     }
     case 'width': {
@@ -360,13 +364,13 @@ function applyMove(d: Drag, e: PointerEvent, ctx: ToolContext) {
       const half = Math.max(0, off[0] * d.side[0] + off[1] * d.side[1] + off[2] * d.side[2]);
       const s = { ...d.original, channels: { ...d.original.channels, width: setChannelAt(d.original.channels?.width, d.u, half * 2) } };
       info = `width ${(half * 2).toFixed(1)}`;
-      docStore.execute(replaceStrokes([s], 'Edit width'));
+      docStore.execute(commitStrokeEdits([s], 'Edit width'));
       break;
     }
     case 'editPoint': {
       const q = fromCanvas(fv, modelOf(d.original), x, y);
       if (!q) break;
-      docStore.execute(replaceStrokes([dragCurvePoint(d.original, d.from, [q[0], q[1], d.from[2]])], 'Move edit point'));
+      docStore.execute(commitStrokeEdits([dragCurvePoint(d.original, d.from, [q[0], q[1], d.from[2]])], 'Move edit point'));
       break;
     }
   }

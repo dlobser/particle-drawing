@@ -41,6 +41,8 @@ export function objectLabel(doc: PDDocument, id: Id): string {
 
 /** Label and group for a track path. Component tracks (`x.y.0`) report the component letter. */
 export function describePath(doc: PDDocument, target: Id, path: string): { prop: string; label: string; group: string; comp: number } {
+  // shape keys (core/tween/shapeKeys.ts): their own row, keys carry whole shapes (not graphable)
+  if (path === 'shape') return { prop: path, label: 'Shape', group: 'Shape', comp: -1 };
   const m = /^(.*)\.(\d)$/.exec(path);
   let def = resolveProperty(doc, target, path)?.def;
   let comp = -1;
