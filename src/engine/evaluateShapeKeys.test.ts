@@ -19,7 +19,7 @@ function setup() {
   const tr: Track = { id: 'trS', target: 's1', path: 'shape', keys: [
     { id: 'a', t: 0, v: 0, shape: { curve: curve(0) } },
     { id: 'b', t: 12, v: 0, shape: { curve: curve(100) } },
-  ] as Track['keys'] };
+  ] as unknown as Track['keys'] };
   doc.tracks.push(tr);
   return { doc, s, tr };
 }
