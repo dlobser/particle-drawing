@@ -133,6 +133,35 @@ describe('.pdraw package', () => {
   });
 });
 
+describe('shape keys in files', () => {
+  const withShapeKeys = () => {
+    const doc = testDoc();
+    const line = (y: number) => [-100, y, 0, -100, y, 0, -50, y, 0, 100, y, 0, 50, y, 0, 100, y, 0];
+    doc.tracks.push({
+      id: 'trS', target: 'k1', path: 'shape', post: 'hold',
+      keys: [
+        { id: 'sk1', t: 0, v: 0, shape: { curve: { type: 'bezier', closed: false, count: 2, points: line(0.1) }, channels: { width: { keys: [[0, 3], [1, 9]] } }, color: [1, 0, 0, 1], futureShapeField: 'kept' } },
+        { id: 'sk2', t: 12, v: 0, out: 'stepped', in: 'free', inSlope: 1.5, timing: { keys: [[0, 0], [1, 1]] }, shape: { curve: { type: 'bezier', closed: false, count: 2, points: line(40.25) }, pins: [1] }, futureKeyField: 7 },
+      ],
+    } as unknown as PDDocument['tracks'][number]);
+    return doc;
+  };
+  it('round-trip a .pdraw package exactly (unknown fields in keys and shapes kept)', () => {
+    const doc = withShapeKeys();
+    const before = JSON.parse(JSON.stringify(doc));
+    const back = readPdraw(writePdraw(doc));
+    expect(JSON.parse(JSON.stringify(back))).toEqual(before);
+    expect(JSON.parse(JSON.stringify(doc))).toEqual(before);
+  });
+  it('validate against the schema; a shape without a curve is reported', () => {
+    const doc = withShapeKeys();
+    expect(validateSchema(doc)).toEqual([]);
+    const bad = JSON.parse(JSON.stringify(doc));
+    delete bad.tracks[0].keys[0].shape.curve;
+    expect(validateSchema(bad).map((e) => e.path)).toContain('/tracks/0/keys/0/shape');
+  });
+});
+
 describe('schema validation', () => {
   it('accepts a fresh and a populated document', () => {
     expect(validateSchema(createDocument())).toEqual([]);

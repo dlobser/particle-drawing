@@ -152,7 +152,23 @@
       "properties": {
         "target": { "type": "string" },
         "path": { "type": "string" },
-        "keys": { "type": "array", "items": { "type": "object", "required": ["t"], "properties": { "t": { "type": "number" } } } }
+        "keys": { "type": "array", "items": { "type": "object", "required": ["t"], "properties": {
+          "t": { "type": "number" },
+          "shape": { "$ref": "#/$defs/shapeKeyShape" },
+          "timing": { "$ref": "#/$defs/curve1d" }
+        } } }
+      }
+    },
+    "shapeKeyShape": {
+      "description": "Shape key (track path 'shape' on a stroke, core/tween/shapeKeys.ts): the stroke's curve in its own local space, optionally its channel curves, base colour and dot width; pins = point indices of a partial key. The key's in/out tangent modes give the interpolation (autoClamped/smooth = smooth, linear, flat, stepped = hold, free = custom with the speed in inSlope/outSlope); timing on a key remaps the progress of the segment it starts.",
+      "type": "object",
+      "required": ["curve"],
+      "properties": {
+        "curve": { "$ref": "#/$defs/stroke/properties/curve" },
+        "channels": { "type": "object", "additionalProperties": { "$ref": "#/$defs/curve1d" } },
+        "color": { "$ref": "#/$defs/rgba" },
+        "dotWidth": { "type": "number" },
+        "pins": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
       }
     },
     "driverEntry": {
