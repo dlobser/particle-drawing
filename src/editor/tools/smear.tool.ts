@@ -101,6 +101,7 @@ function apply(a: Active, final: boolean, ctx: ToolContext) {
 }
 
 registerTool({
+  dynamic: 'smear',
   id: 'smear',
   label: 'Smear',
   icon: '☝',

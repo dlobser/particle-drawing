@@ -46,9 +46,9 @@ export async function saveDepthImage(): Promise<void> {
 const flag = (path: string) => readParam<boolean>(docStore.doc.settings as unknown as Record<string, unknown>, 'settings', path) === true;
 
 registerActions([
-  { id: 'depth.toggle', label: 'Depth effects on / off', menu: 'Render', group: 'depth', order: 40, run: (c) => c.store.execute(setProperty(SETTINGS_ID, 'depth.enabled', !flag('depth.enabled'))) },
+  { id: 'depth.toggle', dynamic: 'depth', label: 'Depth effects on / off', menu: 'Render', group: 'depth', order: 40, run: (c) => c.store.execute(setProperty(SETTINGS_ID, 'depth.enabled', !flag('depth.enabled'))) },
   {
-    id: 'depth.dof', label: 'Particle focus on / off', menu: 'Render', group: 'depth', order: 41,
+    id: 'depth.dof', dynamic: 'depth', label: 'Particle focus on / off', menu: 'Render', group: 'depth', order: 41,
     run: (c) => {
       c.store.beginGesture('Particle focus');
       if (!flag('depth.enabled')) c.store.execute(setProperty(SETTINGS_ID, 'depth.enabled', true));
@@ -56,5 +56,5 @@ registerActions([
       c.store.endGesture();
     },
   },
-  { id: 'depth.saveImage', label: 'Save depth image (PNG)', menu: 'Render', group: 'depth', order: 42, run: () => void saveDepthImage() },
+  { id: 'depth.saveImage', dynamic: 'depth', label: 'Save depth image (PNG)', menu: 'Render', group: 'depth', order: 42, run: () => void saveDepthImage() },
 ]);

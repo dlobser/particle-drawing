@@ -66,6 +66,7 @@ function animate() {
 }
 
 registerTool({
+  dynamic: 'forces',
   id: 'fieldPaint',
   label: 'Field paint',
   icon: '≋',

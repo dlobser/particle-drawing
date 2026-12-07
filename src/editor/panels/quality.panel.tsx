@@ -11,6 +11,7 @@ import { useEditor } from '../state/editorStore';
 import { activeLayerId, docStore, getEngine } from '../state/session';
 import { PropertyList } from '../widgets/PropertyList';
 import { registerPanel } from './registry';
+import { simpleModeOn } from '../simple/simpleMode';
 
 const SCOPES: { value: BakeScope; label: string }[] = [
   { value: 'selection', label: 'Selection' },
@@ -55,9 +56,13 @@ function QualityPanel() {
       </p>
       {engine ? <p className="pd-muted">Accumulates in {engine.features.float32Blendable ? 'RGBA32F (additive)' : 'RGBA16F (running average)'}.</p> : null}
 
-      <div className="pd-group">Accumulation passes</div>
-      <PropertyList target={SETTINGS_ID} owner="settings" groups={['Accumulation']} />
-      <p className="pd-muted">Final renders use the passes; the viewport accumulates only with Progressive viewport on.</p>
+      {simpleModeOn() ? null : (
+        <>
+          <div className="pd-group">Accumulation passes</div>
+          <PropertyList target={SETTINGS_ID} owner="settings" groups={['Accumulation']} />
+          <p className="pd-muted">Final renders use the passes; the viewport accumulates only with Progressive viewport on.</p>
+        </>
+      )}
 
       <div className="pd-group">Viewport and output</div>
       <PropertyList target={SETTINGS_ID} owner="settings" groups={['Viewport', 'Output', 'Bake']} />

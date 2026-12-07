@@ -42,9 +42,12 @@ export interface PropertyDef {
   dynamic?: DynamicFeature;
 }
 
-/** Mark a list of property declarations as belonging to a dynamic feature (hidden in simple mode). */
-export function markDynamic(feature: DynamicFeature, defs: PropertyDef[]): PropertyDef[] {
-  return defs.map((d) => ({ ...d, dynamic: d.dynamic ?? feature }));
+/**
+ * Mark property declarations as belonging to a dynamic feature (hidden in simple mode); with `only`,
+ * just the ones it accepts.
+ */
+export function markDynamic(feature: DynamicFeature, defs: PropertyDef[], only?: (d: PropertyDef) => boolean): PropertyDef[] {
+  return defs.map((d) => (!only || only(d) ? { ...d, dynamic: d.dynamic ?? feature } : d));
 }
 
 interface Entry extends PropertyDef {

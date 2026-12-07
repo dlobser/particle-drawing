@@ -76,4 +76,4 @@ function SmearPanel() {
   );
 }
 
-registerPanel({ id: 'smear', title: 'Smear', area: 'right', order: 36, component: SmearPanel, workspaces: ['draw', 'edit', 'animate'] });
+registerPanel({ dynamic: 'smear', id: 'smear', title: 'Smear', area: 'right', order: 36, component: SmearPanel, workspaces: ['draw', 'edit', 'animate'] });

@@ -10,6 +10,6 @@ const selectedStrokes = () => {
 };
 
 registerActions([
-  { id: 'animateOn.open', label: 'Animate On…', menu: 'Animate', group: 'drawon', order: 1, shortcut: 'Ctrl+Shift+D', enabled: () => selectedStrokes().length > 0, run: () => openAnimateOn(selectedStrokes()) },
-  { id: 'animateOn.clear', label: 'Clear Animate On', menu: 'Animate', group: 'drawon', order: 2, enabled: () => selectedStrokes().length > 0, run: () => clearAnimateOn(selectedStrokes()) },
+  { id: 'animateOn.open', dynamic: 'drawon', label: 'Animate On…', menu: 'Animate', group: 'drawon', order: 1, shortcut: 'Ctrl+Shift+D', enabled: () => selectedStrokes().length > 0, run: () => openAnimateOn(selectedStrokes()) },
+  { id: 'animateOn.clear', dynamic: 'drawon', label: 'Clear Animate On', menu: 'Animate', group: 'drawon', order: 2, enabled: () => selectedStrokes().length > 0, run: () => clearAnimateOn(selectedStrokes()) },
 ]);

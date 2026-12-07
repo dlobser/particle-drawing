@@ -12,6 +12,7 @@ import { navKeys } from '../shell/navigation';
 import { useEditor } from '../state/editorStore';
 import { tools } from '../tools';
 import { actionShortcut, toolShortcut } from './keymap';
+import { shownNow } from '../simple/simpleMode';
 
 function typingInField(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null;
@@ -28,14 +29,15 @@ const SPACE_TAP_MS = 500;
 function runCombo(combo: string, alt: string | null): boolean {
   const ws = useEditor.getState().workspace;
   const matches = (s: string) => !!s && [combo, alt].includes(normaliseShortcut(s));
-  const candidates = actions.all().filter((a) => (!a.workspaces || a.workspaces.includes(ws)) && matches(actionShortcut(a, ws)));
+  // simple mode (editor/simple): shortcuts of hidden (dynamic) actions and tools do not fire
+  const candidates = actions.all().filter((a) => (!a.workspaces || a.workspaces.includes(ws)) && matches(actionShortcut(a, ws)) && shownNow(a));
   const ctx = actionContext();
   const action = candidates.find((a) => !a.enabled || a.enabled(ctx)) ?? null;
   if (action) {
     runAction(action);
     return true;
   }
-  const tool = tools.all().find((t) => (!t.workspaces || t.workspaces.includes(ws)) && matches(toolShortcut(t, ws)));
+  const tool = tools.all().find((t) => (!t.workspaces || t.workspaces.includes(ws)) && matches(toolShortcut(t, ws)) && shownNow(t));
   if (tool) {
     useEditor.getState().setTool(tool.id);
     return true;

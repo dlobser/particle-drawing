@@ -101,6 +101,7 @@ function nearest(list: Projected[], x: number, y: number, tol: number): Projecte
 const mid = (p: Projected): [number, number] => p.pts[Math.floor(p.pts.length / 2)] ?? [0, 0];
 
 registerTool({
+  dynamic: 'tween',
   id: 'tween-pairs',
   label: 'Tween pairs',
   icon: '⇄',

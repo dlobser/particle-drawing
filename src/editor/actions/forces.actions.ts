@@ -20,17 +20,17 @@ const strokeSel = (c: { store: { doc: { strokes: { id: string }[] } } }) => {
 
 registerActions([
   ...FORCE_KINDS.filter((k) => k !== 'lattice' && k !== 'collide' && k !== 'audio').map((k, i) => ({
-    id: `forces.add.${k}`, label: `Add ${KIND_LABEL[k]}`, menu: 'Forces', group: i < 6 ? 'add' : 'more', order: i,
+    id: `forces.add.${k}`, dynamic: 'forces' as const, label: `Add ${KIND_LABEL[k]}`, menu: 'Forces', group: i < 6 ? 'add' : 'more', order: i,
     run: () => {
       useForcesUi.getState().set({ addKind: k });
       addForce(k);
     },
   })),
-  { id: 'forces.tool', label: 'Force tool', menu: 'Forces', group: 'tools', order: 1, run: () => useEditor.getState().setTool('force') },
-  { id: 'forces.fieldPaint', label: 'Paint vector field', menu: 'Forces', group: 'tools', order: 2, run: () => useEditor.getState().setTool('fieldPaint') },
-  { id: 'forces.newField', label: 'New vector field', menu: 'Forces', group: 'fields', order: 1, run: () => useForcesUi.getState().set({ activeField: newField() }) },
+  { id: 'forces.tool', dynamic: 'forces', label: 'Force tool', menu: 'Forces', group: 'tools', order: 1, run: () => useEditor.getState().setTool('force') },
+  { id: 'forces.fieldPaint', dynamic: 'forces', label: 'Paint vector field', menu: 'Forces', group: 'tools', order: 2, run: () => useEditor.getState().setTool('fieldPaint') },
+  { id: 'forces.newField', dynamic: 'forces', label: 'New vector field', menu: 'Forces', group: 'fields', order: 1, run: () => useForcesUi.getState().set({ activeField: newField() }) },
   {
-    id: 'echo.add', label: 'Add echo to selected strokes', menu: 'Forces', group: 'echo', order: 1,
+    id: 'echo.add', dynamic: 'echo', label: 'Add echo to selected strokes', menu: 'Forces', group: 'echo', order: 1,
     enabled: (c) => strokeSel(c).length > 0,
     run: (c) => {
       c.store.beginGesture('Add echo');
@@ -39,7 +39,7 @@ registerActions([
     },
   },
   {
-    id: 'echo.bake', label: 'Bake echoes to strokes', menu: 'Forces', group: 'echo', order: 2,
+    id: 'echo.bake', dynamic: 'echo', label: 'Bake echoes to strokes', menu: 'Forces', group: 'echo', order: 2,
     enabled: (c) => strokeSel(c).length > 0,
     run: (c) => bakeEchoesToStrokes(strokeSel(c)),
   },

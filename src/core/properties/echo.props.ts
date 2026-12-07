@@ -5,7 +5,7 @@
  * head offset by k x revealOffset, and the `over` curves (x = copy index / count) applied.
  * Every number is keyable, including count (a fractional count fades the last copy in).
  */
-import { registerProperties, type PropertyDef } from './registry';
+import { markDynamic, registerProperties, type PropertyDef } from './registry';
 
 const opts = (...v: [string, string][]) => v.map(([value, label]) => ({ value, label }));
 const flat = (y: number) => ({ keys: [[0, y], [1, y]] });
@@ -35,9 +35,9 @@ function echoProps(owner: string): PropertyDef[] {
   ];
 }
 
-registerProperties([
+registerProperties(markDynamic('echo', [
   ...echoProps('stroke'),
   ...echoProps('node:group'),
   ...echoProps('node:surface'),
   ...echoProps('layer'),
-]);
+]));

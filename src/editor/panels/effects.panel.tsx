@@ -102,4 +102,4 @@ function EffectsPanel() {
   );
 }
 
-registerPanel({ id: 'effects', title: 'Effects', area: 'right', order: 71, component: EffectsPanel, workspaces: ['draw', 'edit', 'animate'] });
+registerPanel({ dynamic: 'effects', id: 'effects', title: 'Effects', area: 'right', order: 71, component: EffectsPanel, workspaces: ['draw', 'edit', 'animate'] });

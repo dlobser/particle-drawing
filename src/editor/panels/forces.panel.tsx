@@ -217,5 +217,5 @@ function ForcesPanel() {
   );
 }
 
-registerPanel({ id: 'forces', title: 'Forces', area: 'right', order: 70, component: ForcesPanel, workspaces: ['draw', 'edit', 'animate'] });
+registerPanel({ dynamic: 'forces', id: 'forces', title: 'Forces', area: 'right', order: 70, component: ForcesPanel, workspaces: ['draw', 'edit', 'animate'] });
 

@@ -3,7 +3,7 @@
  * emitter / wall marking on strokes (`stroke.fluid.*`). Emitter strength and viscosity (and a few
  * other numbers) are keyable; keyed values are sampled per frame while the sim runs.
  */
-import { registerProperties, type PropertyDef } from './registry';
+import { markDynamic, registerProperties, type PropertyDef } from './registry';
 
 const opts = (...v: [string, string][]) => v.map(([value, label]) => ({ value, label }));
 const F = 'node:fluid';
@@ -12,7 +12,7 @@ const p = (path: string, label: string, type: PropertyDef['type'], def: unknown,
 
 export const FLUID_BOUNDARIES = opts(['closed', 'Closed box'], ['open', 'Open'], ['wrap', 'Wrap']);
 
-registerProperties([
+registerProperties(markDynamic('fluid', [
   // effect (like any force)
   p('enabled', 'Enabled', 'boolean', true, 'Effect', { keyable: true }),
   p('target', 'Target', 'enum', 'both', 'Effect', { options: opts(['strokes', 'Strokes (bend the line)'], ['particles', 'Particles (move dots)'], ['both', 'Both']) }),
@@ -58,4 +58,4 @@ registerProperties([
   { owner: 'stroke', path: 'fluid.source', label: 'Strength from', type: 'enum', default: 'width', keyable: false, group: 'Fluid',
     options: opts(['width', 'Width'], ['pressure', 'Pressure'], ['constant', 'Constant']) },
   { owner: 'stroke', path: 'fluid.amount', label: 'Emit amount', type: 'number', default: 1, softMin: 0, softMax: 4, keyable: true, group: 'Fluid' },
-]);
+]));

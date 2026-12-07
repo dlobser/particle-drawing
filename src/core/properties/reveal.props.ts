@@ -4,12 +4,12 @@
  * `reveal.shapeTargets` is an array per spec (["width", "opacity", ...]); the inspector edits it as
  * text ("width opacity"), and readers accept both forms.
  */
-import { registerProperties } from './registry';
+import { markDynamic, registerProperties } from './registry';
 
 const G = 'Draw-on';
 export const REVEAL_SHAPE_TARGETS = ['width', 'opacity', 'scatter', 'density', 'dotSize'] as const;
 
-registerProperties([
+registerProperties(markDynamic('drawon', [
   {
     owner: 'stroke', path: 'reveal.mode', label: 'Mode', type: 'enum', default: 'whole', keyable: false, group: G,
     options: [{ value: 'whole', label: 'Whole line' }, { value: 'segment', label: 'Segment' }],
@@ -34,4 +34,4 @@ registerProperties([
   { owner: 'stroke', path: 'reveal.shapeTargets', label: 'Shape targets', type: 'string', default: ['width'], keyable: false, group: G,
     description: 'Any of: width opacity scatter density dotSize' },
   { owner: 'stroke', path: 'reveal.tailFade', label: 'Tail fade', type: 'number', default: 0.02, min: 0, softMax: 0.2, step: 0.001, keyable: true, group: G },
-]);
+]));

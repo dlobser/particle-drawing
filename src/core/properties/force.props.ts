@@ -4,7 +4,7 @@
  * see KIND_PARAMS in engine/forces/record.ts), follow (ride a line's head or the brush), and the
  * per-object overrides on strokes, groups, surfaces and layers. All numbers are keyable.
  */
-import { registerProperties, type PropertyDef } from './registry';
+import { markDynamic, registerProperties, type PropertyDef } from './registry';
 
 const opts = (...v: [string, string][]) => v.map(([value, label]) => ({ value, label }));
 const F = 'node:force';
@@ -24,7 +24,7 @@ const CHANNELS = opts(['none', 'None'], ['width', 'Width'], ['opacity', 'Opacity
 const TARGETS = opts(['strokes', 'Strokes (bend the line)'], ['particles', 'Particles (move dots)'], ['both', 'Both']);
 const OVERRIDE = opts(['inherit', 'As each force says'], ['strokes', 'Strokes only'], ['particles', 'Particles only'], ['both', 'Both'], ['none', 'No forces']);
 
-registerProperties([
+registerProperties(markDynamic('forces', [
   { owner: F, path: 'kind', label: 'Type', type: 'enum', default: 'wave', options: FORCE_KIND_OPTIONS, keyable: false, group: 'Force' },
   { owner: F, path: 'enabled', label: 'Enabled', type: 'boolean', default: true, keyable: true, group: 'Force' },
   { owner: F, path: 'strength', label: 'Strength', type: 'number', default: 12, softMin: -200, softMax: 200, keyable: true, group: 'Force', description: 'Signed: negative reverses. Units, degrees (swirl/bend/twist) or 0..1 (recall, attract to shape).' },
@@ -114,4 +114,4 @@ registerProperties([
   { owner: 'node:group', path: 'forceTarget', label: 'Forces act on', type: 'enum', default: 'inherit', options: OVERRIDE, keyable: false, group: 'Forces' },
   { owner: 'node:surface', path: 'forceTarget', label: 'Forces act on', type: 'enum', default: 'inherit', options: OVERRIDE, keyable: false, group: 'Forces' },
   { owner: 'layer', path: 'forceTarget', label: 'Forces act on', type: 'enum', default: 'inherit', options: OVERRIDE, keyable: false, group: 'Forces' },
-]);
+]));

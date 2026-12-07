@@ -4,13 +4,13 @@
  * Engine: engine/depthfx (CPU per baked sample for fog/colour/width/density/vignette/looseness,
  * per dot in the particle vertex stage for depth of field).
  */
-import { registerProperties } from './registry';
+import { markDynamic, registerProperties } from './registry';
 
 const O = 'settings';
 const RAMP = 'Depth ramp', FOG = 'Fog', COL = 'Depth colour', WD = 'Depth width / density', DOF = 'Particle focus', MISC = 'Vignette / looseness';
 const LINEAR = { keys: [[0, 0], [1, 1]] };
 
-registerProperties([
+registerProperties(markDynamic('depth', [
   { owner: O, path: 'depth.enabled', label: 'Depth effects', type: 'boolean', default: false, keyable: false, group: RAMP },
   {
     owner: O, path: 'depth.mode', label: 'Measure', type: 'enum', default: 'view', keyable: false, group: RAMP,
@@ -80,4 +80,4 @@ registerProperties([
   { owner: 'layer', path: 'depthFx', label: 'Depth effects', type: 'boolean', default: true, keyable: false, group: 'Depth' },
   { owner: 'look', path: 'depth.enabled', label: 'Depth effects', type: 'boolean', default: true, keyable: false, group: 'Depth' },
   { owner: 'look', path: 'depth.focus', label: 'Focus multiplier', type: 'number', default: 1, min: 0, softMax: 3, keyable: true, group: 'Depth' },
-]);
+]));

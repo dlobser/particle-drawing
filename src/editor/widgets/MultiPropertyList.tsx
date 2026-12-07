@@ -19,6 +19,7 @@ import { evalNumberExpression } from './mathExpr';
 import { editMany, hueDelta, keepAlpha, keyMany, manyKeyStates, meanOf, sharedKeyState, sharedValue, shiftHue, unkeyMany, type ManyEditSpec, type Shared } from './multiEdit';
 import { NumberField, type EditPhase } from './NumberField';
 import { findObject } from './PropertyList';
+import { shownNow, simpleModeOn } from '../simple/simpleMode';
 
 export interface MultiPropertyListProps {
   targets: readonly Id[];
@@ -35,7 +36,8 @@ export function MultiPropertyList(p: MultiPropertyListProps) {
   const frame = useEditor((s) => s.frame);
   useKeys((s) => s.pending);
   const prefix = p.pathPrefix ?? '';
-  const defs = listProperties(p.owner).filter((d) => (!p.groups || p.groups.includes(d.group ?? '')) && !p.exclude?.includes(d.path));
+  const simple = simpleModeOn(); // simple mode (editor/simple): properties of dynamic features are hidden
+  const defs = listProperties(p.owner).filter((d) => (!p.groups || p.groups.includes(d.group ?? '')) && !p.exclude?.includes(d.path) && shownNow(d, simple));
   const targets = p.targets.filter((t) => findObject(t));
   if (!targets.length) return null;
   let lastGroup: string | undefined;

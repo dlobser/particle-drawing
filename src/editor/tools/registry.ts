@@ -8,6 +8,7 @@ import { createRegistry } from '../../core/registry';
 import type { DocStore } from '../../core/store';
 import type { Engine, FrameView } from '../../engine';
 import type { WorkspaceId } from '../state/workspaces';
+import type { DynamicFeature } from '../../core/simpleMode';
 
 export interface ToolContext {
   store: DocStore;
@@ -36,6 +37,11 @@ export interface ToolDef {
   order?: number;
   /** Workspaces where the tool shows in the strip (default all). */
   workspaces?: WorkspaceId[];
+  /**
+   * Belongs to a dynamic feature (core/simpleMode.ts): not in the strip and no shortcut in simple mode
+   * (an active one switches to the brush). Unflagged = always shown.
+   */
+  dynamic?: DynamicFeature;
   onActivate?(ctx: ToolContext): void;
   onDeactivate?(ctx: ToolContext): void;
   onPointerDown?(e: PointerEvent, ctx: ToolContext): void;

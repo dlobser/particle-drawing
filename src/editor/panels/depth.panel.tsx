@@ -38,4 +38,4 @@ function DepthPanel() {
   );
 }
 
-registerPanel({ id: 'depth', title: 'Depth', area: 'right', order: 62, component: DepthPanel, workspaces: ['draw', 'edit', 'animate', 'render'] });
+registerPanel({ dynamic: 'depth', id: 'depth', title: 'Depth', area: 'right', order: 62, component: DepthPanel, workspaces: ['draw', 'edit', 'animate', 'render'] });

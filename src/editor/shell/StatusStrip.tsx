@@ -3,6 +3,7 @@ import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
 import { PerfHud } from './PerfHud';
 import { PointerKind } from './PointerKind';
+import { SimpleModeBadge } from '../simple/SimpleModeBadge';
 
 export function StatusStrip() {
   const st = useEditor((s) => s.status);
@@ -17,6 +18,7 @@ export function StatusStrip() {
       <button className="pd-btn pd-small" onClick={() => useEditor.setState({ playing: !playing })} title="Play / pause">
         {playing ? 'Pause' : 'Play'}
       </button>
+      <SimpleModeBadge />
       <span>
         Frame{' '}
         <input

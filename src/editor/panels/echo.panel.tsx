@@ -65,4 +65,4 @@ function EchoPanel() {
   );
 }
 
-registerPanel({ id: 'echo', title: 'Echo', area: 'right', order: 72, component: EchoPanel, workspaces: ['draw', 'edit', 'animate'] });
+registerPanel({ dynamic: 'echo', id: 'echo', title: 'Echo', area: 'right', order: 72, component: EchoPanel, workspaces: ['draw', 'edit', 'animate'] });

@@ -3,9 +3,9 @@
  * Project fields under settings.accumulation / settings.render, Look fields under accumulation,
  * layer fields accumulate / autoBake.
  */
-import { registerProperties } from './registry';
+import { markDynamic, registerProperties } from './registry';
 
-registerProperties([
+registerProperties(markDynamic('accumulation', [
   { owner: 'settings', path: 'accumulation.passes', label: 'Passes', type: 'int', default: 1, min: 1, max: 4096, keyable: false, group: 'Accumulation', description: 'Draw every frame N times with a different seed and combine. 1 = off.' },
   {
     owner: 'settings', path: 'accumulation.combine', label: 'Combine', type: 'enum', default: 'density', keyable: false, group: 'Accumulation',
@@ -42,4 +42,4 @@ registerProperties([
 
   { owner: 'layer', path: 'accumulate', label: 'Accumulate', type: 'boolean', default: true, keyable: false, group: 'Render' },
   { owner: 'layer', path: 'autoBake', label: 'Auto bake', type: 'boolean', default: false, keyable: false, group: 'Render' },
-]);
+], (d) => d.group === 'Accumulation' || (d.owner === 'layer' && d.path === 'accumulate')));

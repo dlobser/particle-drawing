@@ -5,6 +5,7 @@
  */
 import { createRegistry } from '../../core/registry';
 import type { DocStore } from '../../core/store';
+import type { DynamicFeature } from '../../core/simpleMode';
 import type { Engine } from '../../engine';
 import type { WorkspaceId } from '../state/workspaces';
 
@@ -27,6 +28,13 @@ export interface ActionDef {
   /** Workspaces where the action (and its shortcut) is available (default all). */
   workspaces?: WorkspaceId[];
   enabled?(ctx: ActionContext): boolean;
+  /** Menu items only: show a check mark when true (toggles such as View > Simple mode). */
+  checked?(ctx: ActionContext): boolean;
+  /**
+   * Belongs to a dynamic feature (core/simpleMode.ts): in simple mode the item is not in the menus and
+   * its shortcut does not fire. Unflagged actions are always shown.
+   */
+  dynamic?: DynamicFeature;
   run(ctx: ActionContext): void | Promise<void>;
   /** Menu items only: a submenu ("Assign Look >"), listed when the item is hovered; `run` is then unused. */
   submenu?(ctx: ActionContext): SubmenuItem[];

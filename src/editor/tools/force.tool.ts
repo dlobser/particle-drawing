@@ -52,6 +52,7 @@ function ownerInverse(id: Id): mat4 {
 }
 
 registerTool({
+  dynamic: 'forces',
   id: 'force',
   label: 'Force',
   icon: '✺',

@@ -7,12 +7,14 @@ import { openPanelHelp } from '../help/state';
 import { panels } from '../panels';
 import { useEditor } from '../state/editorStore';
 import type { DockAreaId } from '../state/workspaces';
+import { shownNow, useSimpleMode } from '../simple/simpleMode';
 
 export function DockArea({ area }: { area: DockAreaId }) {
   const workspace = useEditor((s) => s.workspace);
   const layout = useEditor((s) => s.layout[s.workspace][area]);
   const setArea = useEditor((s) => s.setArea);
-  const list = panels.all().filter((p) => p.area === area && (!p.workspaces || p.workspaces.includes(workspace)));
+  const simple = useSimpleMode();
+  const list = panels.all().filter((p) => p.area === area && (!p.workspaces || p.workspaces.includes(workspace)) && shownNow(p, simple));
   const drag = useRef<{ start: number; size: number } | null>(null);
   if (!list.length) return null;
   const active = list.find((p) => p.id === layout.active) ?? list[0];

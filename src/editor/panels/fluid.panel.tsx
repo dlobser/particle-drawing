@@ -2,4 +2,4 @@
 import FluidPanel from '../fluid/FluidPanel';
 import { registerPanel } from './registry';
 
-registerPanel({ id: 'fluid', title: 'Fluid', area: 'right', order: 72, component: FluidPanel, workspaces: ['draw', 'edit', 'animate'] });
+registerPanel({ dynamic: 'fluid', id: 'fluid', title: 'Fluid', area: 'right', order: 72, component: FluidPanel, workspaces: ['draw', 'edit', 'animate'] });

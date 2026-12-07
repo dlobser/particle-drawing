@@ -5,6 +5,7 @@
 import type { ComponentType } from 'react';
 import { createRegistry } from '../../core/registry';
 import type { DockAreaId, WorkspaceId } from '../state/workspaces';
+import type { DynamicFeature } from '../../core/simpleMode';
 
 export interface PanelDef {
   id: string;
@@ -14,6 +15,8 @@ export interface PanelDef {
   order?: number;
   /** Workspaces where the panel is present (default all). */
   workspaces?: WorkspaceId[];
+  /** Belongs to a dynamic feature (core/simpleMode.ts): no tab in simple mode. Unflagged = always shown. */
+  dynamic?: DynamicFeature;
 }
 
 export const panels = createRegistry<PanelDef>('panel');

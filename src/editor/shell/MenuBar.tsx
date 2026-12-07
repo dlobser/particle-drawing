@@ -5,6 +5,7 @@ import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
 import { WORKSPACES } from '../state/workspaces';
 import { actionShortcut, useKeymap } from '../app/keymap';
+import { shownNow, useSimpleMode } from '../simple/simpleMode';
 
 const MENU_ORDER = ['File', 'Edit', 'View', 'Stroke', 'Animate', 'Render', 'Help'];
 
@@ -26,6 +27,7 @@ export function MenuBar() {
   const setWorkspace = useEditor((s) => s.setWorkspace);
   useEditor((s) => s.revision);
   useKeymap((s) => s.overrides);
+  const simple = useSimpleMode();
   const [open, setOpen] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);
   const [subPos, setSubPos] = useState({ left: 0, top: 0 });
@@ -36,7 +38,8 @@ export function MenuBar() {
     return () => window.removeEventListener('pointerdown', close);
   }, [open]);
 
-  const visible = actions.all().filter((a) => a.menu && (!a.workspaces || a.workspaces.includes(workspace)));
+  // simple mode (editor/simple): items flagged `dynamic` are hidden; a menu with nothing left disappears
+  const visible = actions.all().filter((a) => a.menu && (!a.workspaces || a.workspaces.includes(workspace)) && shownNow(a, simple));
   const menus = [...new Set(visible.map((a) => a.menu!))].sort((a, b) => rank(a) - rank(b));
   const ctx = actionContext();
 
@@ -102,7 +105,7 @@ export function MenuBar() {
                         runAction(a);
                       }}
                     >
-                      <span>{a.label}</span>
+                      <span>{a.checked ? <span className="pd-menu-check">{a.checked(ctx) ? '✓' : ''}</span> : null}{a.label}</span>
                       <span className="pd-shortcut">{actionShortcut(a, workspace)}</span>
                     </button>
                     )}

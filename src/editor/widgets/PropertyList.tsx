@@ -21,6 +21,7 @@ import { CurveEditor } from './CurveEditor';
 import { NumberField } from './NumberField';
 import { CurveRefEditor } from './CurveRefEditor';
 import { AssetRefField } from './AssetRefField';
+import { shownNow, simpleModeOn } from '../simple/simpleMode';
 
 export interface PropertyListProps {
   target: Id;
@@ -42,7 +43,9 @@ export function PropertyList(p: PropertyListProps) {
   const prefix = p.pathPrefix ?? '';
   const container = prefix ? (getByPath(obj, prefix.replace(/\.$/, '')) as Record<string, unknown>) : obj;
   if (!container) return null;
-  const defs = listProperties(p.owner).filter((d) => (!p.groups || p.groups.includes(d.group ?? '')) && !p.exclude?.includes(d.path));
+  const simple = simpleModeOn();
+  // simple mode (editor/simple): properties of dynamic features are hidden
+  const defs = listProperties(p.owner).filter((d) => (!p.groups || p.groups.includes(d.group ?? '')) && !p.exclude?.includes(d.path) && shownNow(d, simple));
   let lastGroup: string | undefined;
   return (
     <div className="pd-props">

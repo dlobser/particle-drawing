@@ -286,4 +286,4 @@ function TweenPanel() {
   );
 }
 
-registerPanel({ id: 'tween', title: 'Tween', area: 'right', order: 46, component: TweenPanel, workspaces: ['draw', 'animate'] });
+registerPanel({ dynamic: 'tween', id: 'tween', title: 'Tween', area: 'right', order: 46, component: TweenPanel, workspaces: ['draw', 'animate'] });

@@ -28,4 +28,4 @@ function TrailsPanel() {
   );
 }
 
-registerPanel({ id: 'trails', title: 'Feedback trail', area: 'right', order: 73, component: TrailsPanel, workspaces: ['draw', 'edit', 'animate'] });
+registerPanel({ dynamic: 'feedback', id: 'trails', title: 'Feedback trail', area: 'right', order: 73, component: TrailsPanel, workspaces: ['draw', 'edit', 'animate'] });

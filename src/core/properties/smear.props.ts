@@ -4,12 +4,12 @@
  * The smear's own `reveal.head` gates the smudge (animate 0..1 to replay it).
  * Wet brush (ink strokes): `wet.*`. Bleed (Look): `bleed.*`.
  */
-import { registerProperties } from './registry';
+import { markDynamic, registerProperties } from './registry';
 
 const G = 'Smear';
 export const SMEAR_AFFECTS = ['both', 'stroke', 'particles'] as const;
 
-registerProperties([
+registerProperties(markDynamic('smear', [
   { owner: 'stroke', path: 'smear.enabled', label: 'Smear on', type: 'boolean', default: true, keyable: false, group: G },
   { owner: 'stroke', path: 'smear.dragLength', label: 'Drag length', type: 'number', default: 120, min: 0, softMax: 600, unit: 'units', keyable: true, group: G,
     description: 'How far ink can be carried along the smear path.' },
@@ -44,4 +44,4 @@ registerProperties([
   { owner: 'look', path: 'bleed.amount', label: 'Bleed', type: 'number', default: 0, min: 0, softMax: 2, step: 0.01, keyable: true, group: 'Bleed',
     description: 'Ink settling: scatter widens (x line width) over the first frames after a stroke lands.' },
   { owner: 'look', path: 'bleed.frames', label: 'Bleed frames', type: 'number', default: 12, min: 1, softMax: 96, keyable: false, group: 'Bleed' },
-]);
+], (d) => d.group !== 'Wet'));
