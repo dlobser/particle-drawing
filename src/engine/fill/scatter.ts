@@ -6,6 +6,7 @@
  */
 import { hash01 } from '../../core/random';
 import { SAMPLE_FLOATS, S_POS, S_TAN } from '../bake/layout';
+import { fillTriangleSamples } from './bakeFill';
 
 export interface ScatterOptions {
   /** Dots per 10 x 10 units. */
@@ -25,7 +26,7 @@ export interface Scatter {
 
 /** Scatter dots over fill triangles (`data` = fill samples, 3 per triangle, `count` samples). */
 export function scatterFill(data: Float32Array, count: number, area: number, o: ScatterOptions): Scatter {
-  const tris = Math.floor(count / 3);
+  const tris = Math.floor(fillTriangleSamples(data, count) / 3);
   if (!tris || !(area > 0) || !(o.density > 0)) return { dots: new Float32Array(0), count: 0, spacing: 0 };
   // hex lattice: cell area = d * h with h = d * sqrt(3) / 2; density = dots per 100 square units
   let d = Math.sqrt(100 / o.density / (Math.sqrt(3) / 2));

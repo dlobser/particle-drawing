@@ -33,6 +33,12 @@ export interface FillMesh {
   triangles: number;
   /** Covered area in plane units (sum of the triangles). */
   area: number;
+  /**
+   * Boundary segments of the filled region (for an anti-aliasing fringe), 2 vertices each, 7 numbers per
+   * vertex: x y z (3D), u v (plane), nx ny (unit outward direction in the plane).
+   */
+  edges: Float32Array;
+  edgeCount: number;
 }
 
 interface Edge {
@@ -74,8 +80,22 @@ export function triangulateFill(contours: FillContour[], rule: FillRule = 'eveno
   const edges = buildEdges(contours);
   const pos: number[] = [];
   const uv: number[] = [];
+  const sides: number[] = [];
   let area = 0;
-  if (!edges.length) return { positions: new Float32Array(0), uv: new Float32Array(0), triangles: 0, area: 0 };
+  if (!edges.length) return { positions: new Float32Array(0), uv: new Float32Array(0), triangles: 0, area: 0, edges: new Float32Array(0), edgeCount: 0 };
+  const side = (e: Edge, ya: number, yb: number, out: number) => {
+    const xa = xAt(e, ya), xb = xAt(e, yb);
+    const dx = xb - xa, dy = yb - ya;
+    const len = Math.hypot(dx, dy);
+    if (!(len > 1e-9)) return;
+    // outward = perpendicular towards -x for a left side (out = -1), +x for a right side (out = 1)
+    const nx = (out * dy) / len, ny = (-out * dx) / len;
+    for (const [x, y] of [[xa, ya], [xb, yb]]) {
+      const p: number[] = [];
+      liftAt(e, y, p);
+      sides.push(p[0], p[1], p[2], x, y, nx, ny);
+    }
+  };
 
   const ys = new Float64Array(edges.length * 2);
   edges.forEach((e, i) => {
@@ -106,6 +126,10 @@ export function triangulateFill(contours: FillContour[], rule: FillRule = 'eveno
     };
     if (wa > 1e-12) tri([[L, ya], [R, ya], [R, yb]]);
     if (wb > 1e-12) tri([[L, ya], [R, yb], [L, yb]]);
+    if (wa > 1e-12 || wb > 1e-12) {
+      side(L, ya, yb, -1);
+      side(R, ya, yb, 1);
+    }
   };
 
   let active: Edge[] = [];
@@ -152,7 +176,32 @@ export function triangulateFill(contours: FillContour[], rule: FillRule = 'eveno
   }
   const last = levels[levels.length - 1];
   for (const t of open.values()) emit(t.L, t.R, t.y, last);
-  return { positions: new Float32Array(pos), uv: new Float32Array(uv), triangles: pos.length / 9, area };
+  horizontalSides(contours, rule, sides);
+  return { positions: new Float32Array(pos), uv: new Float32Array(uv), triangles: pos.length / 9, area, edges: new Float32Array(sides), edgeCount: sides.length / 14 };
+}
+
+/**
+ * Horizontal contour edges bound no slab, so the slab sides miss them: add the ones with the region on
+ * exactly one side (tested just above and below the middle), facing away from it.
+ */
+function horizontalSides(contours: FillContour[], rule: FillRule, sides: number[]) {
+  const rings = contours.map((c) => c.xy);
+  for (const c of contours) {
+    const n = Math.min(Math.floor(c.xy.length / 2), Math.floor(c.xyz.length / 3));
+    if (n < 3) continue;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const ax = c.xy[i * 2], ay = c.xy[i * 2 + 1], bx = c.xy[j * 2], by = c.xy[j * 2 + 1];
+      if (ay !== by || ax === bx || !Number.isFinite(ax) || !Number.isFinite(bx) || !Number.isFinite(ay)) continue;
+      const mx = (ax + bx) / 2;
+      const eps = Math.max(1e-6, Math.abs(bx - ax) * 1e-6);
+      const above = pointInContours(mx, ay + eps, rings, rule), below = pointInContours(mx, ay - eps, rings, rule);
+      if (above === below) continue;
+      const ny = above ? -1 : 1;
+      sides.push(c.xyz[i * 3], c.xyz[i * 3 + 1], c.xyz[i * 3 + 2], ax, ay, 0, ny);
+      sides.push(c.xyz[j * 3], c.xyz[j * 3 + 1], c.xyz[j * 3 + 2], bx, by, 0, ny);
+    }
+  }
 }
 
 /** Heights strictly inside (ya, yb) where two active edges cross, sorted, unique. */

@@ -40,7 +40,7 @@ import { Compositor, TargetPool } from './passes/composite';
 import { IMAGE_GROUP, assignDrawGroups, groupsByLayer, itemsByType, type DrawGroup, type OrderedItem } from './passes/drawList';
 import { pickStrokeAt, projectBaked, projectRings, type PickCandidate } from './pick';
 import { isFill } from '../core/fill';
-import type { BakedFill } from './fill/bakeFill';
+import { fillTriangleSamples, type BakedFill } from './fill/bakeFill';
 import { FILL_STYLE, fillStylesOf } from './fill/styles';
 import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
@@ -799,7 +799,8 @@ class WebGpuEngine implements Engine {
       const pickId = (es.stroke.__echo as { source?: Id } | undefined)?.source ?? es.stroke.id;
       // fills (core/fill.ts) pick by area and outline their contours
       const fillRings = isFill(es.stroke) ? ((entry.baked as BakedFill).rings ?? []) : undefined;
-      for (const model of models) pick.push({ id: pickId, data: entry.baked.data, count: entry.baked.count, model, area: !!fillRings, rings: fillRings });
+      const pickCount = fillRings ? fillTriangleSamples(entry.baked.data, entry.baked.count) : entry.baked.count;
+      for (const model of models) pick.push({ id: pickId, data: entry.baked.data, count: pickCount, model, area: !!fillRings, rings: fillRings });
       if (o.cached?.has(es.stroke.id)) {
         // image cache: the run's image goes in the draw order at its first stroke
         bakedStrokes++;

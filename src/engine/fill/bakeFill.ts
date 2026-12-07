@@ -15,7 +15,7 @@
  */
 import { mat4, vec3 } from 'gl-matrix';
 import { planeBasis, simplifyRing, triangulateFill, type FillRule } from '../../curves/fillTriangulate';
-import { type BakedStroke, SAMPLE_FLOATS, S_ARC, S_COLOR, S_DENSITY, S_DOTSIZE, S_JITTER, S_NORMAL, S_OPACITY, S_POS, S_SIDE, S_TAN } from '../bake/layout';
+import { type BakedStroke, SAMPLE_FLOATS, S_WIDTH, S_ARC, S_COLOR, S_DENSITY, S_DOTSIZE, S_JITTER, S_NORMAL, S_OPACITY, S_POS, S_SIDE, S_TAN } from '../bake/layout';
 
 export interface FillBoundarySamples {
   data: Float32Array;
@@ -65,8 +65,9 @@ export function bakeFillRings(rings: number[][], rule: FillRule, color: readonly
     return { xy, xyz: r };
   });
   const mesh = triangulateFill(contours, rule);
-  const count = mesh.triangles * 3;
-  if (!count) return emptyFillBake();
+  const triSamples = mesh.triangles * 3;
+  if (!triSamples) return emptyFillBake();
+  const count = triSamples + mesh.edgeCount * 2;
   const data = new Float32Array(count * SAMPLE_FLOATS);
   let cum = 0;
   for (let t = 0; t < mesh.triangles; t++) {
@@ -93,7 +94,38 @@ export function bakeFillRings(rings: number[][], rule: FillRule, color: readonly
       data[o + S_ARC] = cum;
     }
   }
+  // region outline segments after the triangles (anti-aliasing fringe): side = outward direction
+  for (let k = 0; k < mesh.edgeCount * 2; k++) {
+    const e = k * 7;
+    const o = (triSamples + k) * SAMPLE_FLOATS;
+    data[o + S_POS] = mesh.edges[e];
+    data[o + S_POS + 1] = mesh.edges[e + 1];
+    data[o + S_POS + 2] = mesh.edges[e + 2];
+    data[o + S_TAN] = mesh.edges[e + 3];
+    data[o + S_TAN + 1] = mesh.edges[e + 4];
+    data[o + S_TAN + 2] = 1;
+    data[o + S_OPACITY] = 1;
+    const nx = mesh.edges[e + 5], ny = mesh.edges[e + 6];
+    data[o + S_SIDE] = basis.u[0] * nx + basis.v[0] * ny;
+    data[o + S_SIDE + 1] = basis.u[1] * nx + basis.v[1] * ny;
+    data[o + S_SIDE + 2] = basis.u[2] * nx + basis.v[2] * ny;
+    data.set(basis.n, o + S_NORMAL);
+    data[o + S_COLOR] = color[0] ?? 0;
+    data[o + S_COLOR + 1] = color[1] ?? 0;
+    data[o + S_COLOR + 2] = color[2] ?? 0;
+    data[o + S_COLOR + 3] = color[3] ?? 1;
+    data[o + S_ARC] = cum;
+  }
+  // every sample's width slot holds the triangle sample count (styles, picking and scatter read it)
+  for (let k = 0; k < count; k++) data[k * SAMPLE_FLOATS + S_WIDTH] = triSamples;
   return { count, length: mesh.area, data, meanWidth: 0, meanDensity: 1, copies: [] };
+}
+
+/** Samples of a fill bake that are triangles (the rest are outline segments). */
+export function fillTriangleSamples(data: Float32Array, count: number): number {
+  if (!count) return 0;
+  const n = data[S_WIDTH];
+  return n > 0 && n <= count && n % 3 === 0 ? n : count - (count % 3);
 }
 
 /** A fill's bake also keeps its contour rings (fill-local xyz) for outlines (selection highlight). */

@@ -139,3 +139,21 @@ describe('fill helpers', () => {
     expect(out.length / 3).toBe(4);
   });
 });
+
+describe('fill outline edges (anti-aliasing fringe)', () => {
+  it('trace the region boundary with outward normals', () => {
+    const m = triangulateFill([square(0, 0, 30), square(10, 10, 10)]);
+    let len = 0;
+    for (let i = 0; i < m.edgeCount; i++) {
+      const o = i * 14;
+      const [x0, y0, x1, y1, nx, ny] = [m.edges[o + 3], m.edges[o + 4], m.edges[o + 10], m.edges[o + 11], m.edges[o + 5], m.edges[o + 6]];
+      len += Math.hypot(x1 - x0, y1 - y0);
+      // a point just outside the segment is not covered, just inside is
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      expect(covered(m, mx + nx * 0.5 - 0.0123, my + ny * 0.5 - 0.0071)).toBe(0);
+      expect(covered(m, mx - nx * 0.5 - 0.0123, my - ny * 0.5 - 0.0071)).toBe(1);
+    }
+    // the whole outline: 4 x 30 + 4 x 10 (horizontal edges included)
+    expect(len).toBeCloseTo(160, 6);
+  });
+});

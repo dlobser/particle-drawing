@@ -7,6 +7,7 @@ import { evaluateScene } from '../evaluate';
 import './order';
 import '../tween/expand';
 import { scatterFill } from './scatter';
+import { fillTriangleSamples } from './bakeFill';
 
 /** A closed Bezier polygon (straight segments) through the points. */
 function poly(pts: [number, number][]) {
@@ -39,7 +40,8 @@ function fillEntry(doc: PDDocument, cache: BakeCache, t = 0) {
 }
 
 /** Covered area of fill triangles whose centroid lies in a box. */
-function areaIn(data: Float32Array, count: number, x0: number, y0: number, x1: number, y1: number) {
+function areaIn(data: Float32Array, all: number, x0: number, y0: number, x1: number, y1: number) {
+  const count = fillTriangleSamples(data, all);
   let a = 0;
   for (let t = 0; t + 2 < count; t += 3) {
     const p = [0, 1, 2].map((k) => [data[(t + k) * SAMPLE_FLOATS + S_POS], data[(t + k) * SAMPLE_FLOATS + S_POS + 1]]);

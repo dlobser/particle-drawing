@@ -14,6 +14,7 @@
  */
 import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
+import { fillTriangleSamples } from '../fill/bakeFill';
 import { scatterFill } from '../fill/scatter';
 import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
 import { registerRenderStyle, type GpuShared, type StyleItem, type StyleRenderer } from './registry';
@@ -50,6 +51,8 @@ struct TOut {
   @location(0) color: vec4f,
   @location(1) uv: vec2f,
   @location(2) @interpolate(flat) param: u32,
+  /** 1 inside; the anti-aliasing fringe fades to 0 one pixel outside the outline. */
+  @location(3) fade: f32,
 };
 
 @vertex
@@ -58,13 +61,43 @@ fn vsTri(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> TO
   let rec = strokes[k];
   let j = ii - rec.first;
   var o: TOut;
-  if (j >= rec.count) { o.pos = vec4f(0.0, 0.0, -2.0, 1.0); o.color = vec4f(0.0); o.uv = vec2f(0.0); o.param = 0u; return o; }
+  o.fade = 1.0;
+  if (j >= rec.pad3) { o.pos = vec4f(0.0, 0.0, -2.0, 1.0); o.color = vec4f(0.0); o.uv = vec2f(0.0); o.param = 0u; return o; }
   let s = loadSample(rec, j * 3u + vi);
   let P = fparams[rec.param];
   o.pos = F.proj * (F.view * (rec.model * vec4f(s.pos, 1.0)));
   o.color = baseColor(P, s);
   o.uv = s.tangent.xy;
   o.param = rec.param;
+  return o;
+}
+
+/** Anti-aliasing fringe: one quad per outline segment (samples after the triangles), 1 px wide outwards. */
+@vertex
+fn vsEdge(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> TOut {
+  let k = findRecord(ii);
+  let rec = strokes[k];
+  var o: TOut;
+  o.pos = vec4f(0.0, 0.0, -2.0, 1.0); o.color = vec4f(0.0); o.uv = vec2f(0.0); o.param = 0u; o.fade = 0.0;
+  let j = ii - rec.first;
+  if (j < rec.pad3 || j >= rec.count) { return o; }
+  let e = j - rec.pad3;
+  let tri = rec.pad3 * 3u;
+  let a = loadSample(rec, tri + e * 2u);
+  let b = loadSample(rec, tri + e * 2u + 1u);
+  let P = fparams[rec.param];
+  let c = quadCorner(vi);
+  let t = c.x * 0.5 + 0.5;
+  let across = c.y * 0.5 + 0.5;
+  let p0 = mix(a.pos, b.pos, t);
+  let w = max((F.proj * (F.view * (rec.model * vec4f(p0, 1.0)))).w, 1e-4);
+  let width = w / max(F.pxScale, 1e-6);
+  let p = p0 + a.side * (width * across);
+  o.pos = F.proj * (F.view * (rec.model * vec4f(p, 1.0)));
+  o.color = baseColor(P, a);
+  o.uv = mix(a.tangent.xy, b.tangent.xy, t);
+  o.param = rec.param;
+  o.fade = 1.0 - across;
   return o;
 }
 
@@ -86,7 +119,7 @@ fn fsTri(in: TOut) -> @location(0) vec4f {
   if (P.mode > 0.5) {
     col = select(vec4f(tex.rgb, tex.a * in.color.a), tex * in.color, P.tint > 0.5);
   }
-  let a = col.a * P.opacity * F.alphaScale;
+  let a = col.a * P.opacity * F.alphaScale * clamp(in.fade, 0.0, 1.0);
   return vec4f(col.rgb * a, a);
 }
 
@@ -149,12 +182,13 @@ fn fsDot(in: DOut) -> @location(0) vec4f {
 `;
 }
 
-type Kind = 'tri' | 'dot';
+type Kind = 'tri' | 'edge' | 'dot';
 interface Run { kind: Kind; first: number; count: number; blend: string }
 interface DotCache { id: string; key: string; dots: Float32Array; count: number; spacing: number }
 
 class FillRenderer implements StyleRenderer {
   private tri: PipelineSet;
+  private edge: PipelineSet;
   private dot: PipelineSet;
   private records: GrowableBuffer;
   private params: GrowableBuffer;
@@ -186,6 +220,7 @@ class FillRenderer implements StyleRenderer {
     const layout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.layout] });
     this.tri = new PipelineSet(device, 'fill', layout, module, { vs: 'vsTri', fs: 'fsTri' });
     this.dot = new PipelineSet(device, 'fill dots', layout, module, { vs: 'vsDot', fs: 'fsDot' });
+    this.edge = new PipelineSet(device, 'fill edges', layout, module, { vs: 'vsEdge', fs: 'fsTri' });
   }
 
   private scatter(item: StyleItem): DotCache {
@@ -228,8 +263,12 @@ class FillRenderer implements StyleRenderer {
       let count = 0;
       let lodKeep = 1;
       let dotAt = 0;
-      if (kind === 'tri') count = Math.floor(item.sampleCount / 3);
-      else {
+      let tris = 0;
+      if (kind === 'tri') {
+        const triSamples = item.bakedData ? fillTriangleSamples(item.bakedData, item.sampleCount) : item.sampleCount - (item.sampleCount % 3);
+        tris = triSamples / 3;
+        count = tris + Math.max(0, Math.floor((item.sampleCount - triSamples) / 2));
+      } else {
         const sc = this.scatter(item);
         live.add(sc.id);
         count = sc.count;
@@ -242,12 +281,21 @@ class FillRenderer implements StyleRenderer {
       // StrokeRec: spacing slot = kept dot fraction (level of detail), pad2 = first dot
       writeStrokeRec(recF, recU, idx, item, pi, kind === 'dot' ? (lodKeep >= 1 ? 2 : lodKeep) : 0, first, count);
       recU[idx * STROKE_REC_WORDS + 26] = dotAt;
+      recU[idx * STROKE_REC_WORDS + 27] = tris;
       const g = item.group ?? -1;
       const blend = readParam<string>(item.style, OWNER, 'blend') ?? 'normal';
       const list = this.runs.get(g) ?? [];
-      const last = list[list.length - 1];
-      if (last && last.kind === kind && last.blend === blend && last.first + last.count === first) last.count += count;
-      else list.push({ kind, first, count, blend });
+      const push = (k: Kind, at: number, n: number) => {
+        if (!n) return;
+        const last = list[list.length - 1];
+        if (last && last.kind === k && last.blend === blend && last.first + last.count === at) last.count += n;
+        else list.push({ kind: k, first: at, count: n, blend });
+      };
+      if (kind === 'tri') {
+        // the fill, then its fringe (a following fill draws over both)
+        push('tri', first, tris);
+        push('edge', first + tris, count - tris);
+      } else push('dot', first, count);
       this.runs.set(g, list);
       first += count;
     });
@@ -309,10 +357,10 @@ class FillRenderer implements StyleRenderer {
     if (!this.bindGroup || !runs) return;
     for (const run of runs) {
       if (!run.count) continue;
-      pass.setPipeline((run.kind === 'dot' ? this.dot : this.tri).get(format, run.blend));
+      pass.setPipeline((run.kind === 'dot' ? this.dot : run.kind === 'edge' ? this.edge : this.tri).get(format, run.blend));
       pass.setBindGroup(0, frameBindGroup);
       pass.setBindGroup(1, this.bindGroup);
-      pass.draw(run.kind === 'dot' ? 6 : 3, run.count, 0, run.first);
+      pass.draw(run.kind === 'tri' ? 3 : 6, run.count, 0, run.first);
     }
   }
 
