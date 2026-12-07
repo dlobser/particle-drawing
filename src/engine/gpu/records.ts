@@ -92,7 +92,7 @@ export class PipelineSet {
     private label: string,
     private layout: GPUPipelineLayout,
     private module: GPUShaderModule,
-    private extra: { vs?: string; fs?: string; topology?: GPUPrimitiveTopology } = {},
+    private extra: { vs?: string; fs?: string; topology?: GPUPrimitiveTopology; constants?: Record<string, number> } = {},
   ) {}
   get(format: GPUTextureFormat, blend: string): GPURenderPipeline {
     const depth = passDepth.format;
@@ -102,7 +102,7 @@ export class PipelineSet {
       p = this.device.createRenderPipeline({
         label: `${this.label} ${blend} ${format}`,
         layout: this.layout,
-        vertex: { module: this.module, entryPoint: this.extra.vs ?? 'vs' },
+        vertex: { module: this.module, entryPoint: this.extra.vs ?? 'vs', constants: this.extra.constants },
         fragment: { module: this.module, entryPoint: this.extra.fs ?? 'fs', targets: [{ format, blend: blendState(blend) }] },
         primitive: { topology: this.extra.topology ?? 'triangle-list' },
         // mesh blockers (engine/meshdraw): strokes test against the blockers' depth, never write it

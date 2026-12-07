@@ -184,3 +184,25 @@ export function revealRange(reveal: Record<string, unknown> | undefined, length:
   if (vs >= ve) return [0, 0];
   return dir === 'forward' ? [vs * length, ve * length] : [(1 - ve) * length, (1 - vs) * length];
 }
+
+type V3 = [number, number, number];
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/**
+ * Tube ring at a station (CPU mirror of ribbonShader.ts tubePoint, for tests): N points around tangent t with
+ * side = cross(t, normal) (the ribbon's right side) and up = cross(side, t) (along the surface normal), at
+ * side x cos(phi) x h + up x sin(phi) x h x depth, phi = 2 pi k / N. V = 0.5 + 0.5 cos(phi): 1 on the right,
+ * 0.5 over and under the surface, 0 on the left (the flat ribbon's V across both halves of the tube).
+ */
+export function tubeRing(t: V3, normal: V3, h: number, depth: number, sides: number): { p: V3; v: number }[] {
+  const s = cross3(t, normal);
+  const sl = Math.hypot(...s) || 1;
+  const side: V3 = [s[0] / sl, s[1] / sl, s[2] / sl];
+  const up = cross3(side, t);
+  const N = Math.max(3, Math.floor(sides));
+  return Array.from({ length: N }, (_, k) => {
+    const phi = (2 * Math.PI * k) / N;
+    const c = Math.cos(phi) * h, d = Math.sin(phi) * h * depth;
+    return { p: [side[0] * c + up[0] * d, side[1] * c + up[1] * d, side[2] * c + up[2] * d] as V3, v: 0.5 + 0.5 * Math.cos(phi) };
+  });
+}

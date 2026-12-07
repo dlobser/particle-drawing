@@ -6,6 +6,10 @@
  *     or end cap at station j+1 (24) and the start cap for the first piece (24). Unused vertices
  *     collapse. Joins: miter (limit) / round / bevel on the outer side, the inner side is clamped so
  *     tight turns do not fold over. Caps: butt / round / square / tapered.
+ *     Tube depth > 0: a tube instead (tubeVertex): an N-sided elliptical ring per station around the line
+ *     (semi-axes half width across, depth x half width along the surface normal), 6N vertices of side
+ *     quads, flat end / start cap fans (3N each). Drawn twice: faces turned away from the eye, then
+ *     faces towards it (TUBE_PASS).
  *  3. fragment: reveal + dash visibility per pixel, texture along U (tiling modes, three-slice,
  *     flipbook, offset/scroll) and V (mirror), linear+mips or nearest.
  */
@@ -17,7 +21,9 @@ struct RLook {
   uOffset: f32, uScroll: f32, vMirror: u32, texFilter: u32,
   sliceStart: f32, sliceEnd: f32, flipCols: u32, flipRows: u32,
   flipFps: f32, dashSoft: f32, dashRestart: u32, texLayer: u32,
-  texAspect: f32, wobble: f32, pad1: f32, pad2: f32,
+  texAspect: f32, wobble: f32,
+  /** Tube depth (x half width along the surface normal), 0 = flat ribbon; sides around the tube. */
+  depth: f32, sides: u32,
 };
 /** Station input: s (arc length), texU (precomputed for width-relative / by-points), record index. */
 struct StationIn { s: f32, texU: f32, rec: u32, pad: u32 };
@@ -204,6 +210,113 @@ fn fanVertex(vi: u32) -> vec2f {
   return vec2f(f32(t + c - 1u) / 8.0, 1.0);
 }
 
+/**
+ * Draw pass of a tube (pipeline constant): 0 = everything, 1 = only the faces turned away from the eye,
+ * 2 = only the faces towards it. Tubes are drawn 1 then 2 so the near side covers the far side without
+ * depth writes; facing is computed from the tube's own geometry, so it holds under any view flip.
+ */
+override TUBE_PASS: u32 = 0u;
+
+struct TubeFrame { t: vec3f, side: vec3f, up: vec3f, turn: vec3f, kmit: f32 };
+
+/**
+ * Frame of the tube ring at station jj: across the line's mean tangent there (the bisector at a bend, widened
+ * along the bend like a miter so the tube keeps its thickness), side = right of travel, up = along the surface
+ * normal.
+ */
+fn tubeFrame(base: u32, cnt: u32, jj: u32) -> TubeFrame {
+  let X = stations[base + jj];
+  var f: TubeFrame;
+  f.turn = vec3f(0.0);
+  f.kmit = 1.0;
+  if (jj == 0u) { f.t = segDir(X, stations[base + 1u]); }
+  else if (jj + 1u >= cnt) { f.t = segDir(stations[base + jj - 1u], X); }
+  else {
+    let a = segDir(stations[base + jj - 1u], X);
+    let b = segDir(X, stations[base + jj + 1u]);
+    let m = a + b;
+    f.t = select(b, normalize(m), dot(m, m) > 1e-8);
+    let dd = b - a;
+    if (dot(dd, dd) > 1e-10) {
+      f.turn = normalize(dd);
+      f.kmit = min(1.0 / max(dot(f.t, b), 1e-3), 4.0);
+    }
+  }
+  f.side = sideOf(f.t, X.nrm.xyz);
+  f.up = cross(f.side, f.t);
+  return f;
+}
+
+/**
+ * Point kk (0..N, N wraps to 0) of the tube ring at station jj, and its texture V: angle 0 = right side (V 1),
+ * pi/2 = over the surface (V 0.5), pi = left side (V 0), so the texture runs across both the near and the far
+ * half of the tube the way it runs across a flat ribbon (ribbonPlan.ts tubeRing is the CPU mirror).
+ */
+fn tubePoint(base: u32, cnt: u32, jj: u32, kk: u32, P: RLook) -> vec4f {
+  let X = stations[base + jj];
+  let f = tubeFrame(base, cnt, jj);
+  let N = max(P.sides, 3u);
+  let phi = 6.2831853 * f32(kk % N) / f32(N);
+  let h = X.pos.w;
+  var o = f.side * (cos(phi) * h) + f.up * (sin(phi) * h * P.depth);
+  o += f.turn * (dot(o, f.turn) * (f.kmit - 1.0));
+  return vec4f(X.pos.xyz + o, 0.5 + 0.5 * cos(phi));
+}
+
+/** True when a surface at p (view space) with outward normal n faces the eye. */
+fn facesEye(p: vec3f, n: vec3f) -> bool {
+  let persp = abs(F.proj[2][3]) > 0.5;
+  return dot(n, select(vec3f(0.0, 0.0, 1.0), -p, persp)) > 0.0;
+}
+
+/** Whether this tube pass skips a face (all vertices of a triangle agree, so each triangle is drawn once). */
+fn tubeSkip(p: vec3f, n: vec3f) -> bool {
+  if (TUBE_PASS == 0u) { return false; }
+  return facesEye(p, n) != (TUBE_PASS == 2u);
+}
+
+/** Tube piece j: side quads (A_k, B_k, A_k+1), (A_k+1, B_k, B_k+1), wound outward; flat caps at the ends. */
+fn tubeVertex(vi: u32, k: u32, j: u32, base: u32, cnt: u32, P: RLook) -> VOut {
+  let N = max(P.sides, 3u);
+  if (vi < 6u * N) {
+    let q = vi / 6u;
+    let c = vi % 6u;
+    // facing of quad q: the ellipse normal at its middle angle, at the middle of the piece
+    let A = stations[base + j];
+    let B = stations[base + j + 1u];
+    let f = tubeFrame(base, cnt, j);
+    let pm = 6.2831853 * (f32(q) + 0.5) / f32(N);
+    let pc = 0.5 * (A.pos.xyz + B.pos.xyz) + f.side * (cos(pm) * A.pos.w) + f.up * (sin(pm) * A.pos.w * P.depth);
+    if (tubeSkip(pc, f.side * (cos(pm) * P.depth) + f.up * sin(pm))) { return collapsed(); }
+    var along = array<u32, 6>(0u, 1u, 0u, 0u, 1u, 1u);
+    var around = array<u32, 6>(0u, 0u, 1u, 1u, 0u, 1u);
+    let jj = j + along[c];
+    let tp = tubePoint(base, cnt, jj, q + around[c], P);
+    return emit(tp.xyz, stations[base + jj], tp.w, k);
+  }
+  var w = vi - 6u * N;
+  var jj = j + 1u;
+  var endCap = true;
+  if (w >= 3u * N) {
+    w -= 3u * N;
+    jj = j;
+    endCap = false;
+    if (j != 0u) { return collapsed(); }
+  } else if (j + 2u != cnt) { return collapsed(); }
+  if (w >= 3u * N) { return collapsed(); }
+  let X = stations[base + jj];
+  let ft = tubeFrame(base, cnt, jj).t;
+  if (tubeSkip(X.pos.xyz, select(-ft, ft, endCap))) { return collapsed(); }
+  let q = w / 3u;
+  let c = w % 3u;
+  if (c == 0u) { return emit(X.pos.xyz, X, 0.5, k); }
+  // start cap (C, R_q, R_q+1) faces back along the line, end cap (C, R_q+1, R_q) forward
+  var kk = q + c - 1u;
+  if (endCap) { kk = q + 2u - c; }
+  let tp = tubePoint(base, cnt, jj, kk, P);
+  return emit(tp.xyz, X, tp.w, k);
+}
+
 @vertex
 fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut {
   let k = findRecord(ii);
@@ -213,6 +326,9 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   let P = rlooks[rec.param];
   let base = rec.pad2;
   let cnt = rec.pad3;
+  if (P.depth > 0.0) { return tubeVertex(vi, k, j, base, cnt, P); }
+  // a draw group with tubes draws more vertices per piece than a flat ribbon uses (RIBBON_VERTS)
+  if (vi >= 54u) { return collapsed(); }
   let A = stations[base + j];
   let B = stations[base + j + 1u];
 

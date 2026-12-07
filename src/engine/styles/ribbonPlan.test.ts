@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { pathFromPolyline } from '../../curves/bezier';
 import { SAMPLE_FLOATS, S_POS, S_WIDTH } from '../bake/layout';
-import { anchorFractions, buildStations, liveStations, pointIndexU, revealRange, widthRelativeU } from './ribbonPlan';
-import { ribbonModifierApply } from './ribbonShader';
+import { anchorFractions, buildStations, liveStations, pointIndexU, revealRange, tubeRing, widthRelativeU } from './ribbonPlan';
+import { RIBBON_STRUCTS, ribbonModifierApply } from './ribbonShader';
+import { RLOOK_WORDS, packRibbonLook, tubeSides, tubeVerts } from './ribbon.style';
+import '../../core/properties/ribbonStyle.props';
 
 function straightSamples(n: number, length: number, width = 10): Float32Array {
   const d = new Float32Array(n * SAMPLE_FLOATS);
@@ -106,5 +108,67 @@ describe('live ribbon stations', () => {
     expect(out).toContain('pdForces');
     expect(out).toContain('pdSmear');
     expect(out).not.toContain('pdDof');
+  });
+});
+
+describe('tube geometry (Tube depth > 0)', () => {
+  const sub = (a: number[], b: number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+  it('rings are ellipses: half width across, depth x half width along the surface normal', () => {
+    const ring = tubeRing([1, 0, 0], [0, 0, 1], 10, 0.5, 16);
+    expect(ring).toHaveLength(16);
+    const ys = ring.map((r) => Math.abs(r.p[1])), zs = ring.map((r) => Math.abs(r.p[2]));
+    expect(Math.max(...ys)).toBeCloseTo(10);
+    expect(Math.max(...zs)).toBeCloseTo(5);
+    for (const r of ring) {
+      expect(r.p[0]).toBeCloseTo(0);
+      expect((r.p[1] / 10) ** 2 + (r.p[2] / 5) ** 2).toBeCloseTo(1);
+    }
+  });
+
+  it('texture V runs right (1) over the top (0.5) to the left (0) like the flat ribbon', () => {
+    const ring = tubeRing([1, 0, 0], [0, 0, 1], 1, 1, 4);
+    // side = cross(t, n) = -y (right of travel for this frame), up = +z
+    expect(ring[0].p[1]).toBeCloseTo(-1);
+    expect(ring[0].v).toBeCloseTo(1);
+    expect(ring[1].p[2]).toBeCloseTo(1);
+    expect(ring[1].v).toBeCloseTo(0.5);
+    expect(ring[2].v).toBeCloseTo(0);
+  });
+
+  it('side triangles (A_k, B_k, A_k+1) face outward (the shader picks the far / near pass from the same geometry)', () => {
+    const N = 12;
+    const A = tubeRing([1, 0, 0], [0, 0, 1], 3, 0.7, N);
+    const B = A.map((r) => [r.p[0] + 5, r.p[1], r.p[2]]);
+    for (let k = 0; k < N; k++) {
+      const a0 = A[k].p, a1 = A[(k + 1) % N].p, b0 = B[k];
+      const n = cross(sub(b0, a0), sub(a1, a0));
+      const centre = [(a0[0] + a1[0] + b0[0]) / 3 - 5 / 3, (a0[1] + a1[1]) / 2, (a0[2] + a1[2]) / 2];
+      expect(dot(n, [0, centre[1], centre[2]])).toBeGreaterThan(0);
+    }
+  });
+
+  it('sides follow the detail multiplier within 3..64; vertex counts', () => {
+    expect(tubeSides(12, 1)).toBe(12);
+    expect(tubeSides(12, 2)).toBe(24);
+    expect(tubeSides(12, 0.1)).toBe(3);
+    expect(tubeSides(40, 4)).toBe(64);
+    expect(tubeVerts(12)).toBe(144);
+  });
+
+  it('RLOOK_WORDS matches the WGSL struct; depth and sides pack into the last two words', () => {
+    const body = RIBBON_STRUCTS.slice(RIBBON_STRUCTS.indexOf('struct RLook {'), RIBBON_STRUCTS.indexOf('};'));
+    const fields = body.replace(/\/\*\*[\s\S]*?\*\//g, '').match(/\w+:\s*(f32|u32)/g) ?? [];
+    expect(fields.length).toBe(RLOOK_WORDS);
+    const f32 = new Float32Array(RLOOK_WORDS);
+    const u32 = new Uint32Array(f32.buffer);
+    packRibbonLook(f32, u32, 0, { type: 'ribbon', depth: 1, sides: 10 }, { layer: 0, aspect: 1 }, 2);
+    expect(f32[26]).toBe(1);
+    expect(u32[27]).toBe(20);
+    packRibbonLook(f32, u32, 0, { type: 'ribbon' }, { layer: 0, aspect: 1 });
+    expect(f32[26]).toBe(0);
+    expect(u32[27]).toBe(12);
   });
 });

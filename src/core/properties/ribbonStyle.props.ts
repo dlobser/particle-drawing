@@ -37,6 +37,11 @@ registerProperties([
   { owner: O, path: 'capStart', label: 'Start cap', type: 'enum', default: 'round', keyable: false, group: 'Geometry', options: CAPS },
   { owner: O, path: 'capEnd', label: 'End cap', type: 'enum', default: 'round', keyable: false, group: 'Geometry', options: CAPS },
   { owner: O, path: 'wobble', label: 'Wobble', type: 'number', default: 0, min: 0, softMax: 4, keyable: true, group: 'Geometry', description: 'Sideways wobble of the strip from the scatter x jitter channels (pen speed by default), like the particle line scatter.' },
+  {
+    owner: O, path: 'depth', label: 'Tube depth', type: 'number', default: 0, min: 0, softMax: 2, step: 0.01, unit: 'x width', keyable: true, group: 'Geometry',
+    description: 'Extends the ribbon into depth (along the surface normal) as a tube: 0 = flat ribbon, 1 = a round tube as deep as it is wide. Follows the width (pressure, tapers). Tubes end in flat caps.',
+  },
+  { owner: O, path: 'sides', label: 'Tube sides', type: 'int', default: 12, min: 3, max: 64, keyable: false, group: 'Geometry', description: 'Sides around a tube (times Ribbon detail and the render quality).' },
   { owner: O, path: 'taper', label: 'Taper length', type: 'number', default: 2, min: 0, softMax: 20, unit: 'x width', keyable: true, group: 'Geometry' },
 
   { owner: O, path: 'texture', label: 'Texture', type: 'assetRef', default: '', keyable: false, group: 'Texture', options: [{ value: '', label: 'None (solid)' }] },

@@ -22,6 +22,26 @@ const CAPS = ['butt', 'round', 'square', 'tapered'];
 const TILING = ['even', 'widthRelative', 'byPoints', 'stretch', 'headLocked'];
 /** Vertices per piece: quad (6) + join or end cap (24) + start cap (24). */
 export const RIBBON_VERTS = 54;
+export const TUBE_MAX_SIDES = 64;
+
+/** Sides around a tube piece: the Look's sides x tessellation detail, 3..64. */
+export function tubeSides(sides: number, detail: number): number {
+  const n = Math.round(Math.max(3, Number(sides) || 12) * Math.max(0.1, Number(detail) || 1));
+  return Math.min(TUBE_MAX_SIDES, Math.max(3, n));
+}
+
+/**
+ * Vertices per piece of a tube (Tube depth > 0): N side quads (6N) + end cap fan (3N) + start cap fan (3N).
+ * Unused vertices collapse, so a draw group uses the largest count of its items.
+ */
+export function tubeVerts(sides: number): number {
+  return 12 * sides;
+}
+
+/** Global ribbon tessellation multiplier: settings ribbon.detail x the render's tessellation. */
+export function ribbonDetail(frame: FrameInfo | undefined): number {
+  return Number(readParam<number>((frame?.scene.settings ?? {}) as Record<string, unknown>, 'settings', 'ribbon.detail') ?? 1) * (frame?.tessellation ?? 1);
+}
 
 interface CachedStations {
   key: string;
@@ -29,7 +49,7 @@ interface CachedStations {
   texU: number[];
 }
 
-export function packRibbonLook(f32: Float32Array, u32: Uint32Array, index: number, style: LookStyle, tex: { layer: number; aspect: number }): void {
+export function packRibbonLook(f32: Float32Array, u32: Uint32Array, index: number, style: LookStyle, tex: { layer: number; aspect: number }, detail = 1): void {
   const p = (path: string) => Number(readParam<number>(style, OWNER, path));
   const e = <T>(path: string) => readParam<T>(style, OWNER, path);
   const o = index * RLOOK_WORDS;
@@ -59,10 +79,15 @@ export function packRibbonLook(f32: Float32Array, u32: Uint32Array, index: numbe
   u32[o + 23] = tex.layer;
   f32[o + 24] = tex.aspect;
   f32[o + 25] = Math.max(0, p('wobble') || 0);
+  f32[o + 26] = Math.max(0, p('depth') || 0);
+  u32[o + 27] = tubeSides(p('sides'), detail);
 }
 
 class RibbonRenderer implements StyleRenderer {
   private pipelines: PipelineSet;
+  /** Tubes: faces turned away from the eye first, then those towards it, so a tube reads as solid without depth writes. */
+  private tubeBack: PipelineSet;
+  private tubeFront: PipelineSet;
   private stationPipeline: GPUComputePipeline;
   private records: GrowableBuffer;
   private looks: GrowableBuffer;
@@ -76,7 +101,7 @@ class RibbonRenderer implements StyleRenderer {
   private computeBind: GPUBindGroup | null = null;
   private texBind: GPUBindGroup | null = null;
   private texView: GPUTextureView | null = null;
-  private runs = new Map<number, { first: number; count: number; blend: string }>();
+  private runs = new Map<number, { first: number; count: number; blend: string; verts: number }>();
   private total = 0;
   private stationCount = 0;
   private cache = new Map<string, CachedStations>();
@@ -126,12 +151,15 @@ class RibbonRenderer implements StyleRenderer {
       compute: { module: cmod, entryPoint: 'main' },
     });
     const rmod = device.createShaderModule({ label: 'ribbon', code: ribbonRenderShader(gpu.commonWgsl) });
-    this.pipelines = new PipelineSet(device, 'ribbon', device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.renderLayout, this.texLayout] }), rmod);
+    const rlayout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.renderLayout, this.texLayout] });
+    this.pipelines = new PipelineSet(device, 'ribbon', rlayout, rmod);
+    this.tubeBack = new PipelineSet(device, 'tube far side', rlayout, rmod, { constants: { TUBE_PASS: 1 } });
+    this.tubeFront = new PipelineSet(device, 'tube near side', rlayout, rmod, { constants: { TUBE_PASS: 2 } });
   }
 
   private stationsFor(item: StyleItem, style: LookStyle, frame: FrameInfo | undefined): CachedStations {
     const p = <T>(path: string) => readParam<T>(style, OWNER, path);
-    const detail = Number(readParam<number>((frame?.scene.settings ?? {}) as Record<string, unknown>, 'settings', 'ribbon.detail') ?? 1) * (frame?.tessellation ?? 1);
+    const detail = ribbonDetail(frame);
     const tess = { mode: p<TessMode>('tess.mode'), perSpan: Number(p('tess.perSpan')), tolerancePx: Number(p('tess.tolerance')), spacing: Number(p('tess.spacing')), detail };
     // units per canvas px at the stroke origin (adaptive tolerance)
     let upp = 1;
@@ -211,7 +239,15 @@ class RibbonRenderer implements StyleRenderer {
     this.total = first;
     this.stationCount = stations;
     this.runs = new Map();
-    for (const [g, r] of runsByGroup(items, counts)) this.runs.set(g, { ...r, blend: readParam<string>(items[r.item].style, OWNER, 'blend') ?? 'normal' });
+    const detail = ribbonDetail(frame);
+    // vertices per piece of each draw group: 54 for flat ribbons, 12 x sides when it holds a tube
+    const vertsOf = (style: LookStyle) =>
+      Number(readParam<number>(style, OWNER, 'depth')) > 0 ? Math.max(RIBBON_VERTS, tubeVerts(tubeSides(Number(readParam<number>(style, OWNER, 'sides')), detail))) : RIBBON_VERTS;
+    for (const [g, r] of runsByGroup(items, counts)) {
+      let verts = RIBBON_VERTS;
+      for (let i = r.item; i < items.length; i++) if ((items[i].group ?? -1) === g) verts = Math.max(verts, vertsOf(items[i].style));
+      this.runs.set(g, { ...r, blend: readParam<string>(items[r.item].style, OWNER, 'blend') ?? 'normal', verts });
+    }
 
     // stations in: s, texU, record, pad
     const sin = new ArrayBuffer(Math.max(1, stations) * STATION_IN_WORDS * 4);
@@ -229,7 +265,7 @@ class RibbonRenderer implements StyleRenderer {
 
     const lookF = new Float32Array(Math.max(1, styles.length) * RLOOK_WORDS);
     const lookU = new Uint32Array(lookF.buffer);
-    styles.forEach((s, i) => packRibbonLook(lookF, lookU, i, s, this.gpu.ribbonTexture(readParam<string>(s, OWNER, 'texture'))));
+    styles.forEach((s, i) => packRibbonLook(lookF, lookU, i, s, this.gpu.ribbonTexture(readParam<string>(s, OWNER, 'texture')), detail));
 
     const device = this.gpu.device;
     let rebind = !this.renderBind;
@@ -300,11 +336,19 @@ class RibbonRenderer implements StyleRenderer {
   encodeGroup(pass: GPURenderPassEncoder, frameBindGroup: GPUBindGroup, group: number, format: GPUTextureFormat): void {
     const run = this.runs.get(group);
     if (!this.renderBind || !this.texBind || !run || run.count === 0) return;
-    pass.setPipeline(this.pipelines.get(format, run.blend));
     pass.setBindGroup(0, frameBindGroup);
     pass.setBindGroup(1, this.renderBind);
     pass.setBindGroup(2, this.texBind);
-    pass.draw(RIBBON_VERTS, run.count, 0, run.first);
+    if (run.verts === RIBBON_VERTS) {
+      pass.setPipeline(this.pipelines.get(format, run.blend));
+      pass.draw(RIBBON_VERTS, run.count, 0, run.first);
+      return;
+    }
+    // a group with tubes: far side, then near side (each triangle is drawn exactly once)
+    pass.setPipeline(this.tubeBack.get(format, run.blend));
+    pass.draw(run.verts, run.count, 0, run.first);
+    pass.setPipeline(this.tubeFront.get(format, run.blend));
+    pass.draw(run.verts, run.count, 0, run.first);
   }
 
   instanceCount() {
