@@ -400,6 +400,17 @@
      "submenu": false
     },
     {
+     "id": "view.simpleMode",
+     "label": "Simple mode (animation only)",
+     "menu": "View",
+     "group": "quality",
+     "keys": {
+      "painter": "Alt+M",
+      "maya": "Alt+M"
+     },
+     "submenu": false
+    },
+    {
      "id": "view.panels",
      "label": "Hide / show panels",
      "menu": "View",
@@ -427,8 +438,8 @@
      "menu": "View",
      "group": "time",
      "keys": {
-      "painter": "Alt+P",
-      "maya": "Alt+P"
+      "painter": "Space",
+      "maya": "Space"
      },
      "submenu": false
     },
@@ -1095,6 +1106,17 @@
      "submenu": false
     },
     {
+     "id": "fill.selection",
+     "label": "Fill selection",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "Ctrl+Shift+F",
+      "maya": "Ctrl+Shift+F"
+     },
+     "submenu": false
+    },
+    {
      "id": "tween.morphTo",
      "label": "Morph to…",
      "menu": "Stroke",
@@ -1106,10 +1128,32 @@
      "submenu": false
     },
     {
+     "id": "fill.addHole",
+     "label": "Add selection to fill as hole",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "Alt+H",
+      "maya": "Alt+H"
+     },
+     "submenu": false
+    },
+    {
      "id": "tween.addTarget",
      "label": "Add morph target",
      "menu": "Stroke",
      "group": "tween",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fill.removeFrom",
+     "label": "Remove from fill",
+     "menu": "Stroke",
+     "group": "fill",
      "keys": {
       "painter": "",
       "maya": ""
@@ -1128,6 +1172,17 @@
      "submenu": false
     },
     {
+     "id": "fill.remove",
+     "label": "Remove fill",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
      "id": "tween.blend",
      "label": "Blend strokes…",
      "menu": "Stroke",
@@ -1135,6 +1190,17 @@
      "keys": {
       "painter": "Ctrl+Alt+B",
       "maya": "Ctrl+Alt+B"
+     },
+     "submenu": false
+    },
+    {
+     "id": "fill.tool",
+     "label": "Fill tool",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "",
+      "maya": ""
      },
      "submenu": false
     },
@@ -1833,8 +1899,8 @@
      "menu": "Animate",
      "group": "d-range",
      "keys": {
-      "painter": "",
-      "maya": ""
+      "painter": "Ctrl+C",
+      "maya": "Ctrl+C"
      },
      "submenu": false
     },
@@ -1844,8 +1910,8 @@
      "menu": "Animate",
      "group": "d-range",
      "keys": {
-      "painter": "",
-      "maya": ""
+      "painter": "Ctrl+X",
+      "maya": "Ctrl+X"
      },
      "submenu": false
     },
@@ -1855,8 +1921,8 @@
      "menu": "Animate",
      "group": "d-range",
      "keys": {
-      "painter": "",
-      "maya": ""
+      "painter": "Ctrl+V",
+      "maya": "Ctrl+V"
      },
      "submenu": false
     },
@@ -3152,6 +3218,15 @@
    "submenu": false
   },
   {
+   "id": "view.play2",
+   "label": "Play / pause",
+   "keys": {
+    "painter": "Alt+P",
+    "maya": "Alt+P"
+   },
+   "submenu": false
+  },
+  {
    "id": "view.zoomIn2",
    "label": "Zoom in",
    "keys": {
@@ -3217,6 +3292,20 @@
    "workspaces": [
     "draw",
     "edit"
+   ]
+  },
+  {
+   "id": "fill",
+   "label": "Fill",
+   "icon": "▰",
+   "keys": {
+    "painter": "G",
+    "maya": "G"
+   },
+   "workspaces": [
+    "draw",
+    "edit",
+    "animate"
    ]
   },
   {
@@ -4809,6 +4898,7 @@
     "src/editor/audio/ops.ts",
     "src/editor/audio/setup.ts",
     "src/editor/keys/CurveView.tsx",
+    "src/editor/keys/curveData.ts",
     "src/editor/keys/keyActions.ts",
     "src/editor/keys/keyStore.ts",
     "src/editor/keys/model.ts",
@@ -4937,7 +5027,9 @@
     "(frame $",
     "), [signal]:",
     "). Right-click: drivers",
+    ").join(',')}",
     "): Float32Array",
+    "): GraphCurve[]",
     "): Promise",
     "): Row[]",
     "): number",
@@ -4958,6 +5050,8 @@
     ", label: string, phase?: 'start' | 'change' | 'end' | 'commit'): void",
     ", opt:",
     ", ripple: boolean): void",
+    "../../core/tween/shapeKeys",
+    "../../curves/tweenTiming",
     "../audio/AudioTimeline",
     "../drivers/DriverMenu",
     "../frames/TimelinePanel",
@@ -4974,6 +5068,7 @@
     "./FramesPanel",
     "./RangeBar",
     "./audioState",
+    "./curveData",
     "./effectsLanes.css",
     "./framesState",
     "./keyActions",
@@ -4985,6 +5080,8 @@
     "./timeZoom",
     "./timelineCommand",
     "0",
+    "0 ? i - 1 : undefined, v1: i, v2: i + 1, v3: i + 2",
+    "0 ? keys[i - 1].t : undefined, t1: k1.t, t2: k2.t, t3: i + 2",
     "0)",
     "1",
     "100%",
@@ -5001,6 +5098,7 @@
     "60)",
     "A",
     "A project keeps at least one layer",
+    "A shape key has no value: move it in time, change its type",
     "Add",
     "Add a key at the playhead on every shown curve",
     "Add a marker here (double-click the ruler too). Shift-click: remove marker here",
@@ -5058,6 +5156,7 @@
     "Current layer",
     "Curve tools (amount from the field on the right)",
     "Curves",
+    "Custom",
     "Del",
     "Delete",
     "Delete audio track",
@@ -5117,6 +5216,7 @@
     "First step",
     "Fit",
     "Fit persistent layers",
+    "Flat",
     "Fluid",
     "Force",
     "Forces, fluids and feedback trails: where each one is active",
@@ -5129,6 +5229,7 @@
     "Gain",
     "Ghosts",
     "Hide objects that have no keys",
+    "Hold",
     "Hold longer",
     "Hold longer (Alt+Shift+Right)",
     "Hold shorter",
@@ -5163,6 +5264,7 @@
     "Layers",
     "Layers with onion on",
     "Layers, drawings, holds, onion skin, audio",
+    "Linear",
     "Lock",
     "Lock layer",
     "Look",
@@ -5271,6 +5373,9 @@
     "Set out mark",
     "Set out mark here (Alt+O)",
     "Shape",
+    "Shape key type (mixed)",
+    "Shape key type:",
+    "Shape key:",
     "Show only the selected (and pinned) objects; off lists every animated object",
     "Show the analysed signals (level, bands, beats) as lanes",
     "Show the whole project (double-click the bar does the same)",
@@ -5316,6 +5421,7 @@
     "Trails",
     "Trails off",
     "Trim effect",
+    "Type of the selected shape keys (Smooth, Linear, Flat, Hold, Custom), as in the Edit panel's Shape keys section",
     "Unpin",
     "Unpin all",
     "V",
@@ -5375,6 +5481,7 @@
     "copy",
     "crosshair",
     "curves",
+    "custom",
     "d",
     "decoding…",
     "default",
@@ -5578,6 +5685,7 @@
     "top",
     "tr",
     "track",
+    "transform",
     "translateY(",
     "transparent",
     "trimEnd",
@@ -6211,6 +6319,7 @@
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
     "src/editor/panels/lookOps.ts"
    ],
    "controls": [],
@@ -6246,11 +6355,13 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../widgets/NumberField",
     "../widgets/PropertyList",
@@ -6352,6 +6463,10 @@
     "Reorder styles",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Stroke",
     "Track[] | void): void",
@@ -6370,6 +6485,7 @@
     "audio",
     "block",
     "boolean",
+    "brush",
     "change",
     "changed",
     "checkbox",
@@ -6442,6 +6558,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "vec3",
     "zustand",
     "| undefined",
@@ -6752,6 +6869,431 @@
    ]
   },
   {
+   "id": "fill",
+   "title": "Fill",
+   "area": "right",
+   "workspaces": [
+    "draw",
+    "edit",
+    "animate"
+   ],
+   "file": "src/editor/panels/fill.panel.tsx",
+   "sources": [
+    "src/editor/panels/fill.panel.tsx",
+    "src/editor/edit/ui.tsx",
+    "src/editor/widgets/NumberField.tsx",
+    "src/editor/widgets/mathExpr.ts",
+    "src/editor/fill/ops.ts",
+    "src/editor/edit/clipboard.ts",
+    "src/editor/frames/ops.ts",
+    "src/editor/drawing/colorOps.ts",
+    "src/editor/drawing/color.ts",
+    "src/editor/drawing/drawingState.ts",
+    "src/editor/fill/bucket.ts",
+    "src/editor/outliner/model.ts",
+    "src/editor/widgets/PropertyList.tsx",
+    "src/editor/keys/KeyButton.tsx",
+    "src/editor/drivers/DriverMenu.tsx",
+    "src/editor/keys/keying.ts",
+    "src/editor/keys/keyStore.ts",
+    "src/editor/drivers/fieldSupport.tsx",
+    "src/editor/drivers/ops.ts",
+    "src/editor/widgets/ColorField.tsx",
+    "src/editor/widgets/CurveEditor.tsx",
+    "src/editor/widgets/CurveRefEditor.tsx",
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts"
+   ],
+   "controls": [
+    {
+     "label": "Fill Look",
+     "tooltip": "Look given to new fills; colour = the current ink colour"
+    },
+    {
+     "label": "Draw"
+    },
+    {
+     "label": "Fill tool leaves enclosed strokes empty",
+     "tooltip": "Strokes inside the clicked outline become holes"
+    },
+    {
+     "label": "Fill new brush strokes as I draw",
+     "tooltip": "Every stroke the brush draws gets its own fill (closed by a straight line between its ends)"
+    },
+    {
+     "label": "Fill Look"
+    }
+   ],
+   "strings": [
+    "!!s), indexOf, `d:$",
+    "\" changes every fill that uses it.",
+    "\" is locked",
+    "#9cf",
+    "#c9a0ff",
+    "#f0b030",
+    "#f90",
+    "#fff",
+    "([0-9a-f]",
+    "(dir",
+    "(frame",
+    "(frame $",
+    "(p:",
+    "(using the base value)",
+    "). Right-click: drivers",
+    ").track)",
+    "): Id",
+    "): Id | null",
+    "): boolean",
+    "): number[]",
+    "): void",
+    "+",
+    "+ Particles",
+    "+ Solid",
+    "+ Texture",
+    ", `hold:$",
+    ", after:",
+    ", dest:",
+    ", format: string): RGBA",
+    ", opt:",
+    ", outer: ArrayLike",
+    ", prefix: string)",
+    ", private ids: Id[], readonly mergeKey?: string)",
+    ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
+    "../../curves/fillTriangulate",
+    "../drawing/colorOps",
+    "../drivers/DriverMenu",
+    "../drivers/fieldSupport",
+    "../forge/exposeOps",
+    "../keys/KeyButton",
+    "../keys/keyStore",
+    "../simple/simpleMode",
+    "../state/editorStore",
+    "../widgets/NumberField",
+    "../widgets/PropertyList",
+    "./AssetRefField",
+    "./ColorField",
+    "./CurveEditor",
+    "./CurveRefEditor",
+    "./NumberField",
+    "./drawingState",
+    "./framesState",
+    "./keyStore",
+    "./mathExpr",
+    "./timelineCommand",
+    "0",
+    "1 ? ` (hold $",
+    "1 ? `Add $",
+    "1 ? `Cut $",
+    "1 ? `Duplicate $",
+    "1 ? `Paste $",
+    "1 ? `Remove $",
+    "1)",
+    "100%",
+    "1e-9)",
+    "1px solid var(--pd-accent, #3a8ee6)",
+    "2d",
+    "4px 0",
+    ":g:$",
+    ":s:$",
+    "A project keeps at least one layer",
+    "Above the outline",
+    "Add",
+    "Add a solid fill style on top",
+    "Add an image texture fill style on top",
+    "Add as hole",
+    "Add driver",
+    "Add fill",
+    "Add fill style",
+    "Add hole to fill",
+    "Add marker",
+    "Add scattered particles on top",
+    "Add swatch",
+    "Add the selected strokes to the selected fill (or the fill of a selected outline) - Alt+H",
+    "Add to fill: nothing new to add",
+    "Add to fill: select one fill (or one of its outlines) and the strokes to add",
+    "Alpha",
+    "Animated, between keys: click to key the current value",
+    "Auto",
+    "Bake drivers to keys",
+    "Bake to keys",
+    "Below the outline",
+    "Blank frame",
+    "Bucket fill",
+    "Cameras",
+    "Change",
+    "Change hold",
+    "Changed but not keyed: click to key, or change frame to discard",
+    "Clear in/out",
+    "Colours differ across the selection: pick one to set all",
+    "Copied",
+    "Copy",
+    "Copy curve",
+    "Create curve (even)",
+    "Cut",
+    "Cut stroke",
+    "Delete cells",
+    "Delete cells (ripple)",
+    "Delete layer",
+    "Delete the selected fill (its outlines stay)",
+    "Disable",
+    "Disable drivers",
+    "Drag onto another property to make it follow this one (Link driver)",
+    "Drag to change, click to type, double-click to reset",
+    "Draw",
+    "Drawing @",
+    "Drive this property on every stroke inside (Index runs across them)",
+    "Duplicate",
+    "Duplicate drawing",
+    "Duplicate layer",
+    "Duplicate stroke",
+    "Edit curve",
+    "Edit driver",
+    "Editing \"",
+    "Edit…",
+    "Enable",
+    "Enable drivers",
+    "Enter",
+    "Escape",
+    "Every stroke the brush draws gets its own fill (closed by a straight line between its ends)",
+    "Expose to Forge…",
+    "Fill",
+    "Fill Look",
+    "Fill new brush strokes as I draw",
+    "Fill particles",
+    "Fill selection",
+    "Fill selection: select one or more strokes first",
+    "Fill style",
+    "Fill texture",
+    "Fill tool leaves enclosed strokes empty",
+    "Fill:",
+    "Fill: click inside a closed stroke (open strokes close with a straight line)",
+    "Filled",
+    "Filled with",
+    "First fill Look (",
+    "Fit persistent layers",
+    "Forces",
+    "Frame count",
+    "Frame rate",
+    "Give the Forge node a number pin that sets this property (Forge panel lists them)",
+    "Give this fill its own new Look",
+    "Groups",
+    "Hold longer",
+    "Hold shorter",
+    "Hole / contour",
+    "Index across members…",
+    "Key",
+    "Key on this frame (Shift-click removes it)",
+    "Keyed",
+    "L",
+    "Layer",
+    "Layer \"",
+    "Layers",
+    "Load PNG…",
+    "Load sprite",
+    "Look",
+    "Look given to new fills; colour = the current ink colour",
+    "Looks",
+    "Merge layer down",
+    "Move cells",
+    "New \"Fill\" Look",
+    "New curve",
+    "New drawing",
+    "New fill Look",
+    "New fills (Fill tool G)",
+    "New layer",
+    "New particle Look",
+    "New persistent layer",
+    "New solid Look",
+    "New texture Look",
+    "No Look: a plain solid fill in the fill colour.",
+    "No layer below to merge into",
+    "No outlines: the fill draws nothing.",
+    "Not animated: click to set a key",
+    "On",
+    "One fill from every selected stroke (inner outlines become holes) - Ctrl+Shift+F",
+    "Out mark follows the end",
+    "Outline",
+    "Outlines",
+    "Own Look",
+    "Paste",
+    "Paste cells",
+    "Paste curve",
+    "Paste stroke",
+    "Preset…",
+    "Profile",
+    "Recolour fill",
+    "Remove",
+    "Remove driver",
+    "Remove drivers",
+    "Remove expression",
+    "Remove fill",
+    "Remove fill style",
+    "Remove fill: select a fill or one of its outlines",
+    "Remove from fill",
+    "Remove from fill: select a fill outline (and its fill to pick one fill)",
+    "Remove key",
+    "Remove marker",
+    "Remove swatch",
+    "Remove this fill style from the Look",
+    "Remove this property's number pin from the Forge node",
+    "Reorder drivers",
+    "Reorder layers",
+    "Retime x",
+    "Reverse cells",
+    "Select a fill (click inside it) to edit it. With the Fill tool (G), click inside a closed stroke to fill it.",
+    "Selected:",
+    "Set expression",
+    "Set in mark",
+    "Set key",
+    "Set out mark",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
+    "Smooth automatic tangents",
+    "Stroke",
+    "Strokes inside the clicked outline become holes",
+    "Surfaces",
+    "Symmetry frames",
+    "Take the selected strokes out of their fill",
+    "Take this stroke out of the fill",
+    "This Look has no fill style: fills using it draw a plain solid fill.",
+    "Track[] | void): void",
+    "Unexpose from Forge",
+    "Write the driven value as keys over the in/out range (or the whole project), then remove the drivers",
+    "`, kind: 'drawing', label: `Drawing @ $",
+    "a",
+    "above",
+    "absolute",
+    "add",
+    "animate",
+    "animated",
+    "arc",
+    "assetRef",
+    "assets",
+    "audio",
+    "below",
+    "bgra",
+    "block",
+    "boolean",
+    "brush",
+    "camera",
+    "center",
+    "change",
+    "changed",
+    "checkbox",
+    "color",
+    "commit",
+    "crv",
+    "curve",
+    "curveRef",
+    "curves",
+    "d",
+    "deleted stroke",
+    "draw",
+    "drawing",
+    "drawing(s)",
+    "driven →",
+    "driver",
+    "drivers",
+    "drvs",
+    "edit",
+    "ellipse",
+    "end",
+    "enum",
+    "even",
+    "expression",
+    "file",
+    "fill",
+    "fills",
+    "flex",
+    "folder",
+    "force",
+    "fps",
+    "frame",
+    "frames",
+    "group",
+    "heavy",
+    "hole",
+    "hole$",
+    "holes to fill",
+    "image/png,image/webp,image/jpeg",
+    "index",
+    "input",
+    "int",
+    "interp",
+    "k",
+    "key",
+    "keydown",
+    "keys",
+    "ky",
+    "layer",
+    "layers",
+    "light",
+    "line",
+    "linear",
+    "link",
+    "look",
+    "looks",
+    "markers",
+    "node",
+    "nodes",
+    "none",
+    "number",
+    "of copies)",
+    "off",
+    "oklab",
+    "particles",
+    "pointer",
+    "pointerdown",
+    "pullString",
+    "px",
+    "px $",
+    "rangeIn",
+    "rangeOut",
+    "react",
+    "rectangle",
+    "relative",
+    "remove",
+    "repeating-linear-gradient(135deg,",
+    "replace",
+    "rgba(255,255,255,0.08)",
+    "right",
+    "seed",
+    "set",
+    "settings",
+    "solid",
+    "space",
+    "start",
+    "stroke",
+    "stroke$",
+    "stroke(s) on another drawing were left out",
+    "strokes",
+    "surface",
+    "swatches",
+    "swell",
+    "symmetryFrame",
+    "taper",
+    "taperEnd",
+    "texture",
+    "toggle",
+    "tr",
+    "tracks",
+    "transform",
+    "vec3",
+    "view",
+    "void)",
+    "void, mergeKey?: string)",
+    "whole",
+    "zustand",
+    "{fillLook.name}",
+    "| null",
+    "| undefined",
+    "ƒ"
+   ]
+  },
+  {
    "id": "quality",
    "title": "Quality",
    "area": "right",
@@ -6770,7 +7312,8 @@
     "src/editor/widgets/NumberField.tsx",
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
-    "src/editor/widgets/AssetRefField.tsx"
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts"
    ],
    "controls": [],
    "strings": [
@@ -6793,12 +7336,14 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../bake/bakeCommands",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../widgets/NumberField",
     "../widgets/PropertyList",
@@ -6887,6 +7432,10 @@
     "Selection",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Surface (card on the plane)",
     "Texels per unit",
@@ -6910,6 +7459,7 @@
     "bk",
     "block",
     "boolean",
+    "brush",
     "change",
     "changed",
     "checkbox",
@@ -6980,6 +7530,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "valid",
     "vec3",
     "view",
@@ -7015,7 +7566,8 @@
     "src/editor/widgets/multiEdit.ts",
     "src/editor/drawing/color.ts",
     "src/editor/widgets/PropertyList.tsx",
-    "src/editor/keys/KeyButton.tsx"
+    "src/editor/keys/KeyButton.tsx",
+    "src/editor/simple/simpleMode.ts"
    ],
    "controls": [],
    "strings": [
@@ -7043,10 +7595,12 @@
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
     ". Shift-click: remove their keys on this frame (one undo step)",
+    "../../core/simpleMode",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../widgets/MultiPropertyList",
     "../widgets/NumberField",
@@ -7113,6 +7667,10 @@
     "Set key",
     "SetMany: values and entries differ in length",
     "Shift hue only",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Stroke",
     "Track[] | void): void",
@@ -7134,6 +7692,7 @@
     "both",
     "bounce",
     "broken",
+    "brush",
     "camera",
     "case 'bounce':",
     "center",
@@ -7211,6 +7770,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "unified",
     "unknown)",
     "unknown, phase: EditPhase)",
@@ -7457,6 +8017,7 @@
     "end",
     "even",
     "expression",
+    "fill",
     "findById",
     "flat",
     "grid",
@@ -7880,6 +8441,7 @@
     "edit",
     "end",
     "even",
+    "fill",
     "findById",
     "flat",
     "hold",
@@ -7983,7 +8545,8 @@
     "src/editor/widgets/ColorField.tsx",
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
-    "src/editor/widgets/AssetRefField.tsx"
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts"
    ],
    "controls": [
     {
@@ -8054,6 +8617,7 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../curves/nurbsStroke",
     "../../engine/frameCamera",
     "../drivers/DriverMenu",
@@ -8063,6 +8627,7 @@
     "../gizmo/selectionGizmo",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../viewport3d/sceneCommands",
@@ -8096,6 +8661,7 @@
     "ArrayLike",
     "Auto",
     "Axis space",
+    "Back to no move, no rotation, scale 1 (keyed: at this frame, like any keyed edit)",
     "Bake drivers to keys",
     "Bake rig",
     "Bake this transform into the children / points and reset it",
@@ -8167,7 +8733,6 @@
     "Paste",
     "Paste curve",
     "Plane",
-    "Position",
     "Preset…",
     "Profile",
     "Project onto surface",
@@ -8186,12 +8751,15 @@
     "Reset transform",
     "Rig",
     "Rotate",
-    "Rotation",
     "Scale",
     "Select a stroke or a node (click its locator in the work view) to edit its transform.",
     "Set expression",
     "Set key",
     "Shake",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Size",
     "Smooth automatic tangents",
     "Snap move",
@@ -8201,6 +8769,7 @@
     "Stroke",
     "T): T",
     "Target",
+    "The transform is keyed: remove its keys first (freezing would bake one frame into every frame)",
     "Track camera",
     "Track[] | void): void",
     "Transform",
@@ -8230,6 +8799,7 @@
     "bounce",
     "box",
     "broken",
+    "brush",
     "camera",
     "cameraCuts",
     "cameraId",
@@ -8423,7 +8993,8 @@
     "src/editor/widgets/ColorField.tsx",
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
-    "src/editor/widgets/AssetRefField.tsx"
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts"
    ],
    "controls": [
     {
@@ -8494,6 +9065,7 @@
     ", private ids: Id[], readonly mergeKey?: string)",
     ", u: ArrayLike",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../engine/bake/bakeStroke",
     "../../engine/modifiers/smearShapeKey.mod",
     "../drivers/DriverMenu",
@@ -8501,6 +9073,7 @@
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../widgets/NumberField",
     "../widgets/PropertyList",
@@ -8591,6 +9164,10 @@
     "Set expression",
     "Set key",
     "Sharp",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smear",
     "Smear brush (J)",
     "Smooth",
@@ -8620,6 +9197,7 @@
     "block",
     "boolean",
     "both",
+    "brush",
     "center",
     "change",
     "changed",
@@ -8691,6 +9269,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "vec3",
     "visible",
     "zustand",
@@ -8724,7 +9303,8 @@
     "src/editor/widgets/ColorField.tsx",
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
-    "src/editor/widgets/AssetRefField.tsx"
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts"
    ],
    "controls": [
     {
@@ -8791,12 +9371,14 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../engine/frameCamera",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/lookThrough",
     "../viewport3d/paneControl",
@@ -8931,6 +9513,10 @@
     "Selected strokes (",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Snap to",
     "Sort by depth",
@@ -8962,6 +9548,7 @@
     "audio",
     "block",
     "boolean",
+    "brush",
     "camera",
     "cameraCuts",
     "cameraId",
@@ -9095,7 +9682,8 @@
     "src/editor/widgets/ColorField.tsx",
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
-    "src/editor/widgets/AssetRefField.tsx"
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts"
    ],
    "controls": [
     {
@@ -9143,12 +9731,14 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../engine/frameCamera",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/lookThrough",
     "../viewport3d/sceneCache",
@@ -9278,6 +9868,10 @@
     "Select a camera first (outliner or viewport)",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Sphere",
     "T): T",
@@ -9308,6 +9902,7 @@
     "block",
     "boolean",
     "bottom",
+    "brush",
     "camera",
     "cameraCuts",
     "cameraId",
@@ -9693,6 +10288,7 @@
     "src/editor/widgets/NumberField.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
     "src/editor/mesh/importModel.ts",
     "src/editor/mesh/meshPrefs.ts",
     "src/editor/mesh/rebind.ts",
@@ -9733,6 +10329,7 @@
     ", base colour texture",
     ". Drag onto another property to link it to this one",
     "../../core/nodes/meshSurface.node",
+    "../../core/simpleMode",
     "../../engine/meshdraw/meshDraw",
     "../../engine/scene/mesh/deformStroke",
     "../../engine/scene/mesh/testAssets",
@@ -9742,6 +10339,7 @@
     "../keys/KeyButton",
     "../keys/keyStore",
     "../mesh/MeshPanel",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../viewport3d/view3dStore",
@@ -9807,6 +10405,10 @@
     "Retry",
     "Select",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Slides off",
     "Smooth automatic tangents",
     "Stats",
@@ -9824,6 +10426,7 @@
     "behind",
     "block",
     "boolean",
+    "brush",
     "brush hook",
     "change",
     "changed",
@@ -9898,6 +10501,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "triangles,",
     "undefined",
     "vec3",
@@ -10551,6 +11155,7 @@
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
     "src/editor/edit/ui.tsx"
    ],
    "controls": [],
@@ -10572,11 +11177,13 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../widgets/NumberField",
     "../widgets/PropertyList",
@@ -10648,6 +11255,10 @@
     "Save depth image",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Track[] | void): void",
     "Unexpose from Forge",
@@ -10663,6 +11274,7 @@
     "audio",
     "block",
     "boolean",
+    "brush",
     "center",
     "change",
     "changed",
@@ -10724,6 +11336,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "vec3",
     "zustand",
     "| undefined",
@@ -10759,6 +11372,7 @@
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
     "src/editor/effects/StatusBadge.tsx",
     "src/editor/effects/effects.ts"
    ],
@@ -10840,6 +11454,7 @@
     "-Y",
     "-Z",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../engine/forces/echoBake",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
@@ -10847,6 +11462,7 @@
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../widgets/NumberField",
@@ -10986,6 +11602,10 @@
     "Set key",
     "Set value",
     "Show",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth",
     "Smooth automatic tangents",
     "Streamlines",
@@ -11156,6 +11776,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "u",
     "var(--pd-muted)",
     "var(--pd-sel, rgba(64,160,255,0.18))",
@@ -11199,6 +11820,7 @@
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
     "src/editor/effects/StatusBadge.tsx",
     "src/editor/effects/effects.ts"
    ],
@@ -11233,6 +11855,7 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../engine/fluid/gpuSolver",
     "../../engine/forces/echoBake",
     "../drivers/DriverMenu",
@@ -11241,6 +11864,7 @@
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../widgets/NumberField",
@@ -11352,6 +11976,10 @@
     "Select a stroke to see the effects that reach it.",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Stroke",
     "Switch effect off here",
@@ -11497,6 +12125,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "var(--pd-muted)",
     "vec3",
     "vectorField",
@@ -11537,7 +12166,8 @@
     "src/editor/widgets/ColorField.tsx",
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
-    "src/editor/widgets/AssetRefField.tsx"
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts"
    ],
    "controls": [
     {
@@ -11567,12 +12197,14 @@
     ", private ids: Id[], readonly mergeKey?: string)",
     "- over the",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../engine/forces/echoBake",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../widgets/NumberField",
@@ -11661,6 +12293,10 @@
     "Selected stroke",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Switch effect off here",
     "Switch effect on here",
@@ -11764,6 +12400,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "vec3",
     "void): Command",
     "whole",
@@ -11799,6 +12436,7 @@
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
     "src/editor/fluid/commands.ts",
     "src/editor/fluid/state.ts"
    ],
@@ -11849,6 +12487,7 @@
     "). Right-click: drivers",
     "): void",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../../engine/fluid/gpuSolver",
     "../../engine/forces/echoBake",
     "../drivers/DriverMenu",
@@ -11856,6 +12495,7 @@
     "../fluid/FluidPanel",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../widgets/NumberField",
@@ -11961,6 +12601,10 @@
     "Save the whole sequence as one per-frame vector field (no sim needed)",
     "Set key",
     "Sideways",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Simulate frames",
     "Smooth automatic tangents",
     "Stale from frame",
@@ -12099,6 +12743,7 @@
     "toggle",
     "tr",
     "tracks",
+    "transform",
     "vec3",
     "vectorField",
     "void): Command",
@@ -12136,6 +12781,7 @@
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
     "src/editor/effects/StatusBadge.tsx",
     "src/editor/viewport3d/sceneCache.ts",
     "src/editor/effects/effects.ts"
@@ -12160,12 +12806,14 @@
     ", opt:",
     ", private ids: Id[], readonly mergeKey?: string)",
     ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
     "../effects/StatusBadge",
     "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
+    "../simple/simpleMode",
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../widgets/NumberField",
@@ -12240,6 +12888,10 @@
     "Scene",
     "Set expression",
     "Set key",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
     "Stroke",
     "Track[] | void): void",
@@ -12264,6 +12916,7 @@
     "block",
     "blur",
     "boolean",
+    "brush",
     "change",
     "changed",
     "checkbox",
@@ -12350,6 +13003,7 @@
     "tr",
     "tracks",
     "trails",
+    "transform",
     "var(--pd-muted)",
     "vec3",
     "wave",
@@ -12804,6 +13458,25 @@
    "keyable": false
   },
   {
+   "owner": "fill",
+   "path": "order",
+   "label": "Draw",
+   "type": "enum",
+   "default": "below",
+   "keyable": false,
+   "options": [
+    {
+     "value": "below",
+     "label": "Below its first outline"
+    },
+    {
+     "value": "above",
+     "label": "Above its outlines"
+    }
+   ],
+   "group": "Fill"
+  },
+  {
    "owner": "layer",
    "path": "feedback.enabled",
    "label": "Feedback trail",
@@ -13127,6 +13800,28 @@
    "group": "Smear"
   },
   {
+   "owner": "stroke",
+   "path": "transform.t",
+   "label": "Position",
+   "type": "vec3",
+   "default": [
+    0,
+    0,
+    0
+   ],
+   "keyable": true,
+   "group": "Transform"
+  },
+  {
+   "owner": "style:fill",
+   "path": "enabled",
+   "label": "Enabled",
+   "type": "boolean",
+   "default": true,
+   "keyable": false,
+   "group": "Fill"
+  },
+  {
    "owner": "style:line",
    "path": "enabled",
    "label": "Enabled",
@@ -13152,6 +13847,25 @@
    "default": true,
    "keyable": false,
    "group": "Ribbon"
+  },
+  {
+   "owner": "fill",
+   "path": "rule",
+   "label": "Rule",
+   "type": "enum",
+   "default": "evenodd",
+   "keyable": false,
+   "options": [
+    {
+     "value": "evenodd",
+     "label": "Even-odd (inner outlines are holes)"
+    },
+    {
+     "value": "nonzero",
+     "label": "Non-zero (by direction)"
+    }
+   ],
+   "group": "Fill"
   },
   {
    "owner": "layer",
@@ -13407,6 +14121,43 @@
    "unit": "units",
    "group": "Smear",
    "description": "How far ink can be carried along the smear path."
+  },
+  {
+   "owner": "stroke",
+   "path": "transform.r",
+   "label": "Rotation",
+   "type": "vec3",
+   "default": [
+    0,
+    0,
+    0
+   ],
+   "keyable": true,
+   "unit": "deg",
+   "group": "Transform"
+  },
+  {
+   "owner": "style:fill",
+   "path": "mode",
+   "label": "Fill with",
+   "type": "enum",
+   "default": "solid",
+   "keyable": false,
+   "options": [
+    {
+     "value": "solid",
+     "label": "Solid colour"
+    },
+    {
+     "value": "texture",
+     "label": "Image texture"
+    },
+    {
+     "value": "particles",
+     "label": "Scattered particles"
+    }
+   ],
+   "group": "Fill"
   },
   {
    "owner": "style:line",
@@ -13697,12 +14448,36 @@
   },
   {
    "owner": "stroke",
+   "path": "transform.s",
+   "label": "Scale",
+   "type": "vec3",
+   "default": [
+    1,
+    1,
+    1
+   ],
+   "keyable": true,
+   "group": "Transform"
+  },
+  {
+   "owner": "stroke",
    "path": "visible",
    "label": "Visible",
    "type": "boolean",
    "default": true,
    "keyable": false,
    "group": "Stroke"
+  },
+  {
+   "owner": "style:fill",
+   "path": "opacity",
+   "label": "Opacity",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Fill"
   },
   {
    "owner": "style:line",
@@ -13968,6 +14743,26 @@
    "step": 0.01,
    "group": "Smear",
    "description": "Below 1 gathers the carried ink toward the path, above 1 spreads it."
+  },
+  {
+   "owner": "style:fill",
+   "path": "colorMode",
+   "label": "Colour from",
+   "type": "enum",
+   "default": "fill",
+   "keyable": false,
+   "options": [
+    {
+     "value": "fill",
+     "label": "The fill (its colour)"
+    },
+    {
+     "value": "style",
+     "label": "This style"
+    }
+   ],
+   "group": "Fill",
+   "description": "The fill object's colour (Fill panel, keyable per fill) or the colour below (shared by every fill with this Look)."
   },
   {
    "owner": "style:line",
@@ -14297,6 +15092,20 @@
    "description": "Noise on the carry for a fluid, feathered edge."
   },
   {
+   "owner": "style:fill",
+   "path": "color",
+   "label": "Style colour",
+   "type": "color",
+   "default": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "keyable": true,
+   "group": "Fill"
+  },
+  {
    "owner": "style:line",
    "path": "blend",
    "label": "Blend",
@@ -14581,6 +15390,37 @@
    "description": "How much displaced ink is tinted toward the carried colour (x load x falloff)."
   },
   {
+   "owner": "style:fill",
+   "path": "blend",
+   "label": "Blend",
+   "type": "enum",
+   "default": "normal",
+   "keyable": false,
+   "options": [
+    {
+     "value": "normal",
+     "label": "Normal"
+    },
+    {
+     "value": "add",
+     "label": "Add"
+    },
+    {
+     "value": "screen",
+     "label": "Screen"
+    },
+    {
+     "value": "multiply",
+     "label": "Multiply"
+    },
+    {
+     "value": "erase",
+     "label": "Erase"
+    }
+   ],
+   "group": "Fill"
+  },
+  {
    "owner": "style:particles",
    "path": "opacityJitter",
    "label": "Opacity jitter",
@@ -14751,6 +15591,16 @@
    "group": "Fog"
   },
   {
+   "owner": "settings",
+   "path": "simpleMode",
+   "label": "Simple mode",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Project",
+   "description": "Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it."
+  },
+  {
    "owner": "stroke",
    "path": "dash.lengthCurve",
    "label": "Length along line",
@@ -14834,6 +15684,21 @@
     }
    ],
    "group": "Smear"
+  },
+  {
+   "owner": "style:fill",
+   "path": "texture",
+   "label": "Texture",
+   "type": "assetRef",
+   "default": "",
+   "keyable": false,
+   "options": [
+    {
+     "value": "",
+     "label": "None"
+    }
+   ],
+   "group": "Texture"
   },
   {
    "owner": "style:particles",
@@ -15058,6 +15923,18 @@
    "description": "Stroke shape / both: bake stage (ribbons follow). Particles only: per dot in the vertex stage."
   },
   {
+   "owner": "style:fill",
+   "path": "textureScale",
+   "label": "Tile size",
+   "type": "number",
+   "default": 256,
+   "keyable": true,
+   "min": 1,
+   "softMax": 2000,
+   "group": "Texture",
+   "description": "Width of one texture tile in units (px on the home plane)."
+  },
+  {
    "owner": "style:particles",
    "path": "valueJitter",
    "label": "Brightness jitter",
@@ -15241,6 +16118,18 @@
    "description": "Ids of the strokes this smear touches (filled when drawn)."
   },
   {
+   "owner": "style:fill",
+   "path": "textureRotation",
+   "label": "Rotation",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "softMin": -180,
+   "softMax": 180,
+   "group": "Texture",
+   "description": "Degrees."
+  },
+  {
    "owner": "style:particles",
    "path": "sprite",
    "label": "Dot shape",
@@ -15410,6 +16299,15 @@
    "max": 1,
    "group": "Smear",
    "description": "Capture setting: how fast the brush took on colour."
+  },
+  {
+   "owner": "style:fill",
+   "path": "textureOffsetX",
+   "label": "Offset X",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "group": "Texture"
   },
   {
    "owner": "style:particles",
@@ -15585,6 +16483,15 @@
    "group": "Smear"
   },
   {
+   "owner": "style:fill",
+   "path": "textureOffsetY",
+   "label": "Offset Y",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "group": "Texture"
+  },
+  {
    "owner": "style:particles",
    "path": "maxDots",
    "label": "Max dots per stroke",
@@ -15716,6 +16623,16 @@
    "step": 0.01,
    "group": "Wet",
    "description": "How strongly the stroke shows the colour it picked up while drawing."
+  },
+  {
+   "owner": "style:fill",
+   "path": "textureTint",
+   "label": "Tint with colour",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Texture",
+   "description": "Multiply the texture by the fill colour (off: the image as it is, with the colour's alpha)."
   },
   {
    "owner": "style:particles",
@@ -15869,6 +16786,18 @@
    },
    "keyable": false,
    "group": "Echo"
+  },
+  {
+   "owner": "style:fill",
+   "path": "density",
+   "label": "Density",
+   "type": "number",
+   "default": 4,
+   "keyable": false,
+   "min": 0.01,
+   "softMax": 50,
+   "group": "Particles",
+   "description": "Dots per 10 x 10 units."
   },
   {
    "owner": "style:particles",
@@ -16042,6 +16971,18 @@
    "group": "Echo"
   },
   {
+   "owner": "style:fill",
+   "path": "dotSize",
+   "label": "Dot size",
+   "type": "number",
+   "default": 4,
+   "keyable": true,
+   "min": 0,
+   "softMax": 40,
+   "group": "Particles",
+   "description": "Units."
+  },
+  {
    "owner": "style:particles",
    "path": "profileB",
    "label": "Cross-section B",
@@ -16150,6 +17091,17 @@
    "group": "Echo"
   },
   {
+   "owner": "style:fill",
+   "path": "sizeJitter",
+   "label": "Size jitter",
+   "type": "number",
+   "default": 0.3,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Particles"
+  },
+  {
    "owner": "style:particles",
    "path": "flipProfile",
    "label": "Flip sides",
@@ -16160,15 +17112,17 @@
   },
   {
    "owner": "style:ribbon",
-   "path": "taper",
-   "label": "Taper length",
+   "path": "depth",
+   "label": "Tube depth",
    "type": "number",
-   "default": 2,
+   "default": 0,
    "keyable": true,
    "min": 0,
-   "softMax": 20,
+   "softMax": 2,
+   "step": 0.01,
    "unit": "x width",
-   "group": "Geometry"
+   "group": "Geometry",
+   "description": "Extends the ribbon into depth (along the surface normal) as a tube: 0 = flat ribbon, 1 = a round tube as deep as it is wide. Follows the width (pressure, tapers). Tubes end in flat caps."
   },
   {
    "owner": "node:fluid",
@@ -16260,6 +17214,18 @@
    "group": "Echo"
   },
   {
+   "owner": "style:fill",
+   "path": "jitter",
+   "label": "Position jitter",
+   "type": "number",
+   "default": 1,
+   "keyable": false,
+   "min": 0,
+   "max": 1,
+   "group": "Particles",
+   "description": "0 = an even hexagonal grid, 1 = scattered."
+  },
+  {
    "owner": "style:particles",
    "path": "scatter",
    "label": "Scatter",
@@ -16273,18 +17239,15 @@
   },
   {
    "owner": "style:ribbon",
-   "path": "texture",
-   "label": "Texture",
-   "type": "assetRef",
-   "default": "",
+   "path": "sides",
+   "label": "Tube sides",
+   "type": "int",
+   "default": 12,
    "keyable": false,
-   "options": [
-    {
-     "value": "",
-     "label": "None (solid)"
-    }
-   ],
-   "group": "Texture"
+   "min": 3,
+   "max": 64,
+   "group": "Geometry",
+   "description": "Sides around a tube (times Ribbon detail and the render quality)."
   },
   {
    "owner": "node:fluid",
@@ -16375,6 +17338,17 @@
    "group": "Echo"
   },
   {
+   "owner": "style:fill",
+   "path": "opacityJitter",
+   "label": "Opacity jitter",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Particles"
+  },
+  {
    "owner": "style:particles",
    "path": "thickness",
    "label": "Depth thickness",
@@ -16384,38 +17358,20 @@
    "min": 0,
    "softMax": 100,
    "unit": "units",
-   "group": "Cross-section"
+   "group": "Cross-section",
+   "description": "Extends the line into depth (along the surface normal). With Depth shape Tube the dots fill an ellipse this deep and as wide as the line (equal to the width: a round tube); the cross-section profile then acts around the tube."
   },
   {
    "owner": "style:ribbon",
-   "path": "tiling",
-   "label": "Tiling",
-   "type": "enum",
-   "default": "even",
-   "keyable": false,
-   "options": [
-    {
-     "value": "even",
-     "label": "Even"
-    },
-    {
-     "value": "widthRelative",
-     "label": "Even, width-relative"
-    },
-    {
-     "value": "byPoints",
-     "label": "By points"
-    },
-    {
-     "value": "stretch",
-     "label": "Stretch"
-    },
-    {
-     "value": "headLocked",
-     "label": "Head-locked"
-    }
-   ],
-   "group": "Texture"
+   "path": "taper",
+   "label": "Taper length",
+   "type": "number",
+   "default": 2,
+   "keyable": true,
+   "min": 0,
+   "softMax": 20,
+   "unit": "x width",
+   "group": "Geometry"
   },
   {
    "owner": "look",
@@ -16502,6 +17458,18 @@
    "group": "Echo"
   },
   {
+   "owner": "style:fill",
+   "path": "boil",
+   "label": "Boil",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Particles",
+   "description": "Dots move a little every frame (0 = hold still)."
+  },
+  {
    "owner": "style:particles",
    "path": "depthScatter",
    "label": "Depth scatter",
@@ -16510,18 +17478,22 @@
    "keyable": true,
    "min": 0,
    "softMax": 4,
-   "group": "Cross-section"
+   "group": "Cross-section",
+   "description": "Scatter into depth, as a multiple of the scatter. With Depth shape Tube the scatter cloud is round (elliptical) instead of a rectangle."
   },
   {
    "owner": "style:ribbon",
-   "path": "tileLength",
-   "label": "Tile length",
-   "type": "number",
-   "default": 100,
-   "keyable": true,
-   "min": 0.1,
-   "softMax": 2000,
-   "unit": "units",
+   "path": "texture",
+   "label": "Texture",
+   "type": "assetRef",
+   "default": "",
+   "keyable": false,
+   "options": [
+    {
+     "value": "",
+     "label": "None (solid)"
+    }
+   ],
    "group": "Texture"
   },
   {
@@ -16601,26 +17573,64 @@
    "group": "Depth colour"
   },
   {
-   "owner": "style:particles",
-   "path": "alongJitter",
-   "label": "Along-line jitter",
-   "type": "number",
+   "owner": "style:fill",
+   "path": "seed",
+   "label": "Seed",
+   "type": "int",
    "default": 0,
-   "keyable": true,
+   "keyable": false,
    "min": 0,
-   "softMax": 20,
-   "unit": "units",
-   "group": "Cross-section"
+   "group": "Particles"
+  },
+  {
+   "owner": "style:particles",
+   "path": "depthShape",
+   "label": "Depth shape",
+   "type": "enum",
+   "default": "tube",
+   "keyable": false,
+   "options": [
+    {
+     "value": "tube",
+     "label": "Tube (round)"
+    },
+    {
+     "value": "sheet",
+     "label": "Sheet (flat extrusion)"
+    }
+   ],
+   "group": "Cross-section",
+   "description": "How depth thickness and depth scatter extend the line: Tube gives a round cross-section, Sheet the older flat band extruded in depth."
   },
   {
    "owner": "style:ribbon",
-   "path": "tileScale",
-   "label": "Tile scale (width-relative)",
-   "type": "number",
-   "default": 1,
-   "keyable": true,
-   "min": 0.01,
-   "softMax": 20,
+   "path": "tiling",
+   "label": "Tiling",
+   "type": "enum",
+   "default": "even",
+   "keyable": false,
+   "options": [
+    {
+     "value": "even",
+     "label": "Even"
+    },
+    {
+     "value": "widthRelative",
+     "label": "Even, width-relative"
+    },
+    {
+     "value": "byPoints",
+     "label": "By points"
+    },
+    {
+     "value": "stretch",
+     "label": "Stretch"
+    },
+    {
+     "value": "headLocked",
+     "label": "Head-locked"
+    }
+   ],
    "group": "Texture"
   },
   {
@@ -16697,41 +17707,50 @@
    "group": "Depth colour"
   },
   {
-   "owner": "style:particles",
-   "path": "grain.mode",
-   "label": "Grain",
-   "type": "enum",
-   "default": "hold",
+   "owner": "style:fill",
+   "path": "sprite",
+   "label": "Sprite",
+   "type": "assetRef",
+   "default": "soft",
    "keyable": false,
    "options": [
     {
-     "value": "hold",
-     "label": "Hold"
+     "value": "soft",
+     "label": "Soft"
     },
     {
-     "value": "flow",
-     "label": "Flow"
+     "value": "hard",
+     "label": "Hard"
     },
     {
-     "value": "boil",
-     "label": "Boil"
-    },
-    {
-     "value": "loop",
-     "label": "Loop"
+     "value": "square",
+     "label": "Square"
     }
    ],
-   "group": "Grain"
+   "group": "Particles"
+  },
+  {
+   "owner": "style:particles",
+   "path": "alongJitter",
+   "label": "Along-line jitter",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "min": 0,
+   "softMax": 20,
+   "unit": "units",
+   "group": "Cross-section"
   },
   {
    "owner": "style:ribbon",
-   "path": "pointsPerTile",
-   "label": "Points per tile",
+   "path": "tileLength",
+   "label": "Tile length",
    "type": "number",
-   "default": 1,
-   "keyable": false,
-   "min": 0.05,
-   "softMax": 32,
+   "default": 100,
+   "keyable": true,
+   "min": 0.1,
+   "softMax": 2000,
+   "unit": "units",
    "group": "Texture"
   },
   {
@@ -16799,26 +17818,50 @@
    "group": "Depth width / density"
   },
   {
+   "owner": "style:fill",
+   "path": "randomRotation",
+   "label": "Random rotation",
+   "type": "boolean",
+   "default": true,
+   "keyable": false,
+   "group": "Particles"
+  },
+  {
    "owner": "style:particles",
-   "path": "grain.amount",
-   "label": "Amount",
-   "type": "number",
-   "default": 1,
-   "keyable": true,
-   "min": 0,
-   "softMax": 4,
+   "path": "grain.mode",
+   "label": "Grain",
+   "type": "enum",
+   "default": "hold",
+   "keyable": false,
+   "options": [
+    {
+     "value": "hold",
+     "label": "Hold"
+    },
+    {
+     "value": "flow",
+     "label": "Flow"
+    },
+    {
+     "value": "boil",
+     "label": "Boil"
+    },
+    {
+     "value": "loop",
+     "label": "Loop"
+    }
+   ],
    "group": "Grain"
   },
   {
    "owner": "style:ribbon",
-   "path": "uOffset",
-   "label": "U offset",
+   "path": "tileScale",
+   "label": "Tile scale (width-relative)",
    "type": "number",
-   "default": 0,
+   "default": 1,
    "keyable": true,
-   "softMin": -10,
-   "softMax": 10,
-   "unit": "tiles",
+   "min": 0.01,
+   "softMax": 20,
    "group": "Texture"
   },
   {
@@ -16893,28 +17936,36 @@
    "group": "Depth width / density"
   },
   {
+   "owner": "style:fill",
+   "path": "maxDots",
+   "label": "Max dots",
+   "type": "int",
+   "default": 200000,
+   "keyable": false,
+   "min": 100,
+   "max": 2000000,
+   "group": "Particles"
+  },
+  {
    "owner": "style:particles",
-   "path": "grain.frequency",
-   "label": "Frequency",
+   "path": "grain.amount",
+   "label": "Amount",
    "type": "number",
-   "default": 0.05,
+   "default": 1,
    "keyable": true,
    "min": 0,
-   "softMax": 1,
-   "step": 0.005,
-   "unit": "/unit",
+   "softMax": 4,
    "group": "Grain"
   },
   {
    "owner": "style:ribbon",
-   "path": "uScroll",
-   "label": "Scroll speed",
+   "path": "pointsPerTile",
+   "label": "Points per tile",
    "type": "number",
-   "default": 0,
-   "keyable": true,
-   "softMin": -10,
-   "softMax": 10,
-   "unit": "tiles/s",
+   "default": 1,
+   "keyable": false,
+   "min": 0.05,
+   "softMax": 32,
    "group": "Texture"
   },
   {
@@ -16963,23 +18014,27 @@
   },
   {
    "owner": "style:particles",
-   "path": "grain.speed",
-   "label": "Speed",
+   "path": "grain.frequency",
+   "label": "Frequency",
    "type": "number",
-   "default": 1,
+   "default": 0.05,
    "keyable": true,
    "min": 0,
-   "softMax": 10,
-   "unit": "/s",
+   "softMax": 1,
+   "step": 0.005,
+   "unit": "/unit",
    "group": "Grain"
   },
   {
    "owner": "style:ribbon",
-   "path": "vMirror",
-   "label": "Mirror across",
-   "type": "boolean",
-   "default": false,
-   "keyable": false,
+   "path": "uOffset",
+   "label": "U offset",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "softMin": -10,
+   "softMax": 10,
+   "unit": "tiles",
    "group": "Texture"
   },
   {
@@ -17038,27 +18093,27 @@
   },
   {
    "owner": "style:particles",
-   "path": "grain.hold",
-   "label": "Hold frames",
-   "type": "int",
-   "default": 2,
-   "keyable": false,
-   "min": 1,
-   "max": 48,
+   "path": "grain.speed",
+   "label": "Speed",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": 0,
+   "softMax": 10,
+   "unit": "/s",
    "group": "Grain"
   },
   {
    "owner": "style:ribbon",
-   "path": "sliceStart",
-   "label": "Start cap slice",
+   "path": "uScroll",
+   "label": "Scroll speed",
    "type": "number",
    "default": 0,
-   "keyable": false,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "group": "Texture",
-   "description": "Fraction of the texture (along U) used once at the start."
+   "keyable": true,
+   "softMin": -10,
+   "softMax": 10,
+   "unit": "tiles/s",
+   "group": "Texture"
   },
   {
    "owner": "node:fluid",
@@ -17102,27 +18157,23 @@
   },
   {
    "owner": "style:particles",
-   "path": "grain.loopFrames",
-   "label": "Loop frames",
+   "path": "grain.hold",
+   "label": "Hold frames",
    "type": "int",
-   "default": 48,
+   "default": 2,
    "keyable": false,
-   "min": 2,
-   "max": 10000,
+   "min": 1,
+   "max": 48,
    "group": "Grain"
   },
   {
    "owner": "style:ribbon",
-   "path": "sliceEnd",
-   "label": "End cap slice",
-   "type": "number",
-   "default": 1,
+   "path": "vMirror",
+   "label": "Mirror across",
+   "type": "boolean",
+   "default": false,
    "keyable": false,
-   "min": 0,
-   "max": 1,
-   "step": 0.01,
-   "group": "Texture",
-   "description": "Texture U where the end cap region begins (1 = no end cap)."
+   "group": "Texture"
   },
   {
    "owner": "node:fluid",
@@ -17170,23 +18221,27 @@
   },
   {
    "owner": "style:particles",
-   "path": "grain.reroll",
-   "label": "Re-roll placement on boil",
-   "type": "boolean",
-   "default": true,
+   "path": "grain.loopFrames",
+   "label": "Loop frames",
+   "type": "int",
+   "default": 48,
    "keyable": false,
+   "min": 2,
+   "max": 10000,
    "group": "Grain"
   },
   {
    "owner": "style:ribbon",
-   "path": "flipbook.cols",
-   "label": "Flipbook columns",
-   "type": "int",
-   "default": 1,
+   "path": "sliceStart",
+   "label": "Start cap slice",
+   "type": "number",
+   "default": 0,
    "keyable": false,
-   "min": 1,
-   "max": 16,
-   "group": "Texture"
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "group": "Texture",
+   "description": "Fraction of the texture (along U) used once at the start."
   },
   {
    "owner": "node:fluid",
@@ -17236,33 +18291,25 @@
   },
   {
    "owner": "style:particles",
-   "path": "grain.space",
-   "label": "Noise space",
-   "type": "enum",
-   "default": "line",
+   "path": "grain.reroll",
+   "label": "Re-roll placement on boil",
+   "type": "boolean",
+   "default": true,
    "keyable": false,
-   "options": [
-    {
-     "value": "line",
-     "label": "Line (travels with it)"
-    },
-    {
-     "value": "world",
-     "label": "World (line moves through it)"
-    }
-   ],
    "group": "Grain"
   },
   {
    "owner": "style:ribbon",
-   "path": "flipbook.rows",
-   "label": "Flipbook rows",
-   "type": "int",
+   "path": "sliceEnd",
+   "label": "End cap slice",
+   "type": "number",
    "default": 1,
    "keyable": false,
-   "min": 1,
-   "max": 16,
-   "group": "Texture"
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "group": "Texture",
+   "description": "Texture U where the end cap region begins (1 = no end cap)."
   },
   {
    "owner": "node:fluid",
@@ -17313,25 +18360,32 @@
   },
   {
    "owner": "style:particles",
-   "path": "atlas.cols",
-   "label": "Atlas columns",
+   "path": "grain.space",
+   "label": "Noise space",
+   "type": "enum",
+   "default": "line",
+   "keyable": false,
+   "options": [
+    {
+     "value": "line",
+     "label": "Line (travels with it)"
+    },
+    {
+     "value": "world",
+     "label": "World (line moves through it)"
+    }
+   ],
+   "group": "Grain"
+  },
+  {
+   "owner": "style:ribbon",
+   "path": "flipbook.cols",
+   "label": "Flipbook columns",
    "type": "int",
    "default": 1,
    "keyable": false,
    "min": 1,
    "max": 16,
-   "group": "Shape"
-  },
-  {
-   "owner": "style:ribbon",
-   "path": "flipbook.fps",
-   "label": "Flipbook rate",
-   "type": "number",
-   "default": 12,
-   "keyable": true,
-   "min": 0,
-   "softMax": 60,
-   "unit": "frames/s",
    "group": "Texture"
   },
   {
@@ -17390,8 +18444,8 @@
   },
   {
    "owner": "style:particles",
-   "path": "atlas.rows",
-   "label": "Atlas rows",
+   "path": "atlas.cols",
+   "label": "Atlas columns",
    "type": "int",
    "default": 1,
    "keyable": false,
@@ -17401,21 +18455,13 @@
   },
   {
    "owner": "style:ribbon",
-   "path": "filter",
-   "label": "Filtering",
-   "type": "enum",
-   "default": "linear",
+   "path": "flipbook.rows",
+   "label": "Flipbook rows",
+   "type": "int",
+   "default": 1,
    "keyable": false,
-   "options": [
-    {
-     "value": "linear",
-     "label": "Linear + mipmaps"
-    },
-    {
-     "value": "nearest",
-     "label": "Nearest (crisp pixels)"
-    }
-   ],
+   "min": 1,
+   "max": 16,
    "group": "Texture"
   },
   {
@@ -17464,33 +18510,25 @@
   },
   {
    "owner": "style:particles",
-   "path": "atlas.mode",
-   "label": "Atlas cells",
-   "type": "enum",
-   "default": "random",
+   "path": "atlas.rows",
+   "label": "Atlas rows",
+   "type": "int",
+   "default": 1,
    "keyable": false,
-   "options": [
-    {
-     "value": "random",
-     "label": "Random per dot"
-    },
-    {
-     "value": "flipbook",
-     "label": "Flipbook"
-    }
-   ],
+   "min": 1,
+   "max": 16,
    "group": "Shape"
   },
   {
    "owner": "style:ribbon",
-   "path": "dashSoftness",
-   "label": "Dash end softness",
+   "path": "flipbook.fps",
+   "label": "Flipbook rate",
    "type": "number",
-   "default": 0,
+   "default": 12,
    "keyable": true,
    "min": 0,
-   "softMax": 50,
-   "unit": "units",
+   "softMax": 60,
+   "unit": "frames/s",
    "group": "Texture"
   },
   {
@@ -17550,23 +18588,40 @@
   },
   {
    "owner": "style:particles",
-   "path": "atlas.fps",
-   "label": "Flipbook rate",
-   "type": "number",
-   "default": 12,
-   "keyable": true,
-   "min": 0,
-   "softMax": 60,
-   "unit": "cells/s",
+   "path": "atlas.mode",
+   "label": "Atlas cells",
+   "type": "enum",
+   "default": "random",
+   "keyable": false,
+   "options": [
+    {
+     "value": "random",
+     "label": "Random per dot"
+    },
+    {
+     "value": "flipbook",
+     "label": "Flipbook"
+    }
+   ],
    "group": "Shape"
   },
   {
    "owner": "style:ribbon",
-   "path": "dashRestart",
-   "label": "Restart texture per dash",
-   "type": "boolean",
-   "default": false,
+   "path": "filter",
+   "label": "Filtering",
+   "type": "enum",
+   "default": "linear",
    "keyable": false,
+   "options": [
+    {
+     "value": "linear",
+     "label": "Linear + mipmaps"
+    },
+    {
+     "value": "nearest",
+     "label": "Nearest (crisp pixels)"
+    }
+   ],
    "group": "Texture"
   },
   {
@@ -17613,19 +18668,6 @@
    "description": "Distance from the render camera to the sharp plane, in units. 0 = the camera's own focus distance (the home plane, about 1575 units away in a default project). A surface's distance is its Depth in the Space panel."
   },
   {
-   "owner": "settings",
-   "path": "ribbon.detail",
-   "label": "Ribbon detail",
-   "type": "number",
-   "default": 1,
-   "keyable": true,
-   "min": 0.1,
-   "max": 4,
-   "step": 0.05,
-   "group": "Viewport",
-   "description": "Global tessellation multiplier: higher is smoother."
-  },
-  {
    "owner": "stroke",
    "path": "fluid.role",
    "label": "Fluid role",
@@ -17650,13 +18692,27 @@
   },
   {
    "owner": "style:particles",
-   "path": "sizeAcross",
-   "label": "Size across width",
-   "type": "curveRef",
-   "default": "",
-   "keyable": false,
-   "group": "Shape",
-   "description": "Dot size multiplier from the left edge (0) to the right edge (1)."
+   "path": "atlas.fps",
+   "label": "Flipbook rate",
+   "type": "number",
+   "default": 12,
+   "keyable": true,
+   "min": 0,
+   "softMax": 60,
+   "unit": "cells/s",
+   "group": "Shape"
+  },
+  {
+   "owner": "style:ribbon",
+   "path": "dashSoftness",
+   "label": "Dash end softness",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "min": 0,
+   "softMax": 50,
+   "unit": "units",
+   "group": "Texture"
   },
   {
    "owner": "node:force",
@@ -17723,22 +18779,22 @@
   },
   {
    "owner": "style:particles",
-   "path": "facing",
-   "label": "Facing",
-   "type": "enum",
-   "default": "camera",
+   "path": "sizeAcross",
+   "label": "Size across width",
+   "type": "curveRef",
+   "default": "",
    "keyable": false,
-   "options": [
-    {
-     "value": "camera",
-     "label": "Face camera"
-    },
-    {
-     "value": "surface",
-     "label": "Flat on surface"
-    }
-   ],
-   "group": "Shape"
+   "group": "Shape",
+   "description": "Dot size multiplier from the left edge (0) to the right edge (1)."
+  },
+  {
+   "owner": "style:ribbon",
+   "path": "dashRestart",
+   "label": "Restart texture per dash",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Texture"
   },
   {
    "owner": "node:force",
@@ -17791,6 +18847,19 @@
    "group": "Particle focus"
   },
   {
+   "owner": "settings",
+   "path": "ribbon.detail",
+   "label": "Ribbon detail",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": 0.1,
+   "max": 4,
+   "step": 0.05,
+   "group": "Viewport",
+   "description": "Global tessellation multiplier: higher is smoother."
+  },
+  {
    "owner": "stroke",
    "path": "fluid.source",
    "label": "Strength from",
@@ -17815,23 +18884,19 @@
   },
   {
    "owner": "style:particles",
-   "path": "rotation.mode",
-   "label": "Rotation",
+   "path": "facing",
+   "label": "Facing",
    "type": "enum",
-   "default": "fixed",
+   "default": "camera",
    "keyable": false,
    "options": [
     {
-     "value": "fixed",
-     "label": "Fixed angle"
+     "value": "camera",
+     "label": "Face camera"
     },
     {
-     "value": "random",
-     "label": "Random per dot"
-    },
-    {
-     "value": "aligned",
-     "label": "Aligned to line"
+     "value": "surface",
+     "label": "Flat on surface"
     }
    ],
    "group": "Shape"
@@ -17911,14 +18976,25 @@
   },
   {
    "owner": "style:particles",
-   "path": "rotation.angle",
-   "label": "Angle / offset",
-   "type": "number",
-   "default": 0,
-   "keyable": true,
-   "min": -360,
-   "max": 360,
-   "unit": "deg",
+   "path": "rotation.mode",
+   "label": "Rotation",
+   "type": "enum",
+   "default": "fixed",
+   "keyable": false,
+   "options": [
+    {
+     "value": "fixed",
+     "label": "Fixed angle"
+    },
+    {
+     "value": "random",
+     "label": "Random per dot"
+    },
+    {
+     "value": "aligned",
+     "label": "Aligned to line"
+    }
+   ],
    "group": "Shape"
   },
   {
@@ -17962,12 +19038,12 @@
   },
   {
    "owner": "style:particles",
-   "path": "rotation.random",
-   "label": "Random range",
+   "path": "rotation.angle",
+   "label": "Angle / offset",
    "type": "number",
-   "default": 360,
+   "default": 0,
    "keyable": true,
-   "min": 0,
+   "min": -360,
    "max": 360,
    "unit": "deg",
    "group": "Shape"
@@ -18005,13 +19081,14 @@
   },
   {
    "owner": "style:particles",
-   "path": "stretch.along",
-   "label": "Stretch along",
+   "path": "rotation.random",
+   "label": "Random range",
    "type": "number",
-   "default": 1,
+   "default": 360,
    "keyable": true,
-   "min": 0.05,
-   "softMax": 20,
+   "min": 0,
+   "max": 360,
+   "unit": "deg",
    "group": "Shape"
   },
   {
@@ -18050,8 +19127,8 @@
   },
   {
    "owner": "style:particles",
-   "path": "stretch.across",
-   "label": "Stretch across",
+   "path": "stretch.along",
+   "label": "Stretch along",
    "type": "number",
    "default": 1,
    "keyable": true,
@@ -18109,14 +19186,14 @@
   },
   {
    "owner": "style:particles",
-   "path": "satJitter",
-   "label": "Saturation jitter",
+   "path": "stretch.across",
+   "label": "Stretch across",
    "type": "number",
-   "default": 0,
+   "default": 1,
    "keyable": true,
-   "min": 0,
-   "max": 1,
-   "group": "Colour"
+   "min": 0.05,
+   "softMax": 20,
+   "group": "Shape"
   },
   {
    "owner": "node:force",
@@ -18168,8 +19245,8 @@
   },
   {
    "owner": "style:particles",
-   "path": "gradient.amount",
-   "label": "Gradient across width",
+   "path": "satJitter",
+   "label": "Saturation jitter",
    "type": "number",
    "default": 0,
    "keyable": true,
@@ -18212,16 +19289,13 @@
   },
   {
    "owner": "style:particles",
-   "path": "gradient.left",
-   "label": "Left edge colour",
-   "type": "color",
-   "default": [
-    1,
-    0.3,
-    0.1,
-    1
-   ],
+   "path": "gradient.amount",
+   "label": "Gradient across width",
+   "type": "number",
+   "default": 0,
    "keyable": true,
+   "min": 0,
+   "max": 1,
    "group": "Colour"
   },
   {
@@ -18260,13 +19334,13 @@
   },
   {
    "owner": "style:particles",
-   "path": "gradient.right",
-   "label": "Right edge colour",
+   "path": "gradient.left",
+   "label": "Left edge colour",
    "type": "color",
    "default": [
-    0.1,
-    0.3,
     1,
+    0.3,
+    0.1,
     1
    ],
    "keyable": true,
@@ -18306,27 +19380,17 @@
   },
   {
    "owner": "style:particles",
-   "path": "cap",
-   "label": "Ends",
-   "type": "enum",
-   "default": "flat",
-   "keyable": false,
-   "options": [
-    {
-     "value": "round",
-     "label": "Round"
-    },
-    {
-     "value": "flat",
-     "label": "Flat (cut off)"
-    },
-    {
-     "value": "tapered",
-     "label": "Tapered point"
-    }
+   "path": "gradient.right",
+   "label": "Right edge colour",
+   "type": "color",
+   "default": [
+    0.1,
+    0.3,
+    1,
+    1
    ],
-   "group": "Ends and corners",
-   "description": "Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes."
+   "keyable": true,
+   "group": "Colour"
   },
   {
    "owner": "node:force",
@@ -18363,10 +19427,10 @@
   },
   {
    "owner": "style:particles",
-   "path": "join",
-   "label": "Corners",
+   "path": "cap",
+   "label": "Ends",
    "type": "enum",
-   "default": "sharp",
+   "default": "flat",
    "keyable": false,
    "options": [
     {
@@ -18374,12 +19438,16 @@
      "label": "Round"
     },
     {
-     "value": "sharp",
-     "label": "Sharp (notched)"
+     "value": "flat",
+     "label": "Flat (cut off)"
+    },
+    {
+     "value": "tapered",
+     "label": "Tapered point"
     }
    ],
    "group": "Ends and corners",
-   "description": "Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it."
+   "description": "Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes."
   },
   {
    "owner": "node:force",
@@ -18417,22 +19485,23 @@
   },
   {
    "owner": "style:particles",
-   "path": "dashCap",
-   "label": "Dash ends",
+   "path": "join",
+   "label": "Corners",
    "type": "enum",
-   "default": "flat",
+   "default": "sharp",
    "keyable": false,
    "options": [
     {
      "value": "round",
-     "label": "Like the ends"
+     "label": "Round"
     },
     {
-     "value": "flat",
-     "label": "Flat"
+     "value": "sharp",
+     "label": "Sharp (notched)"
     }
    ],
-   "group": "Ends and corners"
+   "group": "Ends and corners",
+   "description": "Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it."
   },
   {
    "owner": "layer",
@@ -18467,13 +19536,22 @@
   },
   {
    "owner": "style:particles",
-   "path": "conserveInk",
-   "label": "Conserve ink",
-   "type": "boolean",
-   "default": false,
+   "path": "dashCap",
+   "label": "Dash ends",
+   "type": "enum",
+   "default": "flat",
    "keyable": false,
-   "group": "Colour",
-   "description": "Lower opacity as dots scatter so total ink stays constant."
+   "options": [
+    {
+     "value": "round",
+     "label": "Like the ends"
+    },
+    {
+     "value": "flat",
+     "label": "Flat"
+    }
+   ],
+   "group": "Ends and corners"
   },
   {
    "owner": "look",
@@ -18512,6 +19590,16 @@
     }
    ],
    "group": "Echo"
+  },
+  {
+   "owner": "style:particles",
+   "path": "conserveInk",
+   "label": "Conserve ink",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Colour",
+   "description": "Lower opacity as dots scatter so total ink stays constant."
   },
   {
    "owner": "look",
@@ -19482,6 +20570,7 @@
   "\" and assign the copy to the selected strokes",
   "\" and assign the copy to the selected strokes` : `Copy \"$",
   "\" and use it for new strokes",
+  "\" changes every fill that uses it.",
   "\" d=\"",
   "\" fill=\"",
   "\" for new strokes",
@@ -19671,6 +20760,7 @@
   "). Link a folder to keep a file copy.",
   "). Right-click: drivers",
   ").color ?? (st as Record",
+  ").join(',')}",
   ").join(',')}}",
   ").replace(/^[ .]+|[ .]+$/g,",
   ").slice(0, 60) ||",
@@ -19679,7 +20769,9 @@
   "): BrushPreset",
   "): CaptureResult",
   "): Float32Array",
+  "): GraphCurve[]",
   "): Id",
+  "): Id | null",
   "): M4",
   "): PackageFiles",
   "): PaneId[]",
@@ -19692,6 +20784,7 @@
   "): Uint8Array | Uint16Array",
   "): boolean",
   "): number",
+  "): number[]",
   "): string",
   "): string[]",
   "): void",
@@ -19703,9 +20796,12 @@
   "+ Camera",
   "+ Cylinder",
   "+ Mirror",
+  "+ Particles",
   "+ Plane",
   "+ Radial",
+  "+ Solid",
   "+ Sphere",
+  "+ Texture",
   "+ Track",
   "+1",
   "+Keyed",
@@ -19750,6 +20846,7 @@
   ", opacity:",
   ", opt:",
   ", originals:",
+  ", outer: ArrayLike",
   ", prefix: string)",
   ", private ids: Id[], readonly mergeKey?: string)",
   ", res: FitResult)",
@@ -19781,8 +20878,10 @@
   ". Shift-click: remove their keys on this frame (one undo step)",
   ". Strokes are outlines of their variable width. -->",
   "../../core/nodes/meshSurface.node",
+  "../../core/simpleMode",
   "../../core/tween/shapeKeys",
   "../../curves/arcLength",
+  "../../curves/fillTriangulate",
   "../../curves/nurbsStroke",
   "../../curves/tweenTiming",
   "../../engine/bake/bakeStroke",
@@ -19828,11 +20927,13 @@
   "../effects/StatusBadge",
   "../engine/bake/bakeStroke",
   "../engine/frameCamera",
+  "../fill/brushFill",
   "../fluid/FluidPanel",
   "../forces/brushBind",
   "../forge/exposeOps",
   "../forge/liveLink",
   "../frames/TimelinePanel",
+  "../frames/clipContext",
   "../frames/framesState",
   "../frames/timeView",
   "../frames/timelineCommand",
@@ -19863,6 +20964,8 @@
   "../shell/StatusStrip",
   "../shell/ToolStrip",
   "../shell/Viewport",
+  "../simple/SimpleModeBadge",
+  "../simple/simpleMode",
   "../state/editorStore",
   "../tools/tweenPairs.tool",
   "../tween/framesDecor",
@@ -19902,6 +21005,7 @@
   "./audioState",
   "./autoRelock",
   "./brushSize",
+  "./curveData",
   "./drawingState",
   "./editState",
   "./editorStore",
@@ -19931,6 +21035,7 @@
   "./selectionGizmo",
   "./setTransforms",
   "./shapeKeys",
+  "./simpleMode",
   "./symOps",
   "./timeRuler",
   "./timeView",
@@ -19973,6 +21078,8 @@
   "0 = through the pivot",
   "0 ?",
   "0 ? (",
+  "0 ? i - 1 : undefined, v1: i, v2: i + 1, v3: i + 2",
+  "0 ? keys[i - 1].t : undefined, t1: k1.t, t2: k2.t, t3: i + 2",
   "0 keeps the current count",
   "0 to 1",
   "0)",
@@ -19991,10 +21098,12 @@
   "1 ? ` on $",
   "1 ? ` · $",
   "1 ? `$",
+  "1 ? `Add $",
   "1 ? `Cut $",
   "1 ? `Delete $",
   "1 ? `Duplicate $",
   "1 ? `Paste $",
+  "1 ? `Remove $",
   "1 ? `s ($",
   "1)",
   "1/2: draw a few strokes in the pad pressing as LIGHTLY as you normally would.",
@@ -20100,9 +21209,11 @@
   "A new Look with default settings, used for new strokes",
   "A project keeps at least one layer",
   "A quarter second late",
+  "A shape key has no value: move it in time, change its type",
   "AI helper prompt copied. Paste it into your assistant with the help file.",
   "About",
   "About Particle Drawing",
+  "Above the outline",
   "Accumulates in",
   "Accumulation",
   "Accumulation passes",
@@ -20118,7 +21229,10 @@
   "Add a key at the playhead on every shown curve",
   "Add a marker here (double-click the ruler too). Shift-click: remove marker here",
   "Add a second drawing on this layer (some frames later) to see in-betweens.",
+  "Add a solid fill style on top",
   "Add a symmetry frame node at the surface centre and select it (move it with the W/E/R tools)",
+  "Add an image texture fill style on top",
+  "Add as hole",
   "Add at the centre of the active surface (local to a selected group or surface)",
   "Add constraint",
   "Add demo strokes",
@@ -20126,9 +21240,12 @@
   "Add driver…",
   "Add echo",
   "Add echo to selected strokes",
+  "Add fill",
+  "Add fill style",
   "Add fluid",
   "Add fluid around selection",
   "Add fluid to plane",
+  "Add hole to fill",
   "Add ink colour to swatches",
   "Add marker",
   "Add marker…",
@@ -20136,11 +21253,16 @@
   "Add morph target: select the morphing stroke first",
   "Add noise",
   "Add noise (amplitude)",
+  "Add scattered particles on top",
+  "Add selection to fill as hole",
   "Add strokes",
   "Add style",
   "Add style…",
   "Add swatch",
   "Add the ink colour to the project swatches",
+  "Add the selected strokes to the selected fill (or the fill of a selected outline) - Alt+H",
+  "Add to fill: nothing new to add",
+  "Add to fill: select one fill (or one of its outlines) and the strokes to add",
   "Add to plane",
   "Add to selection",
   "Adds to the held drawing",
@@ -20178,9 +21300,11 @@
   "Alt+B",
   "Alt+C",
   "Alt+D",
+  "Alt+H",
   "Alt+I",
   "Alt+K",
   "Alt+K cycles. Custom speeds: Tween panel.",
+  "Alt+M",
   "Alt+N",
   "Alt+O",
   "Alt+P",
@@ -20269,6 +21393,7 @@
   "BVH build",
   "Back",
   "Back steps (on / opacity %, double-click resets)",
+  "Back to no move, no rotation, scale 1 (keyed: at this frame, like any keyed edit)",
   "Back to shot",
   "Back to shot (follow cuts)",
   "Back to the library version",
@@ -20313,6 +21438,7 @@
   "Before the first key",
   "Before…",
   "Behind",
+  "Below the outline",
   "Bezier",
   "Bias",
   "Bind To...",
@@ -20359,6 +21485,7 @@
   "Brush width in units. [ / ] make it smaller / larger (about 10% per press, hold to repeat).",
   "Brushes",
   "Brushes keep saving in this browser meanwhile and are written to the folder when it is back.",
+  "Bucket fill",
   "Buffer reference out of range (buffer",
   "Buffer: snapshot the shown curves",
   "Built into the app (not stored)",
@@ -20497,6 +21624,7 @@
   "Ctrl+Shift+=",
   "Ctrl+Shift+A",
   "Ctrl+Shift+D",
+  "Ctrl+Shift+F",
   "Ctrl+Shift+G",
   "Ctrl+Shift+L",
   "Ctrl+Shift+S",
@@ -20562,6 +21690,7 @@
   "Delete stroke",
   "Delete strokes",
   "Delete the selected clips (Delete)",
+  "Delete the selected fill (its outlines stay)",
   "Delete this key",
   "Delete track",
   "Deleted \"",
@@ -20687,6 +21816,7 @@
   "Edit tangent",
   "Edit width",
   "Edit-point mode (drag the line)",
+  "Editing \"",
   "Edit…",
   "Effect fade",
   "Effect range",
@@ -20715,6 +21845,7 @@
   "Every",
   "Every 2nd",
   "Every 3rd",
+  "Every stroke the brush draws gets its own fill (closed by a straight line between its ends)",
   "Everything below (and this layer)",
   "Exact conversion",
   "Exit",
@@ -20767,10 +21898,25 @@
   "Files",
   "Files go to",
   "Fill",
+  "Fill Look",
+  "Fill new brush strokes as I draw",
+  "Fill new stroke",
+  "Fill particles",
+  "Fill selection",
+  "Fill selection: select one or more strokes first",
+  "Fill style",
+  "Fill texture",
+  "Fill tool",
+  "Fill tool leaves enclosed strokes empty",
+  "Fill:",
+  "Fill: click inside a closed stroke (open strokes close with a straight line)",
   "Fill: estimated dot area / screen area per pass (overdraw is the real cost). GPU: last frame, submit to done.",
+  "Filled",
+  "Filled with",
   "Filter commands or keys",
   "Filter properties",
   "Finish",
+  "First fill Look (",
   "First frame / in mark",
   "First frame / in mark (Home)",
   "First step",
@@ -20846,6 +21992,7 @@
   "From strokes",
   "From stroke…",
   "Front",
+  "G",
   "GPU",
   "Gain",
   "Gate",
@@ -20853,6 +22000,7 @@
   "Give the Forge node a number pin that sets this property (Forge panel lists them)",
   "Give the selected strokes the Look used for new strokes (\"",
   "Give the selected strokes their own copy of their Look, so editing it no longer changes other strokes",
+  "Give this fill its own new Look",
   "Global",
   "Global (whole scene)",
   "Go to this key",
@@ -20910,6 +22058,7 @@
   "Hold shorter",
   "Hold shorter (Alt+Shift+Left)",
   "Hold: keeps this pose until the next key",
+  "Hole / contour",
   "Home",
   "Hue",
   "Hue shift",
@@ -21075,6 +22224,7 @@
   "Look",
   "Look at",
   "Look for the helper again",
+  "Look given to new fills; colour = the current ink colour",
   "Look through next camera",
   "Look through previous camera",
   "Look through selected camera",
@@ -21185,6 +22335,7 @@
   "Needs the File System Access API",
   "Negative side",
   "New",
+  "New \"Fill\" Look",
   "New 256x256",
   "New Look",
   "New audio track",
@@ -21196,17 +22347,22 @@
   "New drawing, 1 frame (TVPaint)",
   "New drawing, held to the next",
   "New empty audio track",
+  "New fill Look",
+  "New fills (Fill tool G)",
   "New frame",
   "New group",
   "New layer",
   "New page depth",
+  "New particle Look",
   "New persistent layer",
   "New persistent layer (one drawing for the whole project, for keyed strokes)",
   "New plane surface",
   "New render camera",
+  "New solid Look",
   "New sphere surface",
   "New strokes",
   "New symmetry frame",
+  "New texture Look",
   "New vector field",
   "New version",
   "Next",
@@ -21215,6 +22371,7 @@
   "Next frame",
   "Next frame (Right)",
   "Next library brush",
+  "No Look: a plain solid fill in the fill colour.",
   "No Looks in this project.",
   "No WebGPU engine (the viewport could not start WebGPU)",
   "No active Look",
@@ -21232,6 +22389,7 @@
   "No model file (",
   "No models yet. Import a .glb / .gltf / .obj, or drop one onto the viewport, then draw on it.",
   "No options for this tool.",
+  "No outlines: the fill draws nothing.",
   "No output folder chosen",
   "No output folder chosen: the frames download as a ZIP",
   "No paths found in",
@@ -21282,6 +22440,7 @@
   "On:",
   "Once",
   "One after another",
+  "One fill from every selected stroke (inner outlines become holes) - Ctrl+Shift+F",
   "One per frame after A's drawing",
   "One wedge only",
   "Onion",
@@ -21314,8 +22473,10 @@
   "Out",
   "Out mark",
   "Out mark follows the end",
+  "Outline",
   "Outliner",
   "Outliner order",
+  "Outlines",
   "Output",
   "Output folder / job name ('' = project name)",
   "Outward",
@@ -21323,6 +22484,7 @@
   "Overscan",
   "Overwrite the library brush with the current settings",
   "Overwrite with the current brush settings and Look",
+  "Own Look",
   "P",
   "P2, anchor: P2 | null, prev: P2 | null, maxPx: number): void",
   "PNG 16-bit RGBA",
@@ -21510,6 +22672,7 @@
   "Rebuild channel curves from the raw recording with the current brush (manual channel edits are kept as an offset on top)",
   "Recent",
   "Recolour",
+  "Recolour fill",
   "Rectangle",
   "Red",
   "Redo",
@@ -21542,7 +22705,12 @@
   "Remove echo",
   "Remove effect",
   "Remove expression",
+  "Remove fill",
+  "Remove fill style",
+  "Remove fill: select a fill or one of its outlines",
   "Remove from Forge pins",
+  "Remove from fill",
+  "Remove from fill: select a fill outline (and its fill to pick one fill)",
   "Remove key",
   "Remove marker",
   "Remove shape keys",
@@ -21552,6 +22720,7 @@
   "Remove the timing curve (straight progress)",
   "Remove the tween (key drawings stay)",
   "Remove this driver",
+  "Remove this fill style from the Look",
   "Remove this pin",
   "Remove this property's number pin from the Forge node",
   "Remove transform tracks",
@@ -21694,6 +22863,7 @@
   "Select",
   "Select A then B (or only A, then click B): A morphs into B with a keyable Morph value (Ctrl+Alt+M)",
   "Select a camera first (outliner or viewport)",
+  "Select a fill (click inside it) to edit it. With the Fill tool (G), click inside a closed stroke to fill it.",
   "Select a point to cut at (point level).",
   "Select a smear stroke to edit or bake it.",
   "Select a stroke or a node (click its locator in the work view) to edit its transform.",
@@ -21718,6 +22888,7 @@
   "Selected strokes",
   "Selected strokes (",
   "Selected strokes comb the field along their direction",
+  "Selected:",
   "Selection",
   "Selection sets",
   "Send document changes to Forge nodes in other tabs of this origin (BroadcastChannel 'particle-drawing')",
@@ -21744,6 +22915,9 @@
   "Shake",
   "Shape",
   "Shape key",
+  "Shape key type (mixed)",
+  "Shape key type:",
+  "Shape key:",
   "Shape keys",
   "Shape keys include the per-line channel curves (width, opacity...), base colour and dot width",
   "Shape timing",
@@ -21783,6 +22957,12 @@
   "Sideways",
   "Signal",
   "Similar:",
+  "Simple mode",
+  "Simple mode (animation only)",
+  "Simple mode off",
+  "Simple mode off: every feature is back.",
+  "Simple mode on",
+  "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
   "Simplify",
   "Simplify (tolerance)",
   "Simulate frames",
@@ -21874,6 +23054,7 @@
   "Stroke, group, layer or Look ids, comma separated",
   "Strokes",
   "Strokes drawn now leave no ink: a pure force gesture",
+  "Strokes inside the clicked outline become holes",
   "Strokes on its plane",
   "Strokes with different Looks",
   "Strokes without a partner in the other key",
@@ -21914,6 +23095,8 @@
   "Tags (comma separated)",
   "Tags…",
   "Take selected strokes out of their group",
+  "Take the selected strokes out of their fill",
+  "Take this stroke out of the fill",
   "Tangents of selected keys",
   "Tangents:",
   "Tangent…",
@@ -21939,10 +23122,12 @@
   "The pen's eraser end erases with these settings while the brush is active.",
   "The project has no fields",
   "The source pages are in docs/help/. Rebuild with: npm run help:build",
+  "The transform is keyed: remove its keys first (freezing would bake one frame into every frame)",
   "Then click a stroke with the Force tool",
   "There is no audible audio (or it is still decoding).",
   "These strokes are in a drawing shown on frames",
   "Thirds",
+  "This Look has no fill style: fills using it draw a plain solid fill.",
   "This browser cannot encode video (no WebCodecs). Use Chrome or Edge, or render frames.",
   "This browser cannot write to folders.",
   "This browser saves by download.",
@@ -22017,6 +23202,7 @@
   "Two-finger navigation",
   "Twt",
   "Type",
+  "Type of the selected shape keys (Smooth, Linear, Flat, Hold, Custom), as in the Edit panel's Shape keys section",
   "U",
   "UHD 3840×2160",
   "USD (.usda)",
@@ -22184,7 +23370,6 @@
   "`, kind: 'drawing', label: `Drawing @ $",
   "`, kind: 'effects', depth: 1, label: `Effects reaching this stroke ($",
   "`, kind: 'tool', label: `$",
-  "`, label: `Add $",
   "`, label: `Library brush $",
   "`, label: `Work camera: $",
   "`, menu: 'Forces', group: i",
@@ -22194,6 +23379,7 @@
   "`t2:$",
   "a",
   "aac",
+  "above",
   "absolute",
   "across",
   "action",
@@ -22337,6 +23523,7 @@
   "case 'editPoint':",
   "case 'handle':",
   "case 'width':",
+  "cells",
   "center",
   "centre",
   "change",
@@ -22417,6 +23604,7 @@
   "deg",
   "delay",
   "delete",
+  "deleted stroke",
   "denied",
   "density",
   "depth",
@@ -22550,6 +23738,9 @@
   "file.saveVersion",
   "files)",
   "fill",
+  "fill.addHole",
+  "fill.removeFrom",
+  "fills",
   "findById",
   "fit",
   "fitEnd",
@@ -22683,6 +23874,9 @@
   "high444",
   "history",
   "hold",
+  "hole",
+  "hole$",
+  "holes to fill",
   "hsl(",
   "hue",
   "hueJitter",
@@ -22896,6 +24090,7 @@
   "objects",
   "objects selected.",
   "octaves",
+  "of copies)",
   "of segs)",
   "of this.items)",
   "off",
@@ -23293,6 +24488,7 @@
   "snd",
   "soft",
   "softBell",
+  "solid",
   "solo",
   "solver,",
   "solver, $",
@@ -23331,6 +24527,7 @@
   "stroke",
   "stroke$",
   "stroke(s) added",
+  "stroke(s) on another drawing were left out",
   "stroke(s) switch to the default Look. (Undo restores it.)",
   "stroke(s) use this Look",
   "stroke.applyColour",
@@ -23504,6 +24701,7 @@
   "view.resetRotation",
   "view.rotL",
   "view.rotR",
+  "view.simpleMode",
   "view.zoomIn",
   "view.zoomIn2",
   "view.zoomOut",
@@ -23566,6 +24764,7 @@
   "zoomValue",
   "zustand",
   "zz",
+  "{fillLook.name}",
   "{l.name}",
   "{lastDeleted.name}",
   "{project}_{camera}_{pass}.{frame:05}.{ext}",

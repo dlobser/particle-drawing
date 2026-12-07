@@ -63,9 +63,10 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Reset view rotation | `Shift+R` |  |  |
 | Reset view | `Ctrl+0` | `Ctrl+0` |  |
 | Draft viewport (fewer dots) | `Alt+Q` | `Alt+Q` |  |
+| Simple mode (animation only) | `Alt+M` | `Alt+M` |  |
 | Hide / show panels | `Tab` | `Tab` |  |
 | Reset panel layout (this workspace) |  |  |  |
-| Play / pause | `Alt+P` | `Alt+P` |  |
+| Play / pause | `Space` | `Space` |  |
 | Next frame | `.` | `.` |  |
 | Previous frame | `,` | `,` |  |
 | Layout: render camera only | `Alt+1` | `Alt+1` |  |
@@ -135,10 +136,15 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Pick ink colour from selected stroke |  |  |  |
 | Key shape |  |  |  |
 | Remove shape keys |  |  |  |
+| Fill selection | `Ctrl+Shift+F` | `Ctrl+Shift+F` |  |
 | Morph to… | `Ctrl+Alt+M` | `Ctrl+Alt+M` |  |
+| Add selection to fill as hole | `Alt+H` | `Alt+H` |  |
 | Add morph target |  |  |  |
+| Remove from fill |  |  |  |
 | Clear morph |  |  |  |
+| Remove fill |  |  |  |
 | Blend strokes… | `Ctrl+Alt+B` | `Ctrl+Alt+B` |  |
+| Fill tool |  |  |  |
 | Swap colours A/B | `X` | `X` | Draw, Edit |
 | Add ink colour to swatches |  |  | Draw, Edit |
 | Eraser mode: next | `Shift+K` | `Shift+K` | Draw, Edit |
@@ -205,9 +211,9 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 | Set on threes |  |  |  |
 | Reverse cells |  |  |  |
 | Stretch / retime cells… |  |  |  |
-| Copy cells |  |  |  |
-| Cut cells |  |  |  |
-| Paste cells at playhead |  |  |  |
+| Copy cells | `Ctrl+C` | `Ctrl+C` |  |
+| Cut cells | `Ctrl+X` | `Ctrl+X` |  |
+| Paste cells at playhead | `Ctrl+V` | `Ctrl+V` |  |
 | New layer |  |  |  |
 | New persistent layer |  |  |  |
 | Duplicate layer |  |  |  |

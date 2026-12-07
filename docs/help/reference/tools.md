@@ -11,6 +11,7 @@ The tool strip on the left of the window. Hover a tool button to see its name. K
 | [Smear](#tool-smear) | ☝ | `J` | `J` | all |
 | [Shapes (line, arc, ellipse, rectangle)](#tool-shape) | ▭ | `U` | `U` | Draw, Edit |
 | [Eyedropper](#tool-eyedropper) | ⊙ | `I` | `I` | Draw, Edit |
+| [Fill](#tool-fill) | ▰ | `G` | `G` | Draw, Edit, Animate |
 | [Select stroke](#tool-select) | ➤ | `V` | `V` | all |
 | [Select only](#tool-pick) | ↖ | `Q` | `Q` | all |
 | [Edit strokes and points (F8 toggles point level)](#tool-edit) | ⌖ | `T` | `T` | all |
@@ -63,6 +64,12 @@ Line, arc, ellipse and rectangle helpers that make ordinary strokes. Drag corner
 Key: Draw `I`, Edit / Animate / Render `I`. Shown in: Draw, Edit.
 
 Click or drag to set the ink colour from the rendered view. Ctrl+click takes the picked stroke's stored colour instead.
+
+<a id="tool-fill"></a>
+
+## Fill
+
+Key: Draw `G`, Edit / Animate / Render `G`. Shown in: Draw, Edit, Animate.
 
 <a id="tool-select"></a>
 

@@ -17,6 +17,7 @@ Under each panel, "Labelled controls" lists the labels and hover tooltips found 
 | [Tool](#panel-toolOptions) | right dock (tabs) | Draw, Edit |
 | [Look](#panel-look) | right dock (tabs) | all |
 | [Outliner](#panel-outliner) | right dock (tabs) | Draw, Edit, Animate |
+| [Fill](#panel-fill) | right dock (tabs) | Draw, Edit, Animate |
 | [Quality](#panel-quality) | right dock (tabs) | all |
 | [Inspector](#panel-inspector) | right dock (tabs) | all |
 | [Line Curves](#panel-lineCurves) | bottom dock (tabs) | Draw, Edit |
@@ -246,6 +247,20 @@ Everything in the scene as a tree: layers, drawings, strokes, groups, surfaces, 
 Labelled controls (label: tooltip):
 
 - **Isolate**: Isolate selection (hide everything else); click again to show all
+
+<a id="panel-fill"></a>
+
+## Fill
+
+*right dock (tabs); workspaces: Draw, Edit, Animate.*
+
+Labelled controls (label: tooltip):
+
+- **Fill Look**: Look given to new fills; colour = the current ink colour
+- **Draw**
+- **Fill tool leaves enclosed strokes empty**: Strokes inside the clicked outline become holes
+- **Fill new brush strokes as I draw**: Every stroke the brush draws gets its own fill (closed by a straight line between its ends)
+- **Fill Look**
 
 <a id="panel-quality"></a>
 

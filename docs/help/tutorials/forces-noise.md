@@ -11,7 +11,7 @@ Add a Noise force so your drawn lines drift and boil, control how fast and how f
 1. Draw three or four strokes. Keep the Timeline at frame 0.
 2. Choose [[menu:Forces > Add Noise]]. You can also open the [[panel:Forces]] tab (in [[ws:Draw]], [[ws:Edit]] and [[ws:Animate]]), pick [[ui:Noise]] in the type list at the top and click [[panel:Forces > Add]].
    *You should see:* "Noise" in the force list with [[ui:Global]] next to it, and the force's settings below. Nothing moves yet at frame 0 (see step 6).
-3. Press [[key:Alt+P]] to play.
+3. Press [[key:Space]] to play.
    *You should see:* over the first second the lines bend away from where you drew them, then keep drifting slowly.
 
 ### Make it move the way you want

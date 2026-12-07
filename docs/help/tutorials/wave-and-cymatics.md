@@ -11,7 +11,7 @@ Send ripples through your lines with a Wave force, and gather particle dots into
 1. Draw several long strokes across the middle of the frame.
 2. Choose [[menu:Forces > Add Wave]]. The force is placed at the centre of the active surface and selected. Its settings show in the [[panel:Forces]] tab (in [[ws:Draw]], [[ws:Edit]] and [[ws:Animate]]).
    *You should see:* the lines ripple in rings around the frame centre, but they do not move when you play. A new Wave has [[prop:Speed]] 0.
-3. Set [[prop:Speed]] to 1 and press [[key:Alt+P]].
+3. Set [[prop:Speed]] to 1 and press [[key:Space]].
    *You should see:* the rings travel outward. Speed is in waves per second; a negative value makes them travel inward.
 4. Adjust the shape. Starting values of a new Wave:
    - [[prop:Strength]] 12: how far the line moves at a crest, in scene units.

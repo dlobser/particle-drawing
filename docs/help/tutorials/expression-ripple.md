@@ -19,7 +19,7 @@ You will make a stroke's width swell and thin in waves that travel along the lin
    ```
    and press Enter.
    *You should see:* the line now has bumps along its length. If the text turns into a red message instead, check the brackets against the line above.
-7. Press [[key:Alt+P]] ([[menu:View > Play / pause]]).
+7. Press [[key:Space]] ([[menu:View > Play / pause]]).
    *You should see:* the bumps slide along the stroke while it plays.
 8. Change the numbers and press Enter each time:
    - `0.3` is how deep the ripple is (0.3 = 30 % thicker and thinner).

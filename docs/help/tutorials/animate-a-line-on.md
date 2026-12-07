@@ -18,7 +18,7 @@ Draw one line and make it draw itself over a second of animation with Animate On
 8. Leave the drop-down in the box on [[ui:Extend the drawing's exposure to frame]] … (it names the last frame of the animation). This is the default, and the dialog remembers your last choice.
 9. Click [[ui:Apply]].
    *You should see:* the cell on frame 0 now has a lighter hold bar running to the end of the animation. Changing the exposure and writing the keys is one undo step.
-10. Press [[key:Alt+P]] ([[menu:View > Play / pause]]) to play.
+10. Press [[key:Space]] ([[menu:View > Play / pause]]) to play.
     *You should see:* the line draws itself from its first point to its last over 24 frames, then stays.
 
 ### Variation: put the line on a persistent layer instead

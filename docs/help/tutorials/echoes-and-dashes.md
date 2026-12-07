@@ -17,7 +17,7 @@ You will give a moving stroke a trail of fading copies (an echo), turn the copie
    - [[prop:Time offset]] 4 frames: copy 1 shows the stroke as it was 4 frames ago, copy 2 as it was 8 frames ago, and so on.
    - [[prop:Opacity over copies]]: a curve from the first copy (left) to the last (right); it starts at 1 and falls to 0.25.
    - [[prop:Order]]: Behind or In front of the original.
-5. Play ([[key:Alt+P]]) and change [[prop:Time offset]] and [[prop:Copies]].
+5. Play ([[key:Space]]) and change [[prop:Time offset]] and [[prop:Copies]].
    *You should see:* a longer or shorter trail.
 6. For a stroke that does not move, spread the copies yourself with [[prop:Move]], [[prop:Rotate]] and [[prop:Scale]]: each copy gets them once more than the copy before (copy 3 is moved three times). A [[prop:Rotate]] of 15 with a [[prop:Scale]] of 0.9 makes a spiral of shrinking copies.
 7. Other settings: [[prop:Draw-on offset]] makes each copy draw on a little behind the one before; [[prop:Force steps]] applies the forces on the stroke more times to each further copy ([[prop:Forces (ids)]] empty means all forces that bend the stroke); the curves [[prop:Width over copies]], [[prop:Hue shift over copies (°)]], [[prop:Brightness over copies]], [[prop:Scatter over copies]] and [[prop:Density over copies]] change the copies from first to last.

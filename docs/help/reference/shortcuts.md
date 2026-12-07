@@ -42,11 +42,13 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
+| `Alt+M` | Simple mode (animation only) | View menu |
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
-| `Alt+P` | Play / pause | View menu |
+| `Alt+P` | Play / pause | key only |
 | `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
 | `Alt+Shift+ArrowRight` | Hold longer | Animate menu |
@@ -73,6 +75,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Alt+M` | Morph to… | Stroke menu |
 | `Ctrl+Alt+N` | New | File menu |
 | `Ctrl+Alt+S` | Save As New Version (_v002) | File menu |
+| `Ctrl+C` | Copy cells | Animate menu |
 | `Ctrl+C` | Copy strokes | Edit menu |
 | `Ctrl+D` | Duplicate strokes | Edit menu |
 | `Ctrl+G` | Group selected | Scene menu |
@@ -84,11 +87,14 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+=` | Manipulator: bigger | View menu |
 | `Ctrl+Shift+A` | Select all points | Select menu |
 | `Ctrl+Shift+D` | Animate On… | Animate menu |
+| `Ctrl+Shift+F` | Fill selection | Stroke menu |
 | `Ctrl+Shift+G` | Group selection | Select menu |
 | `Ctrl+Shift+L` | Lock / unlock render camera | View menu |
 | `Ctrl+Shift+S` | Save As… (.pdraw package or .pdraw.json) | File menu |
 | `Ctrl+Shift+Z` | Redo | Edit menu |
+| `Ctrl+V` | Paste cells at playhead | Animate menu |
 | `Ctrl+V` | Paste strokes (active layer, this frame) | Edit menu |
+| `Ctrl+X` | Cut cells | Animate menu |
 | `Ctrl+X` | Cut strokes | Edit menu |
 | `Ctrl+Y` | Redo | key only |
 | `Ctrl+Z` | Undo | Edit menu |
@@ -100,6 +106,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `F` | Frame selection | View menu |
 | `F1` | Help | Help menu |
 | `F8` | Toggle stroke / point level | Select menu |
+| `G` | Fill tool | tool strip (only in Draw, Edit, Animate) |
 | `H` | Flip view horizontally | View menu |
 | `Home` | First frame / in mark | Animate menu |
 | `I` | Eyedropper tool | tool strip (only in Draw, Edit) |
@@ -119,6 +126,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Shift+R` | Reset view rotation | View menu |
 | `Shift+S` | Live symmetry on / off | Stroke menu |
 | `Shift+V` | Field paint tool | tool strip |
+| `Space` | Play / pause | View menu |
 | `T` | Edit strokes and points (F8 toggles point level) tool | tool strip |
 | `Tab` | Hide / show panels | View menu |
 | `U` | Shapes (line, arc, ellipse, rectangle) tool | tool strip (only in Draw, Edit) |
@@ -156,11 +164,13 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
+| `Alt+M` | Simple mode (animation only) | View menu |
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
-| `Alt+P` | Play / pause | View menu |
+| `Alt+P` | Play / pause | key only |
 | `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+S` | Key shape | Animate menu (only in Animate, Edit) |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
@@ -186,6 +196,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Alt+M` | Morph to… | Stroke menu |
 | `Ctrl+Alt+N` | New | File menu |
 | `Ctrl+Alt+S` | Save As New Version (_v002) | File menu |
+| `Ctrl+C` | Copy cells | Animate menu |
 | `Ctrl+C` | Copy strokes | Edit menu |
 | `Ctrl+D` | Duplicate strokes | Edit menu |
 | `Ctrl+G` | Group selected | Scene menu |
@@ -197,11 +208,14 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+=` | Manipulator: bigger | View menu |
 | `Ctrl+Shift+A` | Select all points | Select menu |
 | `Ctrl+Shift+D` | Animate On… | Animate menu |
+| `Ctrl+Shift+F` | Fill selection | Stroke menu |
 | `Ctrl+Shift+G` | Group selection | Select menu |
 | `Ctrl+Shift+L` | Lock / unlock render camera | View menu |
 | `Ctrl+Shift+S` | Save As… (.pdraw package or .pdraw.json) | File menu |
 | `Ctrl+Shift+Z` | Redo | Edit menu |
+| `Ctrl+V` | Paste cells at playhead | Animate menu |
 | `Ctrl+V` | Paste strokes (active layer, this frame) | Edit menu |
+| `Ctrl+X` | Cut cells | Animate menu |
 | `Ctrl+X` | Cut strokes | Edit menu |
 | `Ctrl+Y` | Redo | key only |
 | `Ctrl+Z` | Undo | Edit menu |
@@ -213,6 +227,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `F` | Frame selection | View menu |
 | `F1` | Help | Help menu |
 | `F8` | Toggle stroke / point level | Select menu |
+| `G` | Fill tool | tool strip (only in Draw, Edit, Animate) |
 | `H` | Pan view tool | tool strip |
 | `Home` | First frame / in mark | Animate menu |
 | `I` | Eyedropper tool | tool strip (only in Draw, Edit) |
@@ -236,6 +251,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Shift+S` | Live symmetry on / off | Stroke menu |
 | `Shift+V` | Field paint tool | tool strip |
 | `Shift+W` | Key position | Animate menu (only in Animate, Edit) |
+| `Space` | Play / pause | View menu |
 | `T` | Edit strokes and points (F8 toggles point level) tool | tool strip |
 | `Tab` | Hide / show panels | View menu |
 | `U` | Shapes (line, arc, ellipse, rectangle) tool | tool strip (only in Draw, Edit) |

@@ -1,6 +1,6 @@
 # Particle Drawing — complete help (one file)
 
-App version 0.1.0, commit 83bba42, built 2026-12-04.
+App version 0.1.0, commit 226fcd9, built 2026-12-07.
 
 ## Note for an AI assistant reading this file
 
@@ -28,6 +28,7 @@ How to answer questions from it:
   - [Tutorials](#page-tutorials-index)
   - [Animate a line on](#page-tutorials-animate-a-line-on)
   - [Frame-by-frame drawing with onion skin](#page-tutorials-frame-by-frame-onion-skin)
+  - [Simple mode: just animation](#page-tutorials-simple-mode)
   - [Tweening between drawings](#page-tutorials-tweening)
   - [Shape keys: keyframe the points of a line](#page-tutorials-shape-keys)
   - [Pressure and width](#page-tutorials-pressure-and-width)
@@ -35,6 +36,7 @@ How to answer questions from it:
   - [Select, move and transform](#page-tutorials-select-move-transform)
   - [Erasing](#page-tutorials-erasing)
   - [Symmetry](#page-tutorials-symmetry)
+  - [Fills](#page-tutorials-fills)
   - [Looks: how strokes are drawn](#page-tutorials-looks)
   - [The brush library](#page-tutorials-brush-library)
   - [Smear and the wet brush](#page-tutorials-smear-and-wet-brush)
@@ -351,6 +353,7 @@ If you are new, do the first three in order.
 ### Drawing and frame-by-frame animation
 - [Animate a line on](#page-tutorials-animate-a-line-on): draw a line, make it draw itself; why a one-frame drawing vanishes; holds; keyed layers.
 - [Frame-by-frame drawing with onion skin](#page-tutorials-frame-by-frame-onion-skin): drawings, holds, onion skin, flipping, playback.
+- [Simple mode: just animation](#page-tutorials-simple-mode): one switch (Alt+M) turns off forces, effects and tweens; nothing is deleted.
 - [Tweening between drawings](#page-tutorials-tweening): in-betweens between two drawings, per-key timing, the bouncing ball.
 - [Shape keys](#page-tutorials-shape-keys): keyframe the points of a line (Key shape, pending edits, auto key, partial keys).
 - [Pressure and width](#page-tutorials-pressure-and-width): dynamics, pen calibration, editing a line's width afterwards.
@@ -358,6 +361,7 @@ If you are new, do the first three in order.
 - [Select, move and transform](#page-tutorials-select-move-transform): which tool does what (V, Q, T, W, E, R, Y), points, soft selection.
 - [Erasing](#page-tutorials-erasing): whole, cut and soft eraser.
 - [Symmetry](#page-tutorials-symmetry): mirror, radial, stacked, making copies real.
+- [Fills](#page-tutorials-fills): fill shapes with colour, a texture or particles; holes; fills that follow their lines.
 
 ### How lines look
 - [Looks: how strokes are drawn](#page-tutorials-looks): make and assign Looks, per stroke and to many strokes.
@@ -404,7 +408,7 @@ Draw one line and make it draw itself over a second of animation with Animate On
 8. Leave the drop-down in the box on **Extend the drawing's exposure to frame** … (it names the last frame of the animation). This is the default, and the dialog remembers your last choice.
 9. Click **Apply**.
    *You should see:* the cell on frame 0 now has a lighter hold bar running to the end of the animation. Changing the exposure and writing the keys is one undo step.
-10. Press `Alt+P` (**View > Play / pause**) to play.
+10. Press `Space` (**View > Play / pause**) to play.
     *You should see:* the line draws itself from its first point to its last over 24 frames, then stays.
 
 #### Variation: put the line on a persistent layer instead
@@ -469,7 +473,7 @@ Draw a short frame-by-frame animation the TVPaint way: one drawing per cell, hol
 9. To leave a gap, put the playhead on a drawing and choose **Animate > Blank frame** (`Alt+B`). On a drawing's first frame it inserts one empty frame and pushes the rest later; inside a hold it ends the hold there and the empty part takes the rest of it.
 10. Set the onion skin. `O` turns it on and off (**Animate > Toggle onion skin**). `Alt+=` and `Alt+-` show one more or one fewer drawing back. Drawings ahead have no key: use **Animate > Onion skin: one more ahead** or the buttons with tooltips **More ahead** and **Fewer ahead**. The red number in the toolbar is the count back, the green one the count ahead (up to 10 each way).
 11. Mark the part you want to loop: put the playhead on the first frame and press `Alt+I` (**Animate > Set in mark**), then on the last frame press `Alt+O` (**Animate > Set out mark**). Turn on the **In–Out** button (tooltip **Play only between the in and out marks**).
-12. Press `Alt+P` to play and again to pause. `Alt+Shift+P` plays backwards.
+12. Press `Space` to play and again to pause. `Alt+Shift+P` plays backwards.
     *You should see:* the drawings play in a loop between the marks. With **In–Out** on, `Home` and `End` jump to the in and out marks.
 
 ### Why it works / what to know
@@ -478,6 +482,8 @@ Draw a short frame-by-frame animation the TVPaint way: one drawing per cell, hol
 - **New drawing on a drawing's first frame** inserts the new one-frame drawing after that drawing's hold and pushes later drawings. Inside a hold it cuts the hold and the new drawing takes the rest.
 - **Hold edits ripple**: **Animate > Hold longer**, hold-edge drags and Set on ones / twos / threes move every later drawing on the layer, like TVPaint exposure edits. If cells are selected they act on the selection, otherwise on the drawing under the playhead.
 - **Onion skin settings** (gear button): **First step** and **Last step** opacity (50% and 12.5% by default), tints (**Tint back / ahead**, red back and green ahead), **Step by** (**Drawings (skip holds)** by default, or Frames), **Scope** (**Current layer** by default, **Layers with onion on**, **All layers**), **Style** (**As rendered** or **Plain line**) and **Ghosts** (**Behind** or **In front**). Each step back or ahead can be switched off or given its own opacity. The half-circle button on a layer header (tooltip **Onion skin on this layer (scope: layers with onion on)**) only matters with the **Layers with onion on** scope.
+- **Copy a frame to another frame.** Click a cell in the timeline (or just stand on a frame with no lines selected), press `Ctrl+C` (**Animate > Copy cells**), move to another frame and press `Ctrl+V` (**Animate > Paste cells at playhead**). The whole drawing is pasted there: every line in it, with the keys on those lines (transform keys, shape keys, keyed settings) moved along. Pasting onto an existing drawing replaces it. `Ctrl+X` cuts. Drag-select several cells to copy a run of drawings. If you selected lines in the view last, the same keys copy and paste those lines instead (**Edit > Copy strokes**); paste gives you whichever you copied last.
+- **Play and stop** with `Space` (**View > Play / pause**). Holding Space and dragging still pans the view.
 - **Flipping** goes to the previous or next drawing start on the active layer (or on any layer when the active one has none). The toolbar buttons for it show the **Edit** keys in their tooltips (**Previous drawing (Alt+Left)**); in **Draw** the keys are the up and down arrows.
 - **Playback**: **Loop mode** in the toolbar is **Loop**, **Ping-pong** or **Once**. **RT** (on by default) drops frames to keep real time and plays sound; off, every frame is shown. The frame rate and frame count fields (**Frame rate**, **Frame count**) are next to them.
 - Onion skin, playback and the drawing rules are preferences kept in this browser, not in the file. The in and out marks are saved in the file.
@@ -496,6 +502,44 @@ Draw a short frame-by-frame animation the TVPaint way: one drawing per cell, hol
 - [Timeline panel](#page-reference-panels--panel-timeline)
 - [Menus reference](#page-reference-menus--menu-animate)
 - [Getting started](#page-getting-started)
+
+<a id="page-tutorials-simple-mode"></a>
+
+## Simple mode: just animation
+
+*Source: docs/help/tutorials/simple-mode.md*
+
+Switch off every dynamic feature at once and work like in a classic 2D animation package: draw frames, time them, key transforms and shapes, move cameras. Heavy scenes get fast again, and nothing is lost: switch it back off and every effect returns exactly as it was.
+
+**Workspace:** any · **Time:** ~2 min
+
+### Steps
+1. Choose **View > Simple mode (animation only)** or press `Alt+M`.
+   *You should see:* a check mark next to the menu item, a green **Simple mode** button at the left of the status strip, and a simpler interface: the Forces menu, the Forces, Fluid, Echo, Effects, Feedback trail, Drivers, Smear, Tween and Depth panels and the force, field paint, smear and tween pairs tools are gone.
+2. Draw and animate as usual: **Brush**, eraser, select and edit tools, Looks, layers, drawings and holds in the **Timeline**, onion skin, the **Dope sheet** and **Curves** tabs, transform keys, shape keys, property keys, cameras and audio playback all work.
+3. Play the animation (**View > Play / pause**).
+   *You should see:* every frame shows its own drawing; lines are fully drawn; nothing wobbles, trails or blurs, so playback stays fast and the image cache can keep still strokes as pictures.
+4. To get everything back, press `Alt+M` again, choose the menu item again, or click the **Simple mode** button in the status strip.
+   *You should see:* forces, echoes, tweens, draw-on and the other effects exactly as before, and all the menus and panels back.
+
+### Why it works / what to know
+- **What it turns off:** forces of every kind and vector fields, fluid, smear deformation and bleed, echo copies, feedback trails, drivers and expressions (including audio-driven values), in-betweens between drawings (tween), depth effects (fog, depth colour, focus blur), accumulation passes, motion blur and the progressive viewport, draw-on (Animate On, group reveal: lines show fully drawn), moving grain (Flow, Boil and Loop show as Hold) and scrolling ribbon textures.
+- **What it keeps:** drawings and holds, onion skin, Looks and brushes, the wet brush colour a line picked up, symmetry copies (they are part of the drawing), dashes, shape keys, keyed transforms, keyed properties and keyed cameras, morph targets, imported meshes, bakes and the image cache, audio playback, import and export.
+- **Nothing is deleted.** Forces, echoes, drivers, tween settings and draw-on keys stay in the file, untouched; they are only skipped while simple mode is on. The keymap editor and the help still list every command.
+- **It is saved with the file** (**Simple mode** in the project settings) and switching it is one undo step (**Edit > Undo**).
+- **Renders follow it.** A sequence or video rendered in simple mode looks like the viewport: one pass, no motion blur, no effects. Switch it off before the final render if you want the effects.
+- Shortcuts of hidden commands do nothing in simple mode (for example the tween key `Alt+T`). If a hidden tool was active, the **Brush** is selected.
+
+### If it doesn't work
+> - **An effect still shows** — it may be baked: echoes or tweens baked to drawings, or a smear baked to shape keys, are ordinary strokes and keys now. Undo the bake or delete the baked strokes.
+> - **The Forces menu or a panel I need is missing** — simple mode is on. Look for the **Simple mode** button in the status strip and click it.
+> - **My render has no motion blur** — simple mode turns it off for renders too. Press `Alt+M` and render again.
+
+### Related
+- [Frame-by-frame drawing with onion skin](#page-tutorials-frame-by-frame-onion-skin)
+- [Tweening between drawings](#page-tutorials-tweening)
+- [Baking and the image cache](#page-tutorials-baking-and-cache)
+- [Menus reference](#page-reference-menus--menu-view)
 
 <a id="page-tutorials-tweening"></a>
 
@@ -517,7 +561,7 @@ Draw two key drawings and let the app fill the frames between them. You will als
 
 ### Steps: timing through the keys (the bouncing ball)
 1. Choose **Help > Bouncing ball tween** (or **Tween > Try: bouncing ball**). It makes a new layer with three keys: ground, top, ground.
-2. Play it (`Alt+P`). The ball follows a real arc with no extra keys: the ground keys are **Linear** (a sharp corner at full speed), the top key is **Smooth** (eases through, like the top of a bounce).
+2. Play it (`Space`). The ball follows a real arc with no extra keys: the ground keys are **Linear** (a sharp corner at full speed), the top key is **Smooth** (eases through, like the top of a bounce).
 3. Go to the top key's frame. In the **Tween** panel, the key section shows its key type. Click **Linear** for the top key and play again: the ball now changes direction sharply at the top. Put it back to **Smooth**.
 4. Key types: **Smooth** (default; eases through the key, and eases in / out at the first and last key), **Linear** (sharp corner at full speed), **Flat** (comes to a full stop), **Hold** (keeps this pose until the next key), **Custom** (set an **In** and **Out** speed: 0 = stop, 1 = smooth, 2 = twice as fast). **Animate > Cycle tween / shape key type** (`Alt+K`) cycles smooth / linear / flat / hold on the key at the playhead. You can also click a key cell for a small popover.
 
@@ -585,7 +629,8 @@ Key a stroke's own shape over time: drag its points at one frame, drag them agai
 ### Timing and key types
 - Each key has a type, as in [Tweening](#page-tutorials-tweening): **Smooth**, **Linear**, **Flat**, **Hold** or **Custom**. Pick it in the key list of the Shape keys section, or press `Alt+K` (**Animate > Cycle tween / shape key type**) on a key's frame (or with shape keys selected in the dope sheet).
 - Between two keys a timing curve (the CurveEditor under the key list, for the segment under the playhead) remaps the progress, with the same presets as tween segments.
-- Move, scale, copy, paste and delete shape keys in the **Dope sheet** like any key: moving a key moves that pose in time. The **Curves** tab lists the Shape row but does not graph it (a key holds a whole shape, not a number).
+- Move, scale, copy, paste and delete shape keys in the **Dope sheet** like any key: moving a key moves that pose in time.
+- The **Curves** tab graphs the **timing** of the Shape row (a key holds a whole shape, not a number): up the side is the key number (first key at 0, the next at 1, …), across is time, and the curve shows how fast the line travels from pose to pose, with the key types and timing curves applied. Drag a key sideways to retime it (up and down does nothing), Delete removes it, and the toolbar's shape key type list sets Smooth, Linear, Flat, Hold or Custom for the selected keys (the key's colour shows its type). Select a key between two others and drag its handle: steeper makes it Custom with a higher speed through that pose, flatter slows it down. The first and last keys have no handles (their speed comes from their type).
 
 ### Options
 - **Include width/colour curves** (on by default): keys also store the width and other line curves and the base colour, so a width-handle drag or a Line Curves edit is keyed too. Off: keys store only the points; width and colour edits change the stroke itself.
@@ -735,6 +780,15 @@ Learn which selection and transform tool does what, which ones can drag a box, a
     *You should see:* nearby points follow with less and less strength, shown in orange. Set the reach with **Edit > Radius** in the **Edit** panel.
 13. For exact values, use the **Transform** panel: **Transform > Translate**, **Transform > Rotate** and **Transform > Scale** of the first selected object, plus **Transform > Freeze** and **Transform > Reset**.
 
+### Key a line's transform
+1. Hold the line's drawing for 30 frames or so (in the **Timeline**'s **Frames** tab), select the line, go to frame 0 and click the key button (◇) beside **Transform > Translate** in the **Transform** panel. In **Edit** and **Animate**, `S` (**Animate > Key transform**) keys position, rotation and scale at once.
+2. Go to frame 24 and move the line with **Move** (`W`) or type a value. Between keys (or after the last one) the move is *pending*: you see it, the key button is tinted, and changing frame throws it away. Click the key button to keep it. With **Auto key** on, the move makes the key by itself.
+3. Go to frame 12 and click the key button without changing anything: the new key holds exactly the position shown there, so the motion stays where it was (the key is smooth, so the speed around it evens out a little). Move the line and key again: it now passes through the new position.
+4. On a frame that already has a key, moving the line (or typing) changes that key directly.
+5. Open the **Curves** tab of the **Timeline**: the line's Position X / Y / Z curves show with their keys, framed to fit. Drag keys, their handles, or change their tangents there; `A` (on the curve area) frames everything again.
+
+**Transform > Reset** on a keyed line resets the transform at the current frame like any keyed edit (pending, or the key on a key frame). **Transform > Freeze** is off while the transform is keyed: remove the keys first (freezing would bake one frame's transform into every frame).
+
 ### Why it works / what to know
 Which tool does what:
 
@@ -874,6 +928,56 @@ Draw with live mirror and radial symmetry, stack effects, add symmetry to lines 
 - [Symmetry panel](#page-reference-panels--panel-symmetry)
 - [Menus reference](#page-reference-menus--menu-stroke)
 
+<a id="page-tutorials-fills"></a>
+
+## Fills
+
+*Source: docs/help/tutorials/fills.md*
+
+Fill closed shapes with a colour, an image texture or scattered particles. A fill is drawn from the strokes around it, so it moves and changes shape when they do. Inner strokes can cut holes, and a shape inside a hole is filled again.
+
+**Workspace:** **Draw** · **Time:** ~10 min
+
+### Steps
+1. In the **Draw** workspace draw a large closed shape with the **Brush** (`B`), then a smaller shape inside it. A line that does not close is closed with a straight line between its ends.
+2. Pick the **Fill** tool (`G`) and click between the two shapes.
+   *You should see:* the big shape is filled in the current ink colour and the small one stays empty: with **Fill > Fill tool leaves enclosed strokes empty** on (the default), strokes inside the clicked outline become holes. The status line says "Filled with 1 hole".
+3. Click inside the small shape with the same tool.
+   *You should see:* clicking an existing fill selects it instead of filling again. Hold Shift while clicking a fill to give it the current ink colour and the Fill Look chosen in the panel.
+4. Open the **Fill** panel (right dock). With the fill selected you see its **Draw** and **Rule** settings, the list of **Fill > Outlines** (the first is the outline, the rest are holes or contours) and its Look.
+5. Select the **Edit strokes and points** tool and move a point of the big outline.
+   *You should see:* the fill follows the edit at once. Keyed transforms, shape keys, tweens and forces such as Noise move the fill the same way, because it is rebuilt from the outlines every frame.
+6. Now make a fill by selection instead: select one or more strokes with **Select stroke** (`V`) and choose **Stroke > Fill selection** (`Ctrl+Shift+F`).
+   *You should see:* one fill from all the selected strokes; the inner ones become holes. The fill is drawn just below its first outline.
+7. To add a hole later, select the fill (or one of its outlines) together with the new stroke and choose **Stroke > Add selection to fill as hole** (`Alt+H`). To take a stroke out again, select it and choose **Stroke > Remove from fill** (or click x next to it under **Fill > Outlines**).
+8. Change the look: click **Fill > New texture Look** or **Fill > New particle Look**, then pick it in **Fill > Fill Look** under the selected fill. Set **Fill with** to **Solid colour**, **Image texture** or **Scattered particles**.
+   *You should see:* for a texture, pick an image in **Texture** and adjust **Tile size**, **Rotation**, **Offset X** and **Offset Y**. For particles, set **Density** (dots per 10 x 10 units), **Dot size**, **Position jitter** and **Boil**.
+9. To fill every new line as you draw, tick **Fill > Fill new brush strokes as I draw** and draw with the **Brush**.
+10. To delete a fill and keep its outlines, select it and choose **Stroke > Remove fill** (or press Delete). Undo brings it back.
+
+### Why it works / what to know
+- **A fill is a stroke without points of its own.** It names its outline strokes, lives in a drawing like any stroke (its layer and frames), appears in the outliner and can be selected, copied, deleted and undone. Copying a fill together with its outlines makes the copy use the copied outlines.
+- **Holes use the even-odd rule** by default: each outline you cross switches between inside and outside, so a shape inside a hole is filled again. **Rule** **Non-zero (by direction)** fills by the direction the lines were drawn in instead.
+- **Draw order**: **Draw** **Below its first outline** (default) or **Above its outlines**. The default for new fills is **Fill > Draw** in the panel.
+- **Fill Looks** are ordinary Looks holding fill styles (**Fill (fills only)**). Lines never draw fill styles and fills only draw fill styles, so one Look can hold both. Several fill styles stack: a texture with particles on top, for example. Editing a shared Look changes every fill that uses it; **Fill > Own Look** gives the selected fill a new one.
+- **Colour from** **The fill (its colour)** uses the fill's own colour (the ink colour when it was made); **This style** uses the style's **Style colour**. **Tint with colour** multiplies a texture by that colour.
+- **Particles** sit on a grid fixed to the drawing plane, so changing an outline reveals or hides dots at the edge instead of reshuffling them. **Max dots** caps the count; above it the dots spread out.
+- A fill works in renders, accumulation passes, onion skin and the image cache.
+- **Known gaps:** symmetry copies of an outline are not filled; texture images are stored at 1024 x 256 per image, so large tiles look soft; a fill's own transform is ignored (move the outlines); particles ignore the Quality panel's density scale; with "Fill new brush strokes as I draw" the fill is a second undo step after the stroke. The Fill tool finds outlines in the view (flat on screen) and fills one outline per click.
+
+### If it doesn't work
+> - **The Fill tool did nothing** — the click was not inside any closed (or closable) stroke on the current frame and layer.
+> - **The hole is filled** — the inner stroke is not part of the fill. Select both and use **Stroke > Add selection to fill as hole** (`Alt+H`), or check that **Rule** is even-odd.
+> - **The fill covers its outline** — set **Draw** to **Below its first outline**.
+> - **Deleting an outline removed the fill** — a fill is deleted with its last outline; undo brings both back.
+> - **The texture is blank** — no image is picked in **Texture**, or **Fill with** is not **Image texture**.
+
+### Related
+- [Looks: how strokes are drawn](#page-tutorials-looks)
+- [Select, move and transform](#page-tutorials-select-move-transform)
+- [Shape keys](#page-tutorials-shape-keys)
+- [Menus reference](#page-reference-menus--menu-stroke)
+
 <a id="page-tutorials-looks"></a>
 
 ## Looks: how strokes are drawn
@@ -924,6 +1028,7 @@ Every stroke remembers which Look it uses. Many strokes can share one Look; edit
 ### Why it works / what to know
 - The line under the **Look > Name** field says how many strokes use the Look and warns "edits change all of them" when it is shared. To change only some strokes, select them and click **Look > Make unique**: they get their own copy.
 - Ends and corners of a particle line: **Ends** is **Round** by default, so a line ends in a half disc as wide as the band of dots (its width plus scatter) instead of a cut-off edge; **Flat (cut off)** gives the old square ends and **Tapered point** a point. The same shape is used for the moving end while a line draws on and, with **Dash ends** on **Like the ends**, for dashes. **Corners** **Round** fills the outside of a hard corner with a fan of dots and takes out the doubled dots inside it. The **Plain line** style has round **Ends** too.
+- Lines into depth (seen from a rotated camera): on a particle line, **Depth thickness** (units) and **Depth scatter** extend the dots along the surface's normal. With **Depth shape** **Tube (round)** (the default) the line becomes a round tube: dots fill an ellipse as wide as the line and as deep as the thickness (thickness = width gives a round tube), the cross-section profile acts around the tube (an even profile fills it, an edge-heavy one makes it hollow), the scatter cloud is round, and the tube gets thinner where pressure makes the line thinner. **Sheet (flat extrusion)** gives the older look: a flat band pushed into depth. On a ribbon line, **Tube depth** (0 = flat ribbon, 1 = a round tube as deep as it is wide) turns the strip into a tube with flat ends, **Tube sides** around it; a texture runs along it and across both halves of the tube.
 - **Look > Duplicate** copies the Look you are looking at and assigns the copy to the selection (or uses it for new strokes when nothing is selected).
 - `⋯` > **Delete…** removes a Look; its strokes switch to the project default Look. The default Look, and the last remaining Look, cannot be deleted. Undo restores it.
 - The panel shows "Using the project default Look." when you have not chosen a Look for new strokes. There is no control to change which Look is the project default.
@@ -1062,7 +1167,7 @@ You will smudge finished lines with the Smear tool like a wet finger, replay the
 7. Each drag is kept as its own "smear stroke": the lines under it are not changed, the smear only moves them on screen. Select the smear stroke in the **Outliner** (it is the last stroke listed under its drawing).
    *You should see:* "Selected smear" in the **Smear** panel, with **Smear > Animate head**, **Smear > Bake smear**, and the smear's own settings (**Smear on**, **Drag length**, **Strength**, **Pinch**, **Turbulence**, **Colour carry**, **Falloff**, **Affects**) plus its draw-on settings.
 8. Change **Strength** or **Drag length** there: the smudge updates. Untick **Smear on** (or **Stroke > Smear on / off**) to see the lines without it.
-9. Click **Smear > Animate head** (or **Stroke > Animate smear head (24 frames)**) and play with `Alt+P`.
+9. Click **Smear > Animate head** (or **Stroke > Animate smear head (24 frames)**) and play with `Space`.
    *You should see:* the smudge happen over 24 frames from the current frame, as if the finger moves through the paint. It keys the smear's draw-on **Head** from 0 to 1; move or change those keys in the Timeline like any others.
 10. **Stroke > Select smear targets** selects the strokes the smear touched.
 11. When you are happy, click **Smear > Bake smear** (or **Stroke > Bake smear to shape keys**).
@@ -1121,7 +1226,7 @@ You will give a moving stroke a trail of fading copies (an echo), turn the copie
    - **Time offset** 4 frames: copy 1 shows the stroke as it was 4 frames ago, copy 2 as it was 8 frames ago, and so on.
    - **Opacity over copies**: a curve from the first copy (left) to the last (right); it starts at 1 and falls to 0.25.
    - **Order**: Behind or In front of the original.
-5. Play (`Alt+P`) and change **Time offset** and **Copies**.
+5. Play (`Space`) and change **Time offset** and **Copies**.
    *You should see:* a longer or shorter trail.
 6. For a stroke that does not move, spread the copies yourself with **Move**, **Rotate** and **Scale**: each copy gets them once more than the copy before (copy 3 is moved three times). A **Rotate** of 15 with a **Scale** of 0.9 makes a spiral of shrinking copies.
 7. Other settings: **Draw-on offset** makes each copy draw on a little behind the one before; **Force steps** applies the forces on the stroke more times to each further copy (**Forces (ids)** empty means all forces that bend the stroke); the curves **Width over copies**, **Hue shift over copies (°)**, **Brightness over copies**, **Scatter over copies** and **Density over copies** change the copies from first to last.
@@ -1196,7 +1301,7 @@ You will make a stroke's width swell and thin in waves that travel along the lin
    ```
    and press Enter.
    *You should see:* the line now has bumps along its length. If the text turns into a red message instead, check the brackets against the line above.
-7. Press `Alt+P` (**View > Play / pause**).
+7. Press `Space` (**View > Play / pause**).
    *You should see:* the bumps slide along the stroke while it plays.
 8. Change the numbers and press Enter each time:
    - `0.3` is how deep the ripple is (0.3 = 30 % thicker and thinner).
@@ -1274,7 +1379,7 @@ You will bring a sound file onto the timeline, cut and place it, mark beats by t
 7. Each track has **M** (mute), **S** (solo), a `≋` button and **Vol** (volume, keyable with its own ◇ button).
 
 #### Mark the beats
-8. Press `Alt+P` to play, and tap `Shift+M` on each beat (**Animate > Tap marker (in time with playback)**, or the **Tap ◆** button).
+8. Press `Space` to play, and tap `Shift+M` on each beat (**Animate > Tap marker (in time with playback)**, or the **Tap ◆** button).
    *You should see:* a marker on the time ruler at each tap. Tapped markers are all named "beat". Use **Animate > Add marker…** for a marker with your own name.
 
 #### See what the app hears
@@ -1437,7 +1542,7 @@ Learn the two cameras: the work camera you look around with, and the render came
 
 14. Go to frame 0. With the camera selected, press `S` (**Animate > Key transform**). In **Animate** and **Edit** this keys position, rotation and scale. `Shift+W`, `Shift+E` and `Shift+R` key only position, rotation or scale.
 15. Go to frame 48, unlock, turn or move the camera, and press `S` again.
-    *You should see:* playing (`Alt+P`) moves the shot between the two keys.
+    *You should see:* playing (`Space`) moves the shot between the two keys.
 
 #### Use a rig
 
@@ -1537,7 +1642,7 @@ Add a Noise force so your drawn lines drift and boil, control how fast and how f
 1. Draw three or four strokes. Keep the Timeline at frame 0.
 2. Choose **Forces > Add Noise**. You can also open the **Forces** tab (in **Draw**, **Edit** and **Animate**), pick **Noise** in the type list at the top and click **Forces > Add**.
    *You should see:* "Noise" in the force list with **Global** next to it, and the force's settings below. Nothing moves yet at frame 0 (see step 6).
-3. Press `Alt+P` to play.
+3. Press `Space` to play.
    *You should see:* over the first second the lines bend away from where you drew them, then keep drifting slowly.
 
 #### Make it move the way you want
@@ -1616,7 +1721,7 @@ Send ripples through your lines with a Wave force, and gather particle dots into
 1. Draw several long strokes across the middle of the frame.
 2. Choose **Forces > Add Wave**. The force is placed at the centre of the active surface and selected. Its settings show in the **Forces** tab (in **Draw**, **Edit** and **Animate**).
    *You should see:* the lines ripple in rings around the frame centre, but they do not move when you play. A new Wave has **Speed** 0.
-3. Set **Speed** to 1 and press `Alt+P`.
+3. Set **Speed** to 1 and press `Space`.
    *You should see:* the rings travel outward. Speed is in waves per second; a negative value makes them travel inward.
 4. Adjust the shape. Starting values of a new Wave:
    - **Strength** 12: how far the line moves at a crest, in scene units.
@@ -1695,7 +1800,7 @@ Draw a line that blows a stream of fluid, a line it cannot pass, and lines that 
 
 8. Click **Run sim** in the **Fluid** tab, or choose **Forces > Run fluid sim**.
    *You should see:* a progress bar with the frame being simulated and a **Fluid > Cancel** button (**Forces > Cancel fluid sim** does the same). When it ends, **Last run:** shows the time, GPU or CPU, and the size, and the status reads **Up to date**.
-9. Play (`Alt+P`) or scrub. The carried strokes drift with the flow and bend around the wall. Scrubbing backwards shows the same frames: playback reads the stored cache.
+9. Play (`Space`) or scrub. The carried strokes drift with the flow and bend around the wall. Scrubbing backwards shows the same frames: playback reads the stored cache.
 10. To see the flow itself, click **Fluid > Arrows** or **Fluid > Streamlines** (available after a run).
 
 #### Change and re-run
@@ -2210,9 +2315,10 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Reset view rotation | `Shift+R` |  |  |
 | Reset view | `Ctrl+0` | `Ctrl+0` |  |
 | Draft viewport (fewer dots) | `Alt+Q` | `Alt+Q` |  |
+| Simple mode (animation only) | `Alt+M` | `Alt+M` |  |
 | Hide / show panels | `Tab` | `Tab` |  |
 | Reset panel layout (this workspace) |  |  |  |
-| Play / pause | `Alt+P` | `Alt+P` |  |
+| Play / pause | `Space` | `Space` |  |
 | Next frame | `.` | `.` |  |
 | Previous frame | `,` | `,` |  |
 | Layout: render camera only | `Alt+1` | `Alt+1` |  |
@@ -2282,10 +2388,15 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Pick ink colour from selected stroke |  |  |  |
 | Key shape |  |  |  |
 | Remove shape keys |  |  |  |
+| Fill selection | `Ctrl+Shift+F` | `Ctrl+Shift+F` |  |
 | Morph to… | `Ctrl+Alt+M` | `Ctrl+Alt+M` |  |
+| Add selection to fill as hole | `Alt+H` | `Alt+H` |  |
 | Add morph target |  |  |  |
+| Remove from fill |  |  |  |
 | Clear morph |  |  |  |
+| Remove fill |  |  |  |
 | Blend strokes… | `Ctrl+Alt+B` | `Ctrl+Alt+B` |  |
+| Fill tool |  |  |  |
 | Swap colours A/B | `X` | `X` | Draw, Edit |
 | Add ink colour to swatches |  |  | Draw, Edit |
 | Eraser mode: next | `Shift+K` | `Shift+K` | Draw, Edit |
@@ -2352,9 +2463,9 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 | Set on threes |  |  |  |
 | Reverse cells |  |  |  |
 | Stretch / retime cells… |  |  |  |
-| Copy cells |  |  |  |
-| Cut cells |  |  |  |
-| Paste cells at playhead |  |  |  |
+| Copy cells | `Ctrl+C` | `Ctrl+C` |  |
+| Cut cells | `Ctrl+X` | `Ctrl+X` |  |
+| Paste cells at playhead | `Ctrl+V` | `Ctrl+V` |  |
 | New layer |  |  |  |
 | New persistent layer |  |  |  |
 | Duplicate layer |  |  |  |
@@ -2518,6 +2629,7 @@ The tool strip on the left of the window. Hover a tool button to see its name. K
 | [Smear](#page-reference-tools--tool-smear) | ☝ | `J` | `J` | all |
 | [Shapes (line, arc, ellipse, rectangle)](#page-reference-tools--tool-shape) | ▭ | `U` | `U` | Draw, Edit |
 | [Eyedropper](#page-reference-tools--tool-eyedropper) | ⊙ | `I` | `I` | Draw, Edit |
+| [Fill](#page-reference-tools--tool-fill) | ▰ | `G` | `G` | Draw, Edit, Animate |
 | [Select stroke](#page-reference-tools--tool-select) | ➤ | `V` | `V` | all |
 | [Select only](#page-reference-tools--tool-pick) | ↖ | `Q` | `Q` | all |
 | [Edit strokes and points (F8 toggles point level)](#page-reference-tools--tool-edit) | ⌖ | `T` | `T` | all |
@@ -2570,6 +2682,12 @@ Line, arc, ellipse and rectangle helpers that make ordinary strokes. Drag corner
 Key: Draw `I`, Edit / Animate / Render `I`. Shown in: Draw, Edit.
 
 Click or drag to set the ink colour from the rendered view. Ctrl+click takes the picked stroke's stored colour instead.
+
+<a id="page-reference-tools--tool-fill"></a>
+
+### Fill
+
+Key: Draw `G`, Edit / Animate / Render `G`. Shown in: Draw, Edit, Animate.
 
 <a id="page-reference-tools--tool-select"></a>
 
@@ -2711,11 +2829,13 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
+| `Alt+M` | Simple mode (animation only) | View menu |
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
-| `Alt+P` | Play / pause | View menu |
+| `Alt+P` | Play / pause | key only |
 | `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
 | `Alt+Shift+ArrowRight` | Hold longer | Animate menu |
@@ -2742,6 +2862,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Alt+M` | Morph to… | Stroke menu |
 | `Ctrl+Alt+N` | New | File menu |
 | `Ctrl+Alt+S` | Save As New Version (_v002) | File menu |
+| `Ctrl+C` | Copy cells | Animate menu |
 | `Ctrl+C` | Copy strokes | Edit menu |
 | `Ctrl+D` | Duplicate strokes | Edit menu |
 | `Ctrl+G` | Group selected | Scene menu |
@@ -2753,11 +2874,14 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+=` | Manipulator: bigger | View menu |
 | `Ctrl+Shift+A` | Select all points | Select menu |
 | `Ctrl+Shift+D` | Animate On… | Animate menu |
+| `Ctrl+Shift+F` | Fill selection | Stroke menu |
 | `Ctrl+Shift+G` | Group selection | Select menu |
 | `Ctrl+Shift+L` | Lock / unlock render camera | View menu |
 | `Ctrl+Shift+S` | Save As… (.pdraw package or .pdraw.json) | File menu |
 | `Ctrl+Shift+Z` | Redo | Edit menu |
+| `Ctrl+V` | Paste cells at playhead | Animate menu |
 | `Ctrl+V` | Paste strokes (active layer, this frame) | Edit menu |
+| `Ctrl+X` | Cut cells | Animate menu |
 | `Ctrl+X` | Cut strokes | Edit menu |
 | `Ctrl+Y` | Redo | key only |
 | `Ctrl+Z` | Undo | Edit menu |
@@ -2769,6 +2893,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `F` | Frame selection | View menu |
 | `F1` | Help | Help menu |
 | `F8` | Toggle stroke / point level | Select menu |
+| `G` | Fill tool | tool strip (only in Draw, Edit, Animate) |
 | `H` | Flip view horizontally | View menu |
 | `Home` | First frame / in mark | Animate menu |
 | `I` | Eyedropper tool | tool strip (only in Draw, Edit) |
@@ -2788,6 +2913,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Shift+R` | Reset view rotation | View menu |
 | `Shift+S` | Live symmetry on / off | Stroke menu |
 | `Shift+V` | Field paint tool | tool strip |
+| `Space` | Play / pause | View menu |
 | `T` | Edit strokes and points (F8 toggles point level) tool | tool strip |
 | `Tab` | Hide / show panels | View menu |
 | `U` | Shapes (line, arc, ellipse, rectangle) tool | tool strip (only in Draw, Edit) |
@@ -2825,11 +2951,13 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
+| `Alt+M` | Simple mode (animation only) | View menu |
 | `Alt+N` | New drawing | Animate menu |
 | `Alt+O` | Set out mark | Animate menu |
-| `Alt+P` | Play / pause | View menu |
+| `Alt+P` | Play / pause | key only |
 | `Alt+Q` | Draft viewport (fewer dots) | View menu |
 | `Alt+S` | Key shape | Animate menu (only in Animate, Edit) |
 | `Alt+Shift+ArrowLeft` | Hold shorter | Animate menu |
@@ -2855,6 +2983,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Alt+M` | Morph to… | Stroke menu |
 | `Ctrl+Alt+N` | New | File menu |
 | `Ctrl+Alt+S` | Save As New Version (_v002) | File menu |
+| `Ctrl+C` | Copy cells | Animate menu |
 | `Ctrl+C` | Copy strokes | Edit menu |
 | `Ctrl+D` | Duplicate strokes | Edit menu |
 | `Ctrl+G` | Group selected | Scene menu |
@@ -2866,11 +2995,14 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+=` | Manipulator: bigger | View menu |
 | `Ctrl+Shift+A` | Select all points | Select menu |
 | `Ctrl+Shift+D` | Animate On… | Animate menu |
+| `Ctrl+Shift+F` | Fill selection | Stroke menu |
 | `Ctrl+Shift+G` | Group selection | Select menu |
 | `Ctrl+Shift+L` | Lock / unlock render camera | View menu |
 | `Ctrl+Shift+S` | Save As… (.pdraw package or .pdraw.json) | File menu |
 | `Ctrl+Shift+Z` | Redo | Edit menu |
+| `Ctrl+V` | Paste cells at playhead | Animate menu |
 | `Ctrl+V` | Paste strokes (active layer, this frame) | Edit menu |
+| `Ctrl+X` | Cut cells | Animate menu |
 | `Ctrl+X` | Cut strokes | Edit menu |
 | `Ctrl+Y` | Redo | key only |
 | `Ctrl+Z` | Undo | Edit menu |
@@ -2882,6 +3014,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `F` | Frame selection | View menu |
 | `F1` | Help | Help menu |
 | `F8` | Toggle stroke / point level | Select menu |
+| `G` | Fill tool | tool strip (only in Draw, Edit, Animate) |
 | `H` | Pan view tool | tool strip |
 | `Home` | First frame / in mark | Animate menu |
 | `I` | Eyedropper tool | tool strip (only in Draw, Edit) |
@@ -2905,6 +3038,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Shift+S` | Live symmetry on / off | Stroke menu |
 | `Shift+V` | Field paint tool | tool strip |
 | `Shift+W` | Key position | Animate menu (only in Animate, Edit) |
+| `Space` | Play / pause | View menu |
 | `T` | Edit strokes and points (F8 toggles point level) tool | tool strip |
 | `Tab` | Hide / show panels | View menu |
 | `U` | Shapes (line, arc, ellipse, rectangle) tool | tool strip (only in Draw, Edit) |
@@ -2934,6 +3068,7 @@ Under each panel, "Labelled controls" lists the labels and hover tooltips found 
 | [Tool](#page-reference-panels--panel-toolOptions) | right dock (tabs) | Draw, Edit |
 | [Look](#page-reference-panels--panel-look) | right dock (tabs) | all |
 | [Outliner](#page-reference-panels--panel-outliner) | right dock (tabs) | Draw, Edit, Animate |
+| [Fill](#page-reference-panels--panel-fill) | right dock (tabs) | Draw, Edit, Animate |
 | [Quality](#page-reference-panels--panel-quality) | right dock (tabs) | all |
 | [Inspector](#page-reference-panels--panel-inspector) | right dock (tabs) | all |
 | [Line Curves](#page-reference-panels--panel-lineCurves) | bottom dock (tabs) | Draw, Edit |
@@ -3163,6 +3298,20 @@ Everything in the scene as a tree: layers, drawings, strokes, groups, surfaces, 
 Labelled controls (label: tooltip):
 
 - **Isolate**: Isolate selection (hide everything else); click again to show all
+
+<a id="page-reference-panels--panel-fill"></a>
+
+### Fill
+
+*right dock (tabs); workspaces: Draw, Edit, Animate.*
+
+Labelled controls (label: tooltip):
+
+- **Fill Look**: Look given to new fills; colour = the current ink colour
+- **Draw**
+- **Fill tool leaves enclosed strokes empty**: Strokes inside the clicked outline become holes
+- **Fill new brush strokes as I draw**: Every stroke the brush draws gets its own fill (closed by a straight line between its ends)
+- **Fill Look**
 
 <a id="page-reference-panels--panel-quality"></a>
 
@@ -3549,7 +3698,7 @@ Labelled controls (label: tooltip):
 
 Every setting registered in the app, by what it belongs to. The Inspector, Look, Forces, Depth, Quality and other panels build their rows from this list, so the labels here are the labels you see. "Keyable" settings can be animated with keys (the key button next to the field) and driven by drivers or expressions (see [Expressions](#page-reference-expressions)). Ranges marked "(slider)" are the slider range only; you can type values outside it. Units: "units" are scene units (the home plane is 1575 units from the default render camera).
 
-Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#page-reference-properties--props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#page-reference-properties--props-stroke) · [Curve](#page-reference-properties--props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#page-reference-properties--props-layer) · [Look (Look panel)](#page-reference-properties--props-look) · [Look style: particles (Look panel)](#page-reference-properties--props-style-particles) · [Look style: ribbon (Look panel)](#page-reference-properties--props-style-ribbon) · [Look style: line (Look panel)](#page-reference-properties--props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#page-reference-properties--props-node) · [Force (Forces panel)](#page-reference-properties--props-node-force) · [Fluid (Fluid panel)](#page-reference-properties--props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#page-reference-properties--props-node-group) · [Camera (Cameras panel, Inspector)](#page-reference-properties--props-node-camera) · [Surface (Space panel, Inspector)](#page-reference-properties--props-node-surface) · [Mesh surface (Mesh panel)](#page-reference-properties--props-meshsurface)
+Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#page-reference-properties--props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#page-reference-properties--props-stroke) · [Curve](#page-reference-properties--props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#page-reference-properties--props-layer) · [Look (Look panel)](#page-reference-properties--props-look) · [Look style: particles (Look panel)](#page-reference-properties--props-style-particles) · [Look style: ribbon (Look panel)](#page-reference-properties--props-style-ribbon) · [Look style: line (Look panel)](#page-reference-properties--props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#page-reference-properties--props-node) · [Force (Forces panel)](#page-reference-properties--props-node-force) · [Fluid (Fluid panel)](#page-reference-properties--props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#page-reference-properties--props-node-group) · [Camera (Cameras panel, Inspector)](#page-reference-properties--props-node-camera) · [Surface (Space panel, Inspector)](#page-reference-properties--props-node-surface) · [Mesh surface (Mesh panel)](#page-reference-properties--props-meshsurface) · [fill](#page-reference-properties--props-fill) · [style:fill](#page-reference-properties--props-style-fill)
 
 <a id="page-reference-properties--props-settings"></a>
 
@@ -3590,6 +3739,7 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Height | 1080 | 16 … 16384 | px |  |  |
 | Background | [1,1,1,1] |  |  | yes |  |
 | Project seed | 1 | 0 …  |  | yes |  |
+| Simple mode | off |  |  |  | Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it. |
 | Start frame number | 0 | 0 …  |  |  |  |
 
 #### Project settings: Fog
@@ -3769,6 +3919,14 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Targets | (empty) |  |  |  | Ids of the strokes this smear touches (filled when drawn). |
 | Pick-up | 0.3 | 0 … 1 |  |  | Capture setting: how fast the brush took on colour. |
 | Run out | 0.004 | 0 … 0.05 | /unit |  |  |
+
+#### Stroke: Transform
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Position | [0,0,0] |  |  | yes |  |
+| Rotation | [0,0,0] |  | deg | yes |  |
+| Scale | [1,1,1] |  |  | yes |  |
 
 #### Stroke: Wet
 
@@ -3957,8 +4115,9 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Cross-section B | (empty) |  |  |  |  |
 | Flip sides | off |  |  |  |  |
 | Scatter | 0 | 0 … 40 | units | yes |  |
-| Depth thickness | 0 | 0 … 100 | units | yes |  |
-| Depth scatter | 0 | 0 … 4 |  | yes |  |
+| Depth thickness | 0 | 0 … 100 | units | yes | Extends the line into depth (along the surface normal). With Depth shape Tube the dots fill an ellipse this deep and as wide as the line (equal to the width: a round tube); the cross-section profile then acts around the tube. |
+| Depth scatter | 0 | 0 … 4 |  | yes | Scatter into depth, as a multiple of the scatter. With Depth shape Tube the scatter cloud is round (elliptical) instead of a rectangle. |
+| Depth shape | tube |  |  |  | How depth thickness and depth scatter extend the line: Tube gives a round cross-section, Sheet the older flat band extruded in depth. Options: Tube (round), Sheet (flat extrusion). |
 | Along-line jitter | 0 | 0 … 20 | units | yes |  |
 
 #### Look style: particles: Grain
@@ -4035,6 +4194,8 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Start cap | round |  |  |  |  Options: Butt, Round, Square, Tapered. |
 | End cap | round |  |  |  |  Options: Butt, Round, Square, Tapered. |
 | Wobble | 0 | 0 … 4 |  | yes | Sideways wobble of the strip from the scatter x jitter channels (pen speed by default), like the particle line scatter. |
+| Tube depth | 0 | 0 … 2 | x width | yes | Extends the ribbon into depth (along the surface normal) as a tube: 0 = flat ribbon, 1 = a round tube as deep as it is wide. Follows the width (pressure, tapers). Tubes end in flat caps. |
+| Tube sides | 12 | 3 … 64 |  |  | Sides around a tube (times Ribbon detail and the render quality). |
 | Taper length | 2 | 0 … 20 | x width | yes |  |
 
 #### Look style: ribbon: Texture
@@ -4409,6 +4570,58 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Start frame | 0 |  |  | yes |  |
 | Speed | 1 | -2 … 4 (slider) |  | yes |  |
 | Loop | loop |  |  |  |  Options: Loop, Once (hold), Ping-pong. |
+
+<a id="page-reference-properties--props-fill"></a>
+
+### fill
+
+#### fill: Fill
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Draw | below |  |  |  |  Options: Below its first outline, Above its outlines. |
+| Rule | evenodd |  |  |  |  Options: Even-odd (inner outlines are holes), Non-zero (by direction). |
+
+<a id="page-reference-properties--props-style-fill"></a>
+
+### style:fill
+
+#### style:fill: Fill
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Enabled | on |  |  |  |  |
+| Fill with | solid |  |  |  |  Options: Solid colour, Image texture, Scattered particles. |
+| Opacity | 1 | 0 … 1 |  | yes |  |
+| Colour from | fill |  |  |  | The fill object's colour (Fill panel, keyable per fill) or the colour below (shared by every fill with this Look). Options: The fill (its colour), This style. |
+| Style colour | [1,1,1,1] |  |  | yes |  |
+| Blend | normal |  |  |  |  Options: Normal, Add, Screen, Multiply, Erase. |
+
+#### style:fill: Texture
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Texture | (empty) |  |  |  |  Options: None. |
+| Tile size | 256 | 1 … 2000 |  | yes | Width of one texture tile in units (px on the home plane). |
+| Rotation | 0 | -180 … 180 (slider) |  | yes | Degrees. |
+| Offset X | 0 |  |  | yes |  |
+| Offset Y | 0 |  |  | yes |  |
+| Tint with colour | off |  |  |  | Multiply the texture by the fill colour (off: the image as it is, with the colour's alpha). |
+
+#### style:fill: Particles
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Density | 4 | 0.01 … 50 |  |  | Dots per 10 x 10 units. |
+| Dot size | 4 | 0 … 40 |  | yes | Units. |
+| Size jitter | 0.3 | 0 … 1 |  | yes |  |
+| Position jitter | 1 | 0 … 1 |  |  | 0 = an even hexagonal grid, 1 = scattered. |
+| Opacity jitter | 0 | 0 … 1 |  | yes |  |
+| Boil | 0 | 0 … 1 |  | yes | Dots move a little every frame (0 = hold still). |
+| Seed | 0 | 0 …  |  |  |  |
+| Sprite | soft |  |  |  |  Options: Soft, Hard, Square. |
+| Random rotation | on |  |  |  |  |
+| Max dots | 200000 | 100 … 2000000 |  |  |  |
 
 <a id="page-reference-expressions"></a>
 

@@ -19,7 +19,7 @@ You will bring a sound file onto the timeline, cut and place it, mark beats by t
 7. Each track has [[ui:M]] (mute), [[ui:S]] (solo), a `≋` button and [[ui:Vol]] (volume, keyable with its own ◇ button).
 
 ### Mark the beats
-8. Press [[key:Alt+P]] to play, and tap [[key:Shift+M]] on each beat ([[menu:Animate > Tap marker (in time with playback)]], or the [[ui:Tap ◆]] button).
+8. Press [[key:Space]] to play, and tap [[key:Shift+M]] on each beat ([[menu:Animate > Tap marker (in time with playback)]], or the [[ui:Tap ◆]] button).
    *You should see:* a marker on the time ruler at each tap. Tapped markers are all named "beat". Use [[menu:Animate > Add marker…]] for a marker with your own name.
 
 ### See what the app hears

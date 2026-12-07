@@ -24,7 +24,7 @@ Draw a line that blows a stream of fluid, a line it cannot pass, and lines that 
 
 8. Click [[ui:Run sim]] in the [[panel:Fluid]] tab, or choose [[menu:Forces > Run fluid sim]].
    *You should see:* a progress bar with the frame being simulated and a [[panel:Fluid > Cancel]] button ([[menu:Forces > Cancel fluid sim]] does the same). When it ends, [[ui:Last run:]] shows the time, GPU or CPU, and the size, and the status reads [[ui:Up to date]].
-9. Play ([[key:Alt+P]]) or scrub. The carried strokes drift with the flow and bend around the wall. Scrubbing backwards shows the same frames: playback reads the stored cache.
+9. Play ([[key:Space]]) or scrub. The carried strokes drift with the flow and bend around the wall. Scrubbing backwards shows the same frames: playback reads the stored cache.
 10. To see the flow itself, click [[panel:Fluid > Arrows]] or [[panel:Fluid > Streamlines]] (available after a run).
 
 ### Change and re-run

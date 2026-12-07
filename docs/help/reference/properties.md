@@ -4,7 +4,7 @@
 
 Every setting registered in the app, by what it belongs to. The Inspector, Look, Forces, Depth, Quality and other panels build their rows from this list, so the labels here are the labels you see. "Keyable" settings can be animated with keys (the key button next to the field) and driven by drivers or expressions (see [Expressions](expressions.md)). Ranges marked "(slider)" are the slider range only; you can type values outside it. Units: "units" are scene units (the home plane is 1575 units from the default render camera).
 
-Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#props-stroke) · [Curve](#props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#props-layer) · [Look (Look panel)](#props-look) · [Look style: particles (Look panel)](#props-style-particles) · [Look style: ribbon (Look panel)](#props-style-ribbon) · [Look style: line (Look panel)](#props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#props-node) · [Force (Forces panel)](#props-node-force) · [Fluid (Fluid panel)](#props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#props-node-group) · [Camera (Cameras panel, Inspector)](#props-node-camera) · [Surface (Space panel, Inspector)](#props-node-surface) · [Mesh surface (Mesh panel)](#props-meshsurface)
+Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#props-stroke) · [Curve](#props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#props-layer) · [Look (Look panel)](#props-look) · [Look style: particles (Look panel)](#props-style-particles) · [Look style: ribbon (Look panel)](#props-style-ribbon) · [Look style: line (Look panel)](#props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#props-node) · [Force (Forces panel)](#props-node-force) · [Fluid (Fluid panel)](#props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#props-node-group) · [Camera (Cameras panel, Inspector)](#props-node-camera) · [Surface (Space panel, Inspector)](#props-node-surface) · [Mesh surface (Mesh panel)](#props-meshsurface) · [fill](#props-fill) · [style:fill](#props-style-fill)
 
 <a id="props-settings"></a>
 
@@ -45,6 +45,7 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Height | 1080 | 16 … 16384 | px |  |  |
 | Background | [1,1,1,1] |  |  | yes |  |
 | Project seed | 1 | 0 …  |  | yes |  |
+| Simple mode | off |  |  |  | Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it. |
 | Start frame number | 0 | 0 …  |  |  |  |
 
 ### Project settings: Fog
@@ -224,6 +225,14 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Targets | (empty) |  |  |  | Ids of the strokes this smear touches (filled when drawn). |
 | Pick-up | 0.3 | 0 … 1 |  |  | Capture setting: how fast the brush took on colour. |
 | Run out | 0.004 | 0 … 0.05 | /unit |  |  |
+
+### Stroke: Transform
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Position | [0,0,0] |  |  | yes |  |
+| Rotation | [0,0,0] |  | deg | yes |  |
+| Scale | [1,1,1] |  |  | yes |  |
 
 ### Stroke: Wet
 
@@ -412,8 +421,9 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Cross-section B | (empty) |  |  |  |  |
 | Flip sides | off |  |  |  |  |
 | Scatter | 0 | 0 … 40 | units | yes |  |
-| Depth thickness | 0 | 0 … 100 | units | yes |  |
-| Depth scatter | 0 | 0 … 4 |  | yes |  |
+| Depth thickness | 0 | 0 … 100 | units | yes | Extends the line into depth (along the surface normal). With Depth shape Tube the dots fill an ellipse this deep and as wide as the line (equal to the width: a round tube); the cross-section profile then acts around the tube. |
+| Depth scatter | 0 | 0 … 4 |  | yes | Scatter into depth, as a multiple of the scatter. With Depth shape Tube the scatter cloud is round (elliptical) instead of a rectangle. |
+| Depth shape | tube |  |  |  | How depth thickness and depth scatter extend the line: Tube gives a round cross-section, Sheet the older flat band extruded in depth. Options: Tube (round), Sheet (flat extrusion). |
 | Along-line jitter | 0 | 0 … 20 | units | yes |  |
 
 ### Look style: particles: Grain
@@ -490,6 +500,8 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Start cap | round |  |  |  |  Options: Butt, Round, Square, Tapered. |
 | End cap | round |  |  |  |  Options: Butt, Round, Square, Tapered. |
 | Wobble | 0 | 0 … 4 |  | yes | Sideways wobble of the strip from the scatter x jitter channels (pen speed by default), like the particle line scatter. |
+| Tube depth | 0 | 0 … 2 | x width | yes | Extends the ribbon into depth (along the surface normal) as a tube: 0 = flat ribbon, 1 = a round tube as deep as it is wide. Follows the width (pressure, tapers). Tubes end in flat caps. |
+| Tube sides | 12 | 3 … 64 |  |  | Sides around a tube (times Ribbon detail and the render quality). |
 | Taper length | 2 | 0 … 20 | x width | yes |  |
 
 ### Look style: ribbon: Texture
@@ -864,3 +876,55 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Start frame | 0 |  |  | yes |  |
 | Speed | 1 | -2 … 4 (slider) |  | yes |  |
 | Loop | loop |  |  |  |  Options: Loop, Once (hold), Ping-pong. |
+
+<a id="props-fill"></a>
+
+## fill
+
+### fill: Fill
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Draw | below |  |  |  |  Options: Below its first outline, Above its outlines. |
+| Rule | evenodd |  |  |  |  Options: Even-odd (inner outlines are holes), Non-zero (by direction). |
+
+<a id="props-style-fill"></a>
+
+## style:fill
+
+### style:fill: Fill
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Enabled | on |  |  |  |  |
+| Fill with | solid |  |  |  |  Options: Solid colour, Image texture, Scattered particles. |
+| Opacity | 1 | 0 … 1 |  | yes |  |
+| Colour from | fill |  |  |  | The fill object's colour (Fill panel, keyable per fill) or the colour below (shared by every fill with this Look). Options: The fill (its colour), This style. |
+| Style colour | [1,1,1,1] |  |  | yes |  |
+| Blend | normal |  |  |  |  Options: Normal, Add, Screen, Multiply, Erase. |
+
+### style:fill: Texture
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Texture | (empty) |  |  |  |  Options: None. |
+| Tile size | 256 | 1 … 2000 |  | yes | Width of one texture tile in units (px on the home plane). |
+| Rotation | 0 | -180 … 180 (slider) |  | yes | Degrees. |
+| Offset X | 0 |  |  | yes |  |
+| Offset Y | 0 |  |  | yes |  |
+| Tint with colour | off |  |  |  | Multiply the texture by the fill colour (off: the image as it is, with the colour's alpha). |
+
+### style:fill: Particles
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Density | 4 | 0.01 … 50 |  |  | Dots per 10 x 10 units. |
+| Dot size | 4 | 0 … 40 |  | yes | Units. |
+| Size jitter | 0.3 | 0 … 1 |  | yes |  |
+| Position jitter | 1 | 0 … 1 |  |  | 0 = an even hexagonal grid, 1 = scattered. |
+| Opacity jitter | 0 | 0 … 1 |  | yes |  |
+| Boil | 0 | 0 … 1 |  | yes | Dots move a little every frame (0 = hold still). |
+| Seed | 0 | 0 …  |  |  |  |
+| Sprite | soft |  |  |  |  Options: Soft, Hard, Square. |
+| Random rotation | on |  |  |  |  |
+| Max dots | 200000 | 100 … 2000000 |  |  |  |

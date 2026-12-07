@@ -36,7 +36,7 @@ Learn the two cameras: the work camera you look around with, and the render came
 
 14. Go to frame 0. With the camera selected, press [[key:S@maya]] ([[menu:Animate > Key transform]]). In [[ws:Animate]] and [[ws:Edit]] this keys position, rotation and scale. [[key:Shift+W@maya]], [[key:Shift+E@maya]] and [[key:Shift+R@maya]] key only position, rotation or scale.
 15. Go to frame 48, unlock, turn or move the camera, and press [[key:S@maya]] again.
-    *You should see:* playing ([[key:Alt+P]]) moves the shot between the two keys.
+    *You should see:* playing ([[key:Space]]) moves the shot between the two keys.
 
 ### Use a rig
 

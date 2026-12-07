@@ -27,7 +27,7 @@ You will smudge finished lines with the Smear tool like a wet finger, replay the
 7. Each drag is kept as its own "smear stroke": the lines under it are not changed, the smear only moves them on screen. Select the smear stroke in the [[panel:Outliner]] (it is the last stroke listed under its drawing).
    *You should see:* "Selected smear" in the [[panel:Smear]] panel, with [[panel:Smear > Animate head]], [[panel:Smear > Bake smear]], and the smear's own settings ([[prop:Smear on]], [[prop:Drag length]], [[prop:Strength]], [[prop:Pinch]], [[prop:Turbulence]], [[prop:Colour carry]], [[prop:Falloff]], [[prop:Affects]]) plus its draw-on settings.
 8. Change [[prop:Strength]] or [[prop:Drag length]] there: the smudge updates. Untick [[prop:Smear on]] (or [[menu:Stroke > Smear on / off]]) to see the lines without it.
-9. Click [[panel:Smear > Animate head]] (or [[menu:Stroke > Animate smear head (24 frames)]]) and play with [[key:Alt+P]].
+9. Click [[panel:Smear > Animate head]] (or [[menu:Stroke > Animate smear head (24 frames)]]) and play with [[key:Space]].
    *You should see:* the smudge happen over 24 frames from the current frame, as if the finger moves through the paint. It keys the smear's draw-on [[prop:Head]] from 0 to 1; move or change those keys in the Timeline like any others.
 10. [[menu:Stroke > Select smear targets]] selects the strokes the smear touched.
 11. When you are happy, click [[panel:Smear > Bake smear]] (or [[menu:Stroke > Bake smear to shape keys]]).
