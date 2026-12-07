@@ -31,8 +31,19 @@ registerProperties([
   { owner: O, path: 'profileB', label: 'Cross-section B', type: 'curveRef', default: '', keyable: false, group: 'Cross-section' },
   { owner: O, path: 'flipProfile', label: 'Flip sides', type: 'boolean', default: false, keyable: false, group: 'Cross-section' },
   { owner: O, path: 'scatter', label: 'Scatter', type: 'number', default: 0, min: 0, softMax: 40, unit: 'units', keyable: true, group: 'Cross-section' },
-  { owner: O, path: 'thickness', label: 'Depth thickness', type: 'number', default: 0, min: 0, softMax: 100, unit: 'units', keyable: true, group: 'Cross-section' },
-  { owner: O, path: 'depthScatter', label: 'Depth scatter', type: 'number', default: 0, min: 0, softMax: 4, keyable: true, group: 'Cross-section' },
+  {
+    owner: O, path: 'thickness', label: 'Depth thickness', type: 'number', default: 0, min: 0, softMax: 100, unit: 'units', keyable: true, group: 'Cross-section',
+    description: 'Extends the line into depth (along the surface normal). With Depth shape Tube the dots fill an ellipse this deep and as wide as the line (equal to the width: a round tube); the cross-section profile then acts around the tube.',
+  },
+  {
+    owner: O, path: 'depthScatter', label: 'Depth scatter', type: 'number', default: 0, min: 0, softMax: 4, keyable: true, group: 'Cross-section',
+    description: 'Scatter into depth, as a multiple of the scatter. With Depth shape Tube the scatter cloud is round (elliptical) instead of a rectangle.',
+  },
+  {
+    owner: O, path: 'depthShape', label: 'Depth shape', type: 'enum', default: 'tube', keyable: false, group: 'Cross-section',
+    options: [{ value: 'tube', label: 'Tube (round)' }, { value: 'sheet', label: 'Sheet (flat extrusion)' }],
+    description: 'How depth thickness and depth scatter extend the line: Tube gives a round cross-section, Sheet the older flat band extruded in depth.',
+  },
   { owner: O, path: 'alongJitter', label: 'Along-line jitter', type: 'number', default: 0, min: 0, softMax: 20, unit: 'units', keyable: true, group: 'Cross-section' },
 
   {

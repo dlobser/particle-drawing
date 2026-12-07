@@ -12,7 +12,9 @@ struct PLook {
   sizeLut: u32, facing: u32, rotMode: u32, rotAngle: f32,
   rotRange: f32, stretchAlong: f32, stretchAcross: f32, satJitter: f32,
   conserveInk: u32, noiseWorld: u32, atlasCols: u32, atlasRows: u32,
-  atlasMode: u32, atlasFps: f32, gradAmount: f32, pad1: f32,
+  atlasMode: u32, atlasFps: f32, gradAmount: f32,
+  /** 0 tube (round cross-section), 1 sheet (flat extrusion in depth). */
+  depthShape: u32,
   gradLeft: vec4f,
   gradRight: vec4f,
 };
@@ -45,6 +47,16 @@ fn grainNoise(P: PLook, seed: u32, i: u32, s: f32, key: f32, world: vec3f) -> ve
   }
   // hold: fixed per dot
   return rand4(hash2(seed, 0x9e37u), i).xyz * 2.0 - 1.0;
+}
+
+/**
+ * Square to disc: stretches (a, b) in [-1, 1]^2 radially so the square's edge lands on the unit circle
+ * (continuous, so flowing grain moves smoothly). Tube-mode scatter (particlePlan.ts squareToDisc).
+ */
+fn squareToDisc(q: vec2f) -> vec2f {
+  let l = length(q);
+  if (l < 1e-9) { return vec2f(0.0); }
+  return q * (max(abs(q.x), abs(q.y)) / l);
 }
 
 fn rot2(v: vec2f, a: f32) -> vec2f {
@@ -134,12 +146,47 @@ fn placeDot(rec: StrokeRec, P: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> P
   let n01 = clamp(n.x * 0.5 + 0.5, 0.0, 0.9999);
   var ns = mix(lut(P.lutA, n01), lut(P.lutB, n01), Sb.mix);
   if (P.flip != 0u) { ns = -ns; }
-  let y = v * halfW + ns * spread;
+  var y = v * halfW + ns * spread;
+  // depth along the surface normal: sheet = independent of the across offset (a band extruded in depth)
+  var z = (r.z - 0.5) * P.thickness + n.y * spread * P.depthScatter;
   let R = halfW + spread;
-  // past an end: a half disc of the band's half extent (round), or a point 2R out (tapered)
+  var Rz = 0.0;
+  var x01t = x01;
+  let tube = P.depthShape == 0u && (P.thickness > 0.0 || P.depthScatter > 0.0);
+  if (tube) {
+    // Tube: the cross-section (across x depth) is an ellipse, semi-axes half width x thickness / 2. The profile
+    // acts radially: side from sign(v), radius sqrt(|v|) (so the profile at x = rho^2 is the density per unit
+    // area: flat = an evenly filled disc, edge-heavy = a hollow tube), angle uniform over that half disc
+    // (particlePlan.ts tubeUnit). Depth follows width: thickness at the stroke's widest point (reference width
+    // in StrokeRec.flags bits 16-31), shrinking with pressure / tapers like the width.
+    var c = vec2f(v, 0.0);
+    if (P.thickness > 0.0) {
+      let rho = sqrt(abs(v));
+      let th = (r.z - 0.5) * 3.14159265;
+      c = vec2f(select(-1.0, 1.0, v >= 0.0) * rho * cos(th), rho * sin(th));
+    }
+    // scatter: the (across, depth) noise pair becomes a round cloud instead of a rectangle
+    var sc = vec2f(ns, 0.0);
+    if (P.depthScatter > 0.0) { sc = squareToDisc(vec2f(ns, n.y)); }
+    let refW = unpack2x16float(rec.flags).y;
+    let wr = select(1.0, Sb.width * M.width / refW, refW > 0.0);
+    let hd = 0.5 * P.thickness * wr;
+    y = c.x * halfW + sc.x * spread;
+    z = c.y * hd + sc.y * spread * P.depthScatter;
+    Rz = hd + spread * P.depthScatter;
+    x01t = clamp(c.x * 0.5 + 0.5, 0.0, 1.0);
+  }
+  // past an end: a half disc of the band's half extent (round), or a point 2R out (tapered); a tube ends in a
+  // half ellipsoid / a cone
   if (along > 0.0) {
-    if (capMode == 2u) { if (along > 2.0 * (R - abs(y))) { return o; } }
-    else if (along * along + y * y > R * R) { return o; }
+    if (tube && Rz > 0.0) {
+      let q = length(vec2f(y / max(R, 1e-6), z / Rz));
+      if (capMode == 2u) { if (along > 2.0 * R * (1.0 - q)) { return o; } }
+      else if (along * along + R * R * q * q > R * R) { return o; }
+    } else {
+      if (capMode == 2u) { if (along > 2.0 * (R - abs(y))) { return o; } }
+      else if (along * along + y * y > R * R) { return o; }
+    }
   }
 
   var pos = S.pos + S.tangent * ext;
@@ -182,7 +229,7 @@ fn placeDot(rec: StrokeRec, P: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> P
     }
   }
   let offset = side * y
-             + S.normal * ((r.z - 0.5) * P.thickness + n.y * spread * P.depthScatter)
+             + S.normal * z
              + tng * (n.z * P.alongJitter * P.grainAmount * S.jitter);
   o.p = pos + offset - 2.0 * fold;
   S.pos = pos;
@@ -193,7 +240,7 @@ fn placeDot(rec: StrokeRec, P: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> P
   o.s = s;
   o.halfW = halfW;
   o.spread = spread;
-  o.x01 = x01;
+  o.x01 = x01t;
   o.ok = true;
   return o;
 }

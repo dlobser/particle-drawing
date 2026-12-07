@@ -9,7 +9,7 @@ import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
 import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
 import { runsByGroup } from '../passes/drawList';
-import { PLOOK_WORDS, estimateFill, packParticleLook, planDots } from './particlePlan';
+import { PLOOK_WORDS, estimateFill, flagsWithRefWidth, packParticleLook, planDots, referenceWidth } from './particlePlan';
 import { CORNER_FLOATS, MAX_CORNERS_PER_STROKE, packCorners, planCaps, type Corner } from './particleEnds';
 import { cornersForItem } from './particleCorners';
 import { particleShader } from './particleShader';
@@ -123,6 +123,10 @@ class ParticleRenderer implements StyleRenderer {
       plan.count += c0 + c1;
       writeStrokeRec(recF, recU, idx, item, pi, plan.spacing, first, plan.count);
       recU[idx * STROKE_REC_WORDS + 26] = c0 | (c1 << 16);
+      // Tube depth follows the width: reference width (half float) in flags bits 16-31 (particlePlan.ts)
+      if (plan.count && Number(readParam<number>(item.style, OWNER, 'thickness')) > 0 && readParam<string>(item.style, OWNER, 'depthShape') !== 'sheet') {
+        recU[idx * STROKE_REC_WORDS + 25] = flagsWithRefWidth(item.flags ?? 0, referenceWidth(item));
+      }
       const cl = plan.count ? cornersForItem(item) : [];
       if (cl.length && cornerTotal < 1 << 23) {
         recU[idx * STROKE_REC_WORDS + 27] = (cornerTotal << 8) | Math.min(MAX_CORNERS_PER_STROKE, cl.length);

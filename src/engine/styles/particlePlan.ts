@@ -3,11 +3,14 @@ import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
 import type { StyleItem } from './registry';
 import { packEnds } from './particleEnds';
+import { SAMPLE_FLOATS, S_WIDTH } from '../bake/layout';
 
 const OWNER = 'style:particles';
 export const GRAIN_MODES = ['hold', 'flow', 'boil', 'loop'];
 export const FACING = ['camera', 'surface'];
 export const ROTATION_MODES = ['fixed', 'random', 'aligned'];
+/** Depth shape (PLook.depthShape): 0 tube (round cross-section, the default), 1 sheet (the old flat extrusion). */
+export const DEPTH_SHAPES = ['tube', 'sheet'];
 export const PLOOK_WORDS = 48;
 export const NO_TABLE = 0xffffffff;
 
@@ -107,13 +110,84 @@ export function packParticleLook(
   u32[o + 36] = e<string>('atlas.mode') === 'flipbook' ? 1 : 0;
   f32[o + 37] = p('atlas.fps');
   f32[o + 38] = p('gradient.amount');
-  f32[o + 39] = 0;
+  u32[o + 39] = Math.max(0, DEPTH_SHAPES.indexOf(e<string>('depthShape')));
   const gl = e<number[]>('gradient.left') ?? [1, 1, 1, 1];
   const gr = e<number[]>('gradient.right') ?? [1, 1, 1, 1];
   for (let i = 0; i < 4; i++) {
     f32[o + 40 + i] = gl[i] ?? 1;
     f32[o + 44 + i] = gr[i] ?? 1;
   }
+}
+
+/**
+ * Cross-section position of a dot in Tube mode (CPU mirror of the WGSL in particleShader.ts placeDot, for tests).
+ * `v` in [-1, 1] is the dot's draw from the cross-section profile (inverse-CDF table, A/B mixed, flipped), `rz` in
+ * [0, 1) its depth random. Returns the unit cross-section point (across, depth) inside the unit disc.
+ *
+ * Radial mapping: the side comes from sign(v), the radius is rho = sqrt(|v|) and the angle is uniform over the half
+ * disc on that side. So the profile, read at x = rho^2, is the dot density per unit AREA at radius rho: a flat
+ * profile fills the disc evenly, an edge-heavy profile makes a hollow tube, a centre-heavy one a dense core, and a
+ * one-sided (or flipped) profile keeps more dots on that side of the tube.
+ */
+export function tubeUnit(v: number, rz: number): [number, number] {
+  const rho = Math.sqrt(Math.abs(v));
+  const th = (rz - 0.5) * Math.PI;
+  return [(v >= 0 ? 1 : -1) * rho * Math.cos(th), rho * Math.sin(th)];
+}
+
+/**
+ * Square to disc (CPU mirror of the WGSL squareToDisc): stretches (a, b) in [-1, 1]^2 radially so the square's
+ * boundary lands on the unit circle. Continuous, so flowing / looping grain noise moves smoothly. Tube-mode scatter:
+ * (across noise, depth noise) -> a round scatter cloud instead of a rectangle.
+ */
+export function squareToDisc(a: number, b: number): [number, number] {
+  const l = Math.hypot(a, b);
+  if (l < 1e-9) return [0, 0];
+  const m = Math.max(Math.abs(a), Math.abs(b)) / l;
+  return [a * m, b * m];
+}
+
+/** IEEE half-float bits of a non-negative number (0 for non-finite / non-positive, clamped to the largest half). */
+export function f16Bits(x: number): number {
+  if (!(x > 0) || !Number.isFinite(x)) return 0;
+  if (x >= 65504) return 0x7bff;
+  let e = Math.floor(Math.log2(x));
+  if (e < -14) return Math.min(0x3ff, Math.round(x / 2 ** -24));
+  let m = Math.round((x / 2 ** e - 1) * 1024);
+  if (m >= 1024) {
+    m = 0;
+    e++;
+  }
+  if (e > 15) return 0x7bff;
+  return ((e + 15) << 10) | m;
+}
+
+const refCache = new WeakMap<Float32Array, { version: number; offset: number; count: number; ref: number }>();
+
+/**
+ * Reference width of a stroke for Tube mode: its widest baked width (units). The tube's depth semi-axis is
+ * thickness / 2 x (local width / reference width), so pressure and width tapers shrink the tube in depth the same
+ * way they shrink it across (a constant-width line keeps exactly thickness / 2). Cached per bake.
+ */
+export function referenceWidth(item: Pick<StyleItem, 'bakedData' | 'sampleCount' | 'meanWidth' | 'bakeVersion' | 'sampleOffset'>): number {
+  const d = item.bakedData;
+  const n = item.sampleCount;
+  if (!d || n < 1 || d.length < n * SAMPLE_FLOATS) return Number.isFinite(item.meanWidth) ? Math.max(0, item.meanWidth) : 0;
+  const version = item.bakeVersion ?? -1;
+  const hit = version >= 0 ? refCache.get(d) : undefined;
+  if (hit && hit.version === version && hit.count === n && hit.offset === item.sampleOffset) return hit.ref;
+  let ref = 0;
+  for (let i = 0; i < n; i++) {
+    const w = d[i * SAMPLE_FLOATS + S_WIDTH];
+    if (w > ref) ref = w;
+  }
+  if (version >= 0) refCache.set(d, { version, offset: item.sampleOffset, count: n, ref });
+  return ref;
+}
+
+/** StrokeRec.flags with the reference width (half float) in bits 16-31; bits 0-15 keep REC_FLAG_* (WGSL refWidth). */
+export function flagsWithRefWidth(flags: number, refWidth: number): number {
+  return ((flags & 0xffff) | (f16Bits(refWidth) << 16)) >>> 0;
 }
 
 /**
