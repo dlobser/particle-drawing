@@ -10,7 +10,7 @@ import { findById } from '../core/lookup';
 import { resolveProperty } from '../core/properties/resolve';
 import { setByPath, clone, getByPath } from '../core/path';
 import { evaluateDrivers, hasChannelScale, scaledChannels } from '../core/drivers';
-import { SETTINGS_ID, type CameraNode, type Id, type Layer, type Look, type PDDocument, type SceneNode, type Settings, type Stroke } from '../core/types';
+import { completeTransform, SETTINGS_ID, type CameraNode, type Id, type Layer, type Look, type PDDocument, type SceneNode, type Settings, type Stroke } from '../core/types';
 import { applyShapeKeys, isShapeTrack, shapeTrackLive, SHAPE_PATH, type ShapeData } from '../core/tween/shapeKeys';
 import { isSimpleMode } from '../core/simpleMode';
 import { activeRenderCameraId } from './scene/cameras';
@@ -113,6 +113,8 @@ function applyTracks(doc: PDDocument, time: number) {
     if (!copy) copies.set(track.target, (copy = clone(original)));
     // Paths are relative to the target object (look style paths included), so set on the copy.
     setByPath(copy, track.path, value);
+    // a partly keyed transform (only `t` keyed, or a stroke without a transform): fill the rest with identity
+    if (track.path.startsWith('transform.')) copy.transform = completeTransform(copy.transform);
   }
   const ov = overridesProvider?.();
   if (ov && ov.list.length && Math.abs(ov.frame - time) < 1e-6) {

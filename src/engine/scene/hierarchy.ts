@@ -14,7 +14,7 @@
  */
 import { buildArcLengthTable, paramAtLength, type ArcLengthTable } from '../../curves/arcLength';
 import { cubicDerivative, cubicPoint, segmentControls, segmentCount } from '../../curves/bezier';
-import type { Id, SceneNode, Stroke, Vec3 } from '../../core/types';
+import { completeTransform, type Id, type SceneNode, type Stroke, type Vec3 } from '../../core/types';
 import { eulerToMat3, mul3, type Mat3 } from './euler';
 import {
   add, blendMatrices, composeTransform, cross, decomposeTRS, dot, fromTRS, getTranslation, lookRotation, m4, m4inv, m4mul, normalize, scale, sub,
@@ -115,7 +115,8 @@ export function evaluateHierarchy(input: HierarchyInput): Hierarchy {
   const strokeModel = (s: Stroke): M4 => {
     const parent = strokeParentWorld(s);
     const own = s.transform as SceneNode['transform'] | undefined;
-    return own ? m4mul(parent, composeTransform(own)) : parent;
+    // a stroke's transform may be partial (written part by part): the rest is identity
+    return own ? m4mul(parent, composeTransform(completeTransform(own))) : parent;
   };
 
   const strokePoint = (id: Id, u: number) => {

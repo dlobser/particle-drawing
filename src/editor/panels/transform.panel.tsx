@@ -6,8 +6,7 @@
 import { KeyButton } from '../keys/KeyButton';
 import { displayValue, editKeyable } from '../keys/keying';
 import { useKeys } from '../keys/keyStore';
-import type { PropertyDef } from '../../core';
-import { identityTransform, type Id, type SceneNode, type Transform, type Vec3 } from '../../core';
+import { completeTransform, getProperty, identityTransform, type Id, type SceneNode, type Transform, type Vec3 } from '../../core';
 import { AXIS_SPACES, type AxisSpace } from '../gizmo/Gizmo';
 import { findTransformable, useGizmoSettings } from '../gizmo/selectionGizmo';
 import { useEditor } from '../state/editorStore';
@@ -39,36 +38,31 @@ function Vec({ value, onChange, def }: { value: Vec3; def: number; onChange(v: V
   );
 }
 
-/** Keyable transform rows for a stroke (same key buttons, drivers and animated display as node rows). */
-const STROKE_TRANSFORM_DEFS: { key: 't' | 'r' | 's'; label: string; def: PropertyDef; fallback: number }[] = [
-  { key: 't', label: 'Translate', fallback: 0, def: { owner: 'stroke', path: 'transform.t', label: 'Position', type: 'vec3', default: [0, 0, 0], keyable: true, group: 'Transform' } as PropertyDef },
-  { key: 'r', label: 'Rotate', fallback: 0, def: { owner: 'stroke', path: 'transform.r', label: 'Rotation', type: 'vec3', default: [0, 0, 0], keyable: true, group: 'Transform' } as PropertyDef },
-  { key: 's', label: 'Scale', fallback: 1, def: { owner: 'stroke', path: 'transform.s', label: 'Scale', type: 'vec3', default: [1, 1, 1], keyable: true, group: 'Transform' } as PropertyDef },
+/** Keyable transform rows for a stroke: the registered stroke transform properties (strokeTransform.props.ts). */
+const STROKE_TRANSFORM_ROWS: { key: 't' | 'r' | 's'; label: string; fallback: number }[] = [
+  { key: 't', label: 'Translate', fallback: 0 },
+  { key: 'r', label: 'Rotate', fallback: 0 },
+  { key: 's', label: 'Scale', fallback: 1 },
 ];
+const strokeTransformDef = (key: 't' | 'r' | 's') => getProperty('stroke', `transform.${key}`)!;
 
 function StrokeTransform({ id, t, has }: { id: Id; t: Transform; has: boolean }) {
   useKeys((s) => s.pending);
   const frame = useEditor((s) => s.frame);
-  // a stroke starts without a transform; make a whole one before anything edits or keys a part of it
+  // a stroke starts without a transform; make a whole one before a key button keys a part of it
   const ensure = () => {
     if (!has) editProperty(id, 'transform', identityTransform(), 'commit', 'Transform');
   };
   return (
     <>
-      {STROKE_TRANSFORM_DEFS.map(({ key, label, def, fallback }) => {
+      {STROKE_TRANSFORM_ROWS.map(({ key, label, fallback }) => {
+        const def = strokeTransformDef(key);
         const shown = displayValue(id, def.path, def, t[key], frame) as Vec3;
         return (
           <div className="pd-row" key={key}>
             <label className="pd-label">{label}</label>
             <div className="pd-value">
-              <Vec
-                value={shown}
-                def={fallback}
-                onChange={(v, ph) => {
-                  if (ph === 'start' || ph === 'commit') ensure();
-                  editKeyable(id, def.path, def, v, ph, `Change ${def.label}`);
-                }}
-              />
+              <Vec value={shown} def={fallback} onChange={(v, ph) => editKeyable(id, def.path, def, v, ph, `Change ${def.label}`)} />
             </div>
             <span onPointerDownCapture={ensure}>
               <KeyButton target={id} path={def.path} def={def} base={t[key]} />
@@ -78,6 +72,23 @@ function StrokeTransform({ id, t, has }: { id: Id; t: Transform; has: boolean })
       })}
     </>
   );
+}
+
+const transformAnimated = (id: Id) => docStore.doc.tracks.some((tr) => tr.target === id && /^transform\.[trs]\.\d$/.test(tr.path) && tr.keys.length > 0);
+
+/**
+ * Reset: identity at the current frame. A keyed transform is reset through the keying workflow (its key
+ * on a key frame, a key with Auto key, else pending), so the keys are not hidden under a changed base.
+ */
+function resetShown(id: Id, kind: 'node' | 'stroke') {
+  if (!transformAnimated(id)) return resetTransform(id);
+  const idt = identityTransform();
+  docStore.beginGesture('Reset transform');
+  for (const k of ['t', 'r', 's'] as const) {
+    const path = `transform.${k}`;
+    editKeyable(id, path, getProperty(kind, path), [...idt[k]], 'commit', 'Reset transform');
+  }
+  docStore.endGesture();
 }
 
 const nodeOptions = (exclude: Id) => docStore.doc.nodes.filter((n) => n.id !== exclude);
@@ -155,11 +166,16 @@ function TransformPanel() {
           {first.kind === 'node' ? (
             <PropertyList target={first.obj.id} owner="node" groups={['Transform']} />
           ) : (
-            <StrokeTransform id={first.obj.id} t={(first.obj.transform as Transform | undefined) ?? identityTransform()} has={!!first.obj.transform} />
+            <StrokeTransform id={first.obj.id} t={completeTransform(first.obj.transform)} has={!!first.obj.transform} />
           )}
           <div className="pd-buttons">
-            <button className="pd-btn" onClick={() => freezeTransform(first.obj.id)} title="Bake this transform into the children / points and reset it">Freeze</button>
-            <button className="pd-btn" onClick={() => resetTransform(first.obj.id)}>Reset</button>
+            <button
+              className="pd-btn"
+              disabled={transformAnimated(first.obj.id)}
+              onClick={() => freezeTransform(first.obj.id)}
+              title={transformAnimated(first.obj.id) ? 'The transform is keyed: remove its keys first (freezing would bake one frame into every frame)' : 'Bake this transform into the children / points and reset it'}
+            >Freeze</button>
+            <button className="pd-btn" onClick={() => resetShown(first.obj.id, first.kind)} title="Back to no move, no rotation, scale 1 (keyed: at this frame, like any keyed edit)">Reset</button>
           </div>
           {first.kind === 'node' ? <Constraints node={first.obj} /> : null}
         </>

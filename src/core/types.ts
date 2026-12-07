@@ -205,3 +205,21 @@ export type CollectionName = 'nodes' | 'layers' | 'strokes' | 'looks' | 'curves'
 export const COLLECTIONS: CollectionName[] = ['nodes', 'layers', 'strokes', 'looks', 'curves', 'tracks', 'assets'];
 
 export const identityTransform = (): Transform => ({ t: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1], order: 'XYZ' });
+
+/**
+ * A whole transform from a possibly partial one (a stroke keyed on `transform.t.0` only, or a transform
+ * written part by part): missing parts / components take the identity values. Returns `t` itself when
+ * it is already complete.
+ */
+export function completeTransform(t: unknown): Transform {
+  const id = identityTransform();
+  if (!t || typeof t !== 'object') return id;
+  const o = t as Partial<Transform>;
+  const ok = (v: unknown) => Array.isArray(v) && v.length >= 3 && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+  if (ok(o.t) && ok(o.r) && ok(o.s)) return t as Transform;
+  const part = (v: unknown, d: Vec3): Vec3 => d.map((x, i) => {
+    const y = Array.isArray(v) ? v[i] : undefined;
+    return typeof y === 'number' && Number.isFinite(y) ? y : x;
+  }) as Vec3;
+  return { ...(o as object), t: part(o.t, id.t), r: part(o.r, id.r), s: part(o.s, id.s), order: o.order ?? 'XYZ' } as Transform;
+}

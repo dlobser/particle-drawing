@@ -4,7 +4,7 @@
  * Gizmo settings (space, size, snapping) live in `useGizmoSettings` so panels can show them.
  */
 import { create } from 'zustand';
-import { identityTransform, setProperty, type Command, type Id, type PropertyDef, type SceneNode, type Stroke, type Touched, type Transform } from '../../core';
+import { completeTransform, getProperty, setProperty, type Command, type Id, type PropertyDef, type SceneNode, type Stroke, type Touched, type Transform } from '../../core';
 import type { Vec3 } from '../../core/types';
 import { worldToCanvas } from '../../engine/camera';
 import { editKeyable } from '../keys/keying';
@@ -54,11 +54,15 @@ export function parentWorldOf(t: Transformable): M4 {
   return pid ? ((scene.worldMatrices.get(pid) as M4 | undefined) ?? m4()) : m4();
 }
 
-/** The transform as shown at the current frame (keys and pending edits applied). */
-function transformOf(t: Transformable): Transform {
+/**
+ * The transform as shown at the current frame (keys and pending edits applied). Strokes are read from
+ * the evaluated stroke map (not the drawn list, which leaves out strokes of hidden drawings), so a keyed
+ * stroke never falls back to its un-animated base.
+ */
+export function transformOf(t: Transformable): Transform {
   const scene = currentScene();
-  const evaluated = t.kind === 'node' ? scene.nodes.get(t.obj.id)?.transform : scene.strokes.find((s) => s.stroke.id === t.obj.id)?.stroke.transform;
-  return ((evaluated ?? t.obj.transform) as Transform | undefined) ?? identityTransform();
+  const evaluated = t.kind === 'node' ? scene.nodes.get(t.obj.id)?.transform : (scene.strokeById?.get(t.obj.id) ?? scene.strokes.find((s) => s.stroke.id === t.obj.id)?.stroke)?.transform;
+  return completeTransform(evaluated ?? t.obj.transform);
 }
 
 const animatedTransform = (id: Id) => docStore.doc.tracks.some((tr) => tr.target === id && tr.path.startsWith('transform.') && tr.keys.length > 0);
@@ -69,13 +73,18 @@ const animatedTransform = (id: Id) => docStore.doc.tracks.some((tr) => tr.target
  * keying workflow (pending edit shown at once, or a key with Auto key) so the drag is not lost
  * under the animation.
  */
-function writeTransforms(list: { id: Id; t: Transform }[]) {
+export function writeTransforms(list: { id: Id; t: Transform }[]) {
   const plain = list.filter((x) => !animatedTransform(x.id));
   if (plain.length === 1) docStore.execute(setProperty(plain[0].id, 'transform', plain[0].t, 'Transform'));
   else if (plain.length) docStore.execute(new SetTransformsCommand(plain, 'Transform'));
   for (const x of list) {
     if (plain.includes(x)) continue;
-    for (const p of ['t', 'r', 's'] as const) editKeyable(x.id, `transform.${p}`, VEC3, [...x.t[p]], 'change', 'Transform');
+    // each part through the keying workflow: its key on a key frame, a key with Auto key, else pending;
+    // parts that are not animated are plain edits (the whole transform when the object has none yet)
+    for (const p of ['t', 'r', 's'] as const) {
+      const path = `transform.${p}`;
+      editKeyable(x.id, path, transformDef(x.id, path), [...x.t[p]], 'change', 'Transform');
+    }
   }
 }
 
@@ -92,7 +101,9 @@ export function selectionOrigin(sel: Transformable[], first: Transformable): Vec
   const box = selectionBox(currentScene(), sel, docStore.doc.strokes);
   return box ? boxCentre(box) : undefined;
 }
-const VEC3 = { type: 'vec3' } as unknown as PropertyDef;
+/** Registered transform definition of a node or stroke (vec3: one track per component). */
+const transformDef = (id: Id, path: string): PropertyDef =>
+  getProperty(docStore.doc.nodes.some((n) => n.id === id) ? 'node' : 'stroke', path) ?? ({ type: 'vec3', path, label: path } as unknown as PropertyDef);
 
 /** Selected ids that can be transformed (locked nodes skipped). */
 export function transformableSelection(): Transformable[] {

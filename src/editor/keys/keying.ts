@@ -2,14 +2,14 @@
  * Keying workflow (spec "keys" > Keying workflow).
  *
  * Key button states: 'none' (unkeyed), 'key' (key on this frame), 'animated' (between keys),
- * 'changed' (value edited but not keyed). Editing an animated property does not touch the
- * document: the edit is held as a pending value (shown in the field, key button tinted) until the
- * key button is pressed or the frame changes. With Auto key on, editing an animated property sets
- * a key instead; "auto key any property" also keys properties that are not animated yet.
+ * 'changed' (value edited but not keyed). Editing an animated property on a frame where it has a
+ * key changes that key. Between keys the edit is held as a pending value (shown in the field, key
+ * button tinted) until the key button is pressed or the frame changes; with Auto key on it sets a
+ * key instead. "Auto key any property" also keys properties that are not animated yet.
  * Vector (vec3) properties use one track per component (`path.0`, `.1`, `.2`); colours are one
  * track with `space: 'oklab'`.
  */
-import { getByPath, newId, resolveProperty, type Command, type Id, type PDDocument, type PropertyDef, type Track } from '../../core';
+import { completeTransform, findById, getByPath, newId, resolveProperty, type Command, type Id, type PDDocument, type PropertyDef, type Track } from '../../core';
 import { evaluateTrackObject, type KeyValue, type TrackLike } from '../../curves/keyframes';
 import { setEvaluationOverrides, type EvalOverride } from '../../engine/evaluate';
 import type { EditPhase } from '../widgets/NumberField';
@@ -129,15 +129,47 @@ export function unkeyProperty(target: Id, path: string, def: PropertyDef | undef
 
 let autoGesture = false;
 
-/** Widget edit for a keyable property: pending value, auto key, or a plain property edit. */
+const TRANSFORM_PART = /^transform\.([trs])$/;
+
+/**
+ * Plain (not keyed) edit of a property. A part of a transform on an object without a whole transform
+ * (strokes start without one) writes the whole transform, so the rest stays identity instead of missing.
+ */
+function plainEdit(target: Id, path: string, value: unknown, phase: EditPhase, label?: string) {
+  const m = TRANSFORM_PART.exec(path);
+  if (m && phase !== 'end') {
+    const cur = getByPath(findById(docStore.doc, target), 'transform');
+    const whole = completeTransform(cur);
+    if (whole !== cur) {
+      editProperty(target, 'transform', { ...whole, [m[1]]: value }, phase, label);
+      return;
+    }
+  }
+  editProperty(target, path, value, phase, label);
+}
+
+/** The property has a key on this frame (any of its component tracks). */
+export function hasKeyAt(doc: PDDocument, target: Id, path: string, def: PropertyDef | undefined, frame: number): boolean {
+  return propertyTracks(doc, target, path, def).some((t) => t.keys.some((k) => Math.abs(k.t - frame) < 1e-3));
+}
+
+/**
+ * Widget / manipulator edit of a keyable property:
+ *   not animated: a plain property edit (or a first key with "auto key any property");
+ *   on a frame where it has a key: that key changes (as with shape keys: the edit is never lost);
+ *   between keys with Auto key: a new key;
+ *   between keys otherwise: a pending value (shown and rendered at this frame) until keyed or the frame changes.
+ * Never writes the un-animated base of an animated property (that would be hidden by the keys).
+ */
 export function editKeyable(target: Id, path: string, def: PropertyDef | undefined, value: unknown, phase: EditPhase, label?: string) {
   const ks = useKeys.getState();
   const animated = propertyTracks(docStore.doc, target, path, def).some((t) => t.keys.length);
   if (!animated && !(ks.autoKey && ks.autoKeyAll)) {
-    editProperty(target, path, value, phase, label);
+    plainEdit(target, path, value, phase, label);
     return;
   }
-  if (ks.autoKey) {
+  const frame = useEditor.getState().frame;
+  if (ks.autoKey || hasKeyAt(docStore.doc, target, path, def, frame)) {
     if (phase === 'end') {
       if (autoGesture) docStore.endGesture();
       autoGesture = false;
@@ -147,8 +179,8 @@ export function editKeyable(target: Id, path: string, def: PropertyDef | undefin
       docStore.beginGesture(label ?? `Key ${path}`);
       autoGesture = true;
     }
-    const frame = useEditor.getState().frame;
     docStore.execute(setKeysCommand(entriesFor(target, path, def, value, frame), label ?? `Key ${path}`));
+    clearPending(target, path);
     return;
   }
   if (phase === 'end') return;
