@@ -489,3 +489,15 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   Drivers / Smear / Tween / Depth panels, force / field paint / smear / tween pairs tools, Animate On and tween commands
   (not morph or shape-key commands), depth and accumulation property groups (Quality and Look panels), draw-on, echo,
   force, fluid, smear and bleed Inspector groups. Shortcut Alt+M (free; "mode").
+- 2026-12-06: **An edit on a frame where the property has a key changes that key** (all keyables through `editKeyable`,
+  the manipulator included), as shape keys already did; between keys the edit stays pending (item 24) unless Auto key
+  is on. A move on a key frame was otherwise lost on the next frame change. Stroke transforms are registered properties
+  (`strokeTransform.props.ts`); a partial transform evaluates with identity for the missing parts (`completeTransform`).
+  Freeze is refused while a transform is keyed (it would bake one frame into every frame); Reset of a keyed transform is
+  a keyed edit at the current frame.
+- 2026-12-06: **The Curves tab graphs shape keys as timing**: value = key index (key i at i), curve = progress through the
+  keys with the shape evaluation's own maths (`interpolateSegment` on the indices, after the segment `timing` remap), so
+  the graph is exactly where a value moving evenly from pose to pose would be. Keys move in time only (their value is
+  their order); handles exist on inner keys only and set `custom` speed = slope / smooth slope (end keys have a zero
+  smooth tangent, so speed cannot change them). Rejected: a 0..1 ramp per segment (hides the ease across keys and the
+  type of the far key) and graphing point coordinates (one curve per number of the shape).

@@ -235,8 +235,7 @@ All three options, sharing one blend / timing core (`core/tween`, `curves/tweenT
   closed curves, partial keys, time dependence, scene evaluation + pending override + mute + morph, editor pending /
   auto key / Escape / retime / remove all, package round trip + schema.
 - Not done / limits: track pre/post (loop, ping-pong) is ignored for shape tracks (they hold); Cut / Join refuse
-  shape-keyed strokes; copying a stroke does not copy its shape keys (as with other keys); the Curves tab does not graph
-  shape keys. Not verified: tweened layers containing shape-keyed strokes by eye, NURBS shape keys in the app, motion blur
+  shape-keyed strokes; copying a stroke does not copy its shape keys (as with other keys). Not verified: tweened layers containing shape-keyed strokes by eye, NURBS shape keys in the app, motion blur
   and onion ghosts by eye (they follow from evaluation; covered only by sub-frame unit tests).
 
 ## Simple mode (animation only) - built 2026-12-06
@@ -254,3 +253,26 @@ All three options, sharing one blend / timing core (`core/tween`, `curves/tweenT
   draw, and force nodes stay in the Outliner; fluid sims can still be run from the Fluid UI only when
   simple mode is off (the panel is hidden); not verified by eye: depth effects, trails, grain hold, motion blur in a
   real file render (covered by evaluation / options tests).
+
+## Keyed stroke transforms and shape keys in the Curves tab - fixed 2026-12-06
+- Owner report: stroke transform keys in the dope sheet but not editable in Curves; in-between key "not interpolating";
+  shape keys not graphed. Causes: the Curves value axis never framed the shown curves (stroke positions are hundreds of
+  units, the default view shows about -0.6..1.2, so keys were off screen); stroke transform properties were ad hoc defs
+  in the Transform panel (not registered); a partly keyed transform (Key position on a stroke without a transform, or a
+  single component track) evaluated with missing rotation / scale (NaN / crash); an edit on a key frame (auto key off)
+  only went pending, so a manipulator drag on a key frame was lost on frame change; shape tracks were listed, not graphed.
+- Fixed: `strokeTransform.props.ts` (stroke transform.t/r/s registered, Transform panel and manipulator use them);
+  `completeTransform` in evaluation and `strokeModel`; `editKeyable` changes the key on a key frame (all keyables, like
+  shape keys) and writes a whole transform when a stroke has none; manipulator reads the evaluated stroke (`strokeById`);
+  Transform panel Reset keyed-aware, Freeze disabled while keyed. Curves tab (`keys/curveData.ts`): value axis frames the
+  shown curves when the set changes; Shape row graphed as timing (key index over time, tween timing maths + segment
+  timing curve), keys move in time only, delete, type colours + "Shape key: ..." type list, inner-key handles set a
+  custom speed.
+- Verified in the app ([::1]:5179): X/Y/Z curves and keys on screen, dragging the frame-12 key changed the value
+  (50 -> 65) and undo restored it; key button at frame 12 between keys 0 and 24 kept the render at 12 identical and moved
+  frames 6 / 18 by under 2 px (the new smooth tangent); Shape row: three keys drawn, frame-24 key dragged to 20 (vertical
+  part ignored), type set to Hold, inner-key handle made it Custom (speed 2.66), Delete removed a key, each undone.
+  Manipulator on a keyed stroke: unit tests only (synthetic pointer drags in the hidden pane do not reach it).
+- Limits: shape-key handles only on inner keys (end keys' speed comes from their type); a segment timing curve is
+  shown in the graph but edited only in the Edit panel's Shape keys section; with partial shape keys the graph shows the
+  whole-key timing.

@@ -1008,6 +1008,8 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   `removeAllShapeKeys`, `updateKeyFromCurrent`, `setShapeKeyTypes`, `cycleShapeKeyTypeOp`; prefs `useShapeKeyPrefs`
   (`includeChannels`, `selectedOnly`, localStorage). UI `ShapeKeysSection` (Edit panel; compact in Tween panel), actions
   `actions/shapeKeys.actions.ts`. Dope sheet row "Shape" (`keys/model.ts describePath`); `keys/ops.ts` value tools skip it.
+  Curves tab: graphed as timing by `keys/curveData.ts` (`shapeProgress` = key index over time, `shapeKeyHandleSlope`,
+  `setShapeKeySlope` -> custom speed); `graphCurves` / `valueRange` also feed value tracks and the value-axis framing.
 
 ## Help — `docs/help/`, `src/editor/help/`, `scripts/help-*.mjs`
 * Pages: `docs/help/**/*.md` (contents order in `src/editor/help/toc.ts`; files starting with `_` are not pages).

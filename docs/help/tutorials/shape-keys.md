@@ -16,7 +16,8 @@ Key a stroke's own shape over time: drag its points at one frame, drag them agai
 ## Timing and key types
 - Each key has a type, as in [Tweening](tweening.md): **Smooth**, **Linear**, **Flat**, **Hold** or **Custom**. Pick it in the key list of the Shape keys section, or press [[key:Alt+K]] ([[menu:Animate > Cycle tween / shape key type]]) on a key's frame (or with shape keys selected in the dope sheet).
 - Between two keys a timing curve (the CurveEditor under the key list, for the segment under the playhead) remaps the progress, with the same presets as tween segments.
-- Move, scale, copy, paste and delete shape keys in the [[ui:Dope sheet]] like any key: moving a key moves that pose in time. The [[ui:Curves]] tab lists the Shape row but does not graph it (a key holds a whole shape, not a number).
+- Move, scale, copy, paste and delete shape keys in the [[ui:Dope sheet]] like any key: moving a key moves that pose in time.
+- The [[ui:Curves]] tab graphs the **timing** of the Shape row (a key holds a whole shape, not a number): up the side is the key number (first key at 0, the next at 1, …), across is time, and the curve shows how fast the line travels from pose to pose, with the key types and timing curves applied. Drag a key sideways to retime it (up and down does nothing), Delete removes it, and the toolbar's shape key type list sets Smooth, Linear, Flat, Hold or Custom for the selected keys (the key's colour shows its type). Select a key between two others and drag its handle: steeper makes it Custom with a higher speed through that pose, flatter slows it down. The first and last keys have no handles (their speed comes from their type).
 
 ## Options
 - **Include width/colour curves** (on by default): keys also store the width and other line curves and the base colour, so a width-handle drag or a Line Curves edit is keyed too. Off: keys store only the points; width and colour edits change the stroke itself.

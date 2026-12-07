@@ -24,6 +24,15 @@ Learn which selection and transform tool does what, which ones can drag a box, a
     *You should see:* nearby points follow with less and less strength, shown in orange. Set the reach with [[panel:Edit > Radius]] in the [[panel:Edit]] panel.
 13. For exact values, use the [[panel:Transform]] panel: [[panel:Transform > Translate]], [[panel:Transform > Rotate]] and [[panel:Transform > Scale]] of the first selected object, plus [[panel:Transform > Freeze]] and [[panel:Transform > Reset]].
 
+## Key a line's transform
+1. Hold the line's drawing for 30 frames or so (in the [[panel:Timeline]]'s [[ui:Frames]] tab), select the line, go to frame 0 and click the key button (◇) beside [[panel:Transform > Translate]] in the [[panel:Transform]] panel. In [[ws:Edit]] and [[ws:Animate]], [[key:S@maya]] ([[menu:Animate > Key transform]]) keys position, rotation and scale at once.
+2. Go to frame 24 and move the line with [[tool:Move]] ([[key:W]]) or type a value. Between keys (or after the last one) the move is *pending*: you see it, the key button is tinted, and changing frame throws it away. Click the key button to keep it. With [[ui:Auto key]] on, the move makes the key by itself.
+3. Go to frame 12 and click the key button without changing anything: the new key holds exactly the position shown there, so the motion stays where it was (the key is smooth, so the speed around it evens out a little). Move the line and key again: it now passes through the new position.
+4. On a frame that already has a key, moving the line (or typing) changes that key directly.
+5. Open the [[ui:Curves]] tab of the [[panel:Timeline]]: the line's Position X / Y / Z curves show with their keys, framed to fit. Drag keys, their handles, or change their tangents there; [[key:A]] (on the curve area) frames everything again.
+
+[[panel:Transform > Reset]] on a keyed line resets the transform at the current frame like any keyed edit (pending, or the key on a key frame). [[panel:Transform > Freeze]] is off while the transform is keyed: remove the keys first (freezing would bake one frame's transform into every frame).
+
 ## Why it works / what to know
 Which tool does what:
 
