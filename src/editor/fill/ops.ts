@@ -22,13 +22,15 @@ export interface FillPrefs {
   bucketHoles: boolean;
   /** Where new fills draw. */
   order: FillOrder;
+  /** Every new brush stroke gets its own fill (editor/fill/brushFill.ts). */
+  fillNewStrokes: boolean;
   set(p: Partial<Omit<FillPrefs, 'set'>>): void;
 }
 
 export const useFillPrefs = create<FillPrefs>()(
-  persist((set) => ({ look: '', bucketHoles: true, order: 'below' as FillOrder, set: (p) => set(p) }), {
+  persist((set) => ({ look: '', bucketHoles: true, order: 'below' as FillOrder, fillNewStrokes: false, set: (p) => set(p) }), {
     name: 'pd.fill.v1',
-    partialize: (s) => ({ look: s.look, bucketHoles: s.bucketHoles, order: s.order }),
+    partialize: (s) => ({ look: s.look, bucketHoles: s.bucketHoles, order: s.order, fillNewStrokes: s.fillNewStrokes }),
   }),
 );
 
@@ -99,6 +101,20 @@ function selected(): Stroke[] {
 }
 
 const outlinesOf = (list: Stroke[]) => list.filter((s) => !isFill(s));
+
+/** One fill over some strokes as one undo step; selects it unless `select` is false. */
+export function fillStrokes(strokes: Stroke[], label: string, select = true): Id | null {
+  docStore.beginGesture(label);
+  let id: Id | null = null;
+  try {
+    id = addFill(outlinesOf(strokes));
+  } finally {
+    docStore.endGesture();
+  }
+  if (id && select) useEditor.getState().setSelection([id]);
+  if (id) requestRender();
+  return id;
+}
 
 /** Fill selection: one fill from all selected strokes (even-odd: inner outlines become holes). */
 export function fillSelection(): Id | null {

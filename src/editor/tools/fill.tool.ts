@@ -4,6 +4,7 @@
  * Click an existing fill to select it; Shift+click gives it the current colour and fill Look.
  * Open strokes count as closed by a straight line between their ends (editor/fill/ops.ts bucketAt).
  */
+import '../fill/brushFill';
 import { bucketAt } from '../fill/ops';
 import { registerTool } from './registry';
 

@@ -115,6 +115,7 @@ function FillPanel() {
         <Select value={prefs.order} options={[['below', 'Below the outline'], ['above', 'Above the outline']]} onChange={(v) => prefs.set({ order: v })} />
       </Row>
       <Check value={prefs.bucketHoles} label="Fill tool leaves enclosed strokes empty" title="Strokes inside the clicked outline become holes" onChange={(v) => prefs.set({ bucketHoles: v })} />
+      <Check value={prefs.fillNewStrokes} label="Fill new brush strokes as I draw" title="Every stroke the brush draws gets its own fill (closed by a straight line between its ends)" onChange={(v) => prefs.set({ fillNewStrokes: v })} />
       <div className="pd-buttons">
         <Btn onClick={() => newLookFor(null, 'solid')}>New solid Look</Btn>
         <Btn onClick={() => newLookFor(null, 'texture')}>New texture Look</Btn>

@@ -15,8 +15,9 @@ const strokeOf = (id: Id) => {
   const s = findById<Stroke>(docStore.doc, id);
   return s ? viewStroke(s) : undefined;
 };
+/** Selected strokes with curves to edit (fills have none: their outlines are edited instead, core/fill.ts). */
 export const selectedStrokes = (): Stroke[] =>
-  useEditor.getState().selection.map(strokeOf).filter((s): s is Stroke => !!s && !!s.curve);
+  useEditor.getState().selection.map(strokeOf).filter((s): s is Stroke => !!s && !!s.curve && s.kind !== 'fill');
 
 function msg(m: string) {
   useEditor.setState({ message: m });

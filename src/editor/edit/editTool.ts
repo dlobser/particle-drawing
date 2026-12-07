@@ -48,7 +48,7 @@ const strokeOf = (id: Id) => {
 };
 
 function selectedStrokes(): Stroke[] {
-  return useEditor.getState().selection.map(strokeOf).filter((s): s is Stroke => !!s && !!s.curve);
+  return useEditor.getState().selection.map(strokeOf).filter((s): s is Stroke => !!s && !!s.curve && s.kind !== 'fill');
 }
 
 // ---------------------------------------------------------------------------- geometry helpers

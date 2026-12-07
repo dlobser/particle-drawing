@@ -19,7 +19,7 @@ function setup() {
   doc.strokes.push(mk('a', rectPts(0, 0, 100, 100)), mk('b', rectPts(25, 25, 50, 50)), mk('c', rectPts(40, 40, 10, 10)));
   doc.layers[0].drawings[0].strokes.push('a', 'b', 'c');
   docStore.replaceDocument(doc);
-  useFillPrefs.setState({ look: '', bucketHoles: true, order: 'below' });
+  useFillPrefs.setState({ look: '', bucketHoles: true, order: 'below', fillNewStrokes: false });
   useEditor.setState({ frame: 0, selection: [] });
 }
 const fills = () => docStore.doc.strokes.filter(isFill) as FillStroke[];
@@ -88,6 +88,22 @@ describe('fill commands', () => {
     const copy = docStore.doc.strokes.find((s) => ids.includes(s.id) && isFill(s)) as FillStroke;
     const outline = ids.find((x) => x !== copy.id)!;
     expect(copy.fill.boundaries).toEqual([outline]);
+  });
+});
+
+describe('fill new brush strokes', () => {
+  it('a committed brush stroke gets its own fill when the option is on', async () => {
+    await import('./brushFill');
+    const { brushHooks } = await import('../drawing/brushHooks');
+    const run = (s: Stroke) => brushHooks.forEach((h) => h.finish?.(s, []));
+    const a = docStore.doc.strokes.find((s) => s.id === 'a')!;
+    run(a);
+    await Promise.resolve();
+    expect(fills()).toHaveLength(0);
+    useFillPrefs.setState({ fillNewStrokes: true });
+    run(a);
+    await Promise.resolve();
+    expect(fills().map((f) => f.fill.boundaries)).toEqual([['a']]);
   });
 });
 
