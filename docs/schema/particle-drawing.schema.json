@@ -129,6 +129,16 @@
           }
         },
         "normals": { "$ref": "#/$defs/numbersOrRef" },
+        "fill": {
+          "description": "Fills (kind 'fill'): the area is derived from these boundary strokes every frame (core/fill.ts).",
+          "type": "object",
+          "required": ["boundaries"],
+          "properties": {
+            "boundaries": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+            "order": { "enum": ["below", "above"] },
+            "rule": { "enum": ["evenodd", "nonzero"] }
+          }
+        },
         "channels": { "type": "object", "additionalProperties": { "$ref": "#/$defs/curve1d" } }
       }
     },
