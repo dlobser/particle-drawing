@@ -1,11 +1,11 @@
 /**
  * TimelineCommand: an undoable wrapper around timeline edits (timeline.ts). It snapshots the layer
- * list, every layer's fields and drawings, and the stroke list before and after the edit, and restores
+ * list, every layer's fields and drawings, the stroke list and the track list before and after the edit, and restores
  * them IN PLACE (same layer / drawing / stroke objects), so other commands that captured those objects
  * keep working across undo/redo. Consecutive commands with the same mergeKey inside a gesture merge
  * (a hold-edge drag is one undo step).
  */
-import { markStructureChanged, type Command, type Drawing, type Id, type Layer, type PDDocument, type Stroke, type Touched } from '../../core';
+import { markStructureChanged, type Command, type Drawing, type Id, type Layer, type PDDocument, type Stroke, type Touched, type Track } from '../../core';
 
 interface DrawingSnap {
   ref: Drawing;
@@ -19,6 +19,8 @@ interface LayerSnap {
 interface Snapshot {
   layers: LayerSnap[];
   strokes: Stroke[];
+  /** Track list (membership only: copies of drawings bring their strokes' keys along). */
+  tracks: Track[];
 }
 
 function snap(doc: PDDocument): Snapshot {
@@ -32,6 +34,7 @@ function snap(doc: PDDocument): Snapshot {
       };
     }),
     strokes: [...doc.strokes],
+    tracks: [...doc.tracks],
   };
 }
 
@@ -48,6 +51,7 @@ function restore(doc: PDDocument, s: Snapshot) {
     l.ref.drawings = l.drawings.map((d) => d.ref);
   }
   doc.strokes.splice(0, doc.strokes.length, ...s.strokes);
+  doc.tracks.splice(0, doc.tracks.length, ...s.tracks);
   markStructureChanged(doc);
 }
 

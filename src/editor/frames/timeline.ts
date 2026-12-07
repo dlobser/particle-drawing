@@ -7,7 +7,7 @@
  * overlapping. A drawing is shown for start <= f < start + length. Gaps are blank frames.
  * "Ripple" edits push or pull every later drawing on the same layer, like TVPaint exposure edits.
  */
-import { newId, newSeed, type Drawing, type Id, type Layer, type PDDocument, type Stroke } from '../../core';
+import { newId, newSeed, type Drawing, type Id, type Layer, type PDDocument, type Stroke, type Track } from '../../core';
 
 export const end = (d: Drawing) => d.start + d.length;
 
@@ -58,9 +58,30 @@ export function drawingStarts(layers: Layer[]): number[] {
 
 // ---------------------------------------------------------------- strokes
 
-/** Deep-copy strokes into the document with new ids and seeds. Returns the new ids. */
-export function cloneStrokes(doc: PDDocument, ids: Id[]): Id[] {
+/**
+ * Give copied strokes the keys of their sources: every track in `tracks` whose target is a key of `map`
+ * (source id -> copy id) is copied onto the copy, its keys moved by `dt` frames (transform keys, shape
+ * keys, keyed properties travel with a copied drawing).
+ */
+export function cloneTracks(doc: PDDocument, tracks: Track[], map: Map<Id, Id>, dt = 0): void {
+  for (const tr of tracks) {
+    const target = map.get(tr.target);
+    if (!target) continue;
+    const c = JSON.parse(JSON.stringify(tr)) as Track;
+    c.id = newId('tr');
+    c.target = target;
+    for (const k of c.keys) {
+      k.t += dt;
+      if (k.id) k.id = newId('ky');
+    }
+    doc.tracks.push(c);
+  }
+}
+
+/** Deep-copy strokes into the document with new ids and seeds, with their keys moved by `dt` frames. Returns the new ids. */
+export function cloneStrokes(doc: PDDocument, ids: Id[], dt = 0): Id[] {
   const out: Id[] = [];
+  const map = new Map<Id, Id>();
   for (const id of ids) {
     const s = doc.strokes.find((x) => x.id === id);
     if (!s) continue;
@@ -69,7 +90,9 @@ export function cloneStrokes(doc: PDDocument, ids: Id[]): Id[] {
     c.seed = newSeed();
     doc.strokes.push(c);
     out.push(c.id);
+    map.set(id, c.id);
   }
+  cloneTracks(doc, [...doc.tracks], map, dt);
   return out;
 }
 
@@ -153,7 +176,7 @@ export function cellState(layer: Layer, frame: number): CellState {
 export function duplicateDrawing(doc: PDDocument, layer: Layer, d: Drawing): Drawing {
   const at = end(d);
   shiftFrom(layer, at, d.length);
-  const copy: Drawing = { ...JSON.parse(JSON.stringify(d)), id: newId('d'), start: at, strokes: cloneStrokes(doc, d.strokes) };
+  const copy: Drawing = { ...JSON.parse(JSON.stringify(d)), id: newId('d'), start: at, strokes: cloneStrokes(doc, d.strokes, at - d.start) };
   layer.drawings.splice(layer.drawings.indexOf(d) + 1, 0, copy);
   return copy;
 }
@@ -284,7 +307,18 @@ export interface CellClip {
   /** Frames covered (from the first copied start). */
   span: number;
   /** One entry per copied layer, top-to-bottom order as selected. */
-  layers: { drawings: { start: number; length: number; strokes: Stroke[] }[] }[];
+  layers: { drawings: CellClipDrawing[] }[];
+}
+
+export interface CellClipDrawing {
+  /** Start relative to the first copied frame. */
+  start: number;
+  length: number;
+  strokes: Stroke[];
+  /** Tracks (keys) of those strokes, targets still the source ids; key times as in the source. */
+  tracks?: Track[];
+  /** Frame the drawing started at when copied (pasted keys move by the difference). */
+  origStart?: number;
 }
 
 /** Copy drawings starting in [from, to] on each layer (strokes deep-copied, positions relative). */
@@ -296,10 +330,13 @@ export function copyCells(doc: PDDocument, layers: Layer[], from: number, to: nu
     out.layers.push({
       drawings: ds.map((d) => {
         span = Math.max(span, end(d) - from);
+        const ids = new Set(d.strokes);
         return {
           start: d.start - from,
           length: d.length,
           strokes: d.strokes.map((id) => doc.strokes.find((s) => s.id === id)).filter((s): s is Stroke => !!s).map((s) => JSON.parse(JSON.stringify(s)) as Stroke),
+          tracks: doc.tracks.filter((t) => ids.has(t.target)).map((t) => JSON.parse(JSON.stringify(t)) as Track),
+          origStart: d.start,
         };
       }),
     });
@@ -316,14 +353,17 @@ export function pasteCells(doc: PDDocument, layers: Layer[], frame: number, clip
     if (!layer) return;
     for (const cd of cl.drawings) {
       const ids: Id[] = [];
+      const map = new Map<Id, Id>();
       for (const s of cd.strokes) {
         const c = JSON.parse(JSON.stringify(s)) as Stroke;
         c.id = newId('k');
         c.seed = newSeed();
         doc.strokes.push(c);
         ids.push(c.id);
+        map.set(s.id, c.id);
       }
       const d: Drawing = { id: newId('d'), start: Math.max(0, frame + cd.start), length: cd.length, strokes: ids };
+      cloneTracks(doc, cd.tracks ?? [], map, d.start - (cd.origStart ?? d.start));
       placeDrawing(doc, layer, d);
       made.push(d);
     }

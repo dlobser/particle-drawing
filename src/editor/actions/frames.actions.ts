@@ -1,6 +1,7 @@
 /** Frames: flipping, playback, drawings/holds, cell ranges, layers, onion skin, in/out, audio (menu "Animate"). */
 import { useEditor } from '../state/editorStore';
 import { pickAndImportAudio } from '../frames/audio';
+import { copyMeansCells, pasteMeansCells } from '../frames/clipContext';
 import { useFrames } from '../frames/framesState';
 import * as ops from '../frames/ops';
 import { play } from '../frames/playback';
@@ -52,9 +53,10 @@ registerActions([
     const v = window.prompt('Retime factor (2 = twice as long, 0.5 = half)', '2');
     if (v) ops.retimeOp(Number(v));
   } },
-  { id: 'frames.copyCells', label: 'Copy cells', menu: M, group: 'd-range', order: 35, run: () => ops.copyCellsOp() },
-  { id: 'frames.cutCells', label: 'Cut cells', menu: M, group: 'd-range', order: 36, run: () => ops.copyCellsOp(true) },
-  { id: 'frames.pasteCells', label: 'Paste cells at playhead', menu: M, group: 'd-range', order: 37, enabled: () => !!useFrames.getState().clip, run: ops.pasteCellsOp },
+  // Ctrl+C / X / V are shared with the stroke clipboard: clipContext says which one they mean right now
+  { id: 'frames.copyCells', label: 'Copy cells', menu: M, group: 'd-range', order: 35, shortcut: 'Ctrl+C', enabled: copyMeansCells, run: () => ops.copyCellsOp() },
+  { id: 'frames.cutCells', label: 'Cut cells', menu: M, group: 'd-range', order: 36, shortcut: 'Ctrl+X', enabled: copyMeansCells, run: () => ops.copyCellsOp(true) },
+  { id: 'frames.pasteCells', label: 'Paste cells at playhead', menu: M, group: 'd-range', order: 37, shortcut: 'Ctrl+V', enabled: pasteMeansCells, run: ops.pasteCellsOp },
   // layers
   { id: 'frames.layer.new', label: 'New layer', menu: M, group: 'e-layer', order: 40, run: () => ops.newLayerOp(false) },
   { id: 'frames.layer.newPersistent', label: 'New persistent layer', menu: M, group: 'e-layer', order: 41, run: () => ops.newLayerOp(true) },

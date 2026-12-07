@@ -142,6 +142,27 @@ describe('timeline model', () => {
     expect(doc.strokes).toHaveLength(4);
   });
 
+  it('pasted and duplicated drawings bring the keys of their strokes, moved with the drawing', () => {
+    const { doc, layer } = setup([[2, 4, ['a', 'b']]]);
+    doc.tracks.push({ id: 't1', target: 'a', path: 'transform.t', keys: [{ id: 'k1', t: 2, v: [0, 0, 0] }, { id: 'k2', t: 5, v: [10, 0, 0] }] });
+    doc.tracks.push({ id: 't2', target: 'other', path: 'x', keys: [{ t: 0, v: 1 }] });
+    const clip = copyCells(doc, [layer], 2, 2);
+    const [pasted] = pasteCells(doc, [layer], 20, clip);
+    const copyOfA = pasted.strokes[0];
+    const tr = doc.tracks.filter((t) => t.target === copyOfA);
+    expect(tr).toHaveLength(1);
+    expect(tr[0].id).not.toBe('t1');
+    expect(tr[0].path).toBe('transform.t');
+    expect(tr[0].keys.map((k) => k.t)).toEqual([20, 23]);
+    expect(tr[0].keys.map((k) => k.id)).not.toContain('k1');
+    expect(doc.tracks.find((t) => t.id === 't1')!.keys.map((k) => k.t)).toEqual([2, 5]); // source untouched
+    expect(doc.tracks).toHaveLength(3); // nothing copied for unrelated targets
+    const dup = duplicateDrawing(doc, layer, layer.drawings[0]);
+    const dupTr = doc.tracks.filter((t) => t.target === dup.strokes[0]);
+    expect(dupTr).toHaveLength(1);
+    expect(dupTr[0].keys.map((k) => k.t)).toEqual([2 + dup.start - 2, 5 + dup.start - 2]);
+  });
+
   it('merge layers keeps both drawings per span', () => {
     const { doc, layer: lower } = setup([[0, 4, ['a']]]);
     const upper: Layer = { id: 'U', name: 'U', visible: true, drawings: [{ id: 'u0', start: 2, length: 4, strokes: ['b'] }] };
@@ -172,6 +193,19 @@ describe('TimelineCommand', () => {
     store.redo();
     expect(shape(layer)).toEqual([[0, 4], [4, 4]]);
     expect(doc.layers[0]).toBe(layer);
+  });
+
+  it('undo removes the keys a paste brought along', () => {
+    const { doc, layer } = setup([[0, 4, ['a']]]);
+    doc.tracks.push({ id: 't1', target: 'a', path: 'transform.t', keys: [{ t: 0, v: [0, 0, 0] }] });
+    const store = new DocStore(doc);
+    const clip = copyCells(doc, [layer], 0, 0);
+    store.execute(timelineCommand('paste', (d) => pasteCells(d, [d.layers[0]], 10, clip)));
+    expect(doc.tracks).toHaveLength(2);
+    store.undo();
+    expect(doc.tracks.map((t) => t.id)).toEqual(['t1']);
+    store.redo();
+    expect(doc.tracks).toHaveLength(2);
   });
 
   it('merges a drag into one step', () => {
