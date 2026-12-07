@@ -7,6 +7,7 @@ import { useEditor } from '../state/editorStore';
 import { activeSurfaceId, docStore } from '../state/session';
 import type { ToolContext } from '../tools/registry';
 import { sceneNow } from '../edit/view';
+import { helperShown } from '../viewport3d/helpers';
 import { useSymmetryUi } from './state';
 
 function drawFrame(g: CanvasRenderingContext2D, ctx: ToolContext, world: mat4, effects: SymmetryEffect[], alpha: number) {
@@ -72,6 +73,7 @@ function drawFrame(g: CanvasRenderingContext2D, ctx: ToolContext, world: mat4, e
 
 /** Guides for live symmetry (when on) and for the selected strokes' stacks. */
 export function drawSymmetryGuides(g: CanvasRenderingContext2D, ctx: ToolContext) {
+  if (!helperShown('symmetry')) return;
   const { scene } = sceneNow();
   const doc = docStore.doc;
   const surfaceWorld = (id: Id | undefined) => (id && scene.worldMatrices.get(id)) || mat4.create();

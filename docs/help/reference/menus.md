@@ -81,10 +81,15 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Back to shot (follow cuts) | `Alt+Shift+C` | `Alt+Shift+C` |  |
 | Cut to the viewed camera here |  |  |  |
 | Use the viewed camera for the whole shot |  |  |  |
+| Show working objects | `Alt+G` | `Alt+G` |  |
 | Work camera: front |  |  |  |
+| Show forces, fields and fluid |  |  |  |
 | Work camera: back |  |  |  |
+| Show symmetry axes |  |  |  |
 | Work camera: left |  |  |  |
+| Show surface grids |  |  |  |
 | Work camera: right |  |  |  |
+| Show cameras and locators |  |  |  |
 | Work camera: top |  |  |  |
 | Work camera: bottom |  |  |  |
 | Work camera: match render camera |  |  |  |

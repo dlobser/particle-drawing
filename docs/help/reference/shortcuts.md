@@ -42,6 +42,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+G` | Show working objects | View menu |
 | `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
@@ -164,6 +165,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+G` | Show working objects | View menu |
 | `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |

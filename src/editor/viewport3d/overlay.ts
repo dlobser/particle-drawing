@@ -13,6 +13,7 @@ import { getTranslation, transformPoint, type M4 } from '../../engine/scene/xfor
 import { drawMotionPaths } from '../keys/motionPath';
 import { useEditor } from '../state/editorStore';
 import { activeSurfaceId, docStore } from '../state/session';
+import { helperShown, helpersOn } from './helpers';
 import { paneLook } from './paneControl';
 import { useView3d, type PaneId } from './view3dStore';
 
@@ -241,7 +242,7 @@ export function drawPaneOverlay(pane: PaneId, g: G, fv: FrameView, scene: Evalua
   const look = paneLook(pane, scene);
   const camLook = look.kind === 'camera';
   // surface guides
-  if (v3.guideOpacity > 0) {
+  if (v3.guideOpacity > 0 && helperShown('surfaces')) {
     for (const n of docStore.doc.nodes) {
       if (n.type !== 'surface' || n.visible === false) continue;
       const isActive = n.id === activeId;
@@ -251,18 +252,21 @@ export function drawPaneOverlay(pane: PaneId, g: G, fv: FrameView, scene: Evalua
       if (w) surfaceGuides(g, fv, scene.nodes.get(n.id) ?? n, w, isActive, v3.guideOpacity * (camLook ? 0.6 : 1));
     }
   }
-  drawMotionPaths(g, fv);
-  for (const hook of paneOverlayHooks) hook(pane, g, fv, scene);
+  if (helpersOn()) drawMotionPaths(g, fv);
+  if (helperShown('forces')) for (const hook of paneOverlayHooks) hook(pane, g, fv, scene);
+  const cams = helperShown('cameras');
   if (camLook) {
     // other cameras (the one looked through is hidden), then the gate on top
-    drawCameraFrustums(g, fv, scene, look.id, look.shotId, selection, v3.renderCamUnlocked, true);
+    if (cams) drawCameraFrustums(g, fv, scene, look.id, look.shotId, selection, v3.renderCamUnlocked, true);
     if (v3.gate) drawGate(g, fv, v3.renderCamUnlocked, v3.overscan);
     else if (v3.renderCamUnlocked) drawGate(g, { ...fv }, true, 0);
     return;
   }
   // work camera: every camera's frustum (names come with the locators), locators
-  drawCameraFrustums(g, fv, scene, undefined, look.shotId, selection, v3.renderCamUnlocked, false);
-  drawLocators(g, fv, scene, selection);
+  if (cams) {
+    drawCameraFrustums(g, fv, scene, undefined, look.shotId, selection, v3.renderCamUnlocked, false);
+    drawLocators(g, fv, scene, selection);
+  }
   g.fillStyle = 'rgba(255,255,255,0.7)';
   g.font = `${11 * dpr()}px sans-serif`;
   g.fillText('Work camera', 10 * dpr(), fv.size.canvasH - 10 * dpr());

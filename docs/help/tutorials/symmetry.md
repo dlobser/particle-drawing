@@ -39,6 +39,7 @@ Draw with live mirror and radial symmetry, stack effects, add symmetry to lines 
 > - **The mirror is in the wrong place** — the effect's [[panel:Symmetry > Frame]] is the surface centre. Make a [[panel:Symmetry > New frame]] and move it with [[tool:Move]] ([[key:W]]).
 > - **Symmetrize made a line with no copies** — the line ended on the axis and was welded into one real line. Turn off [[panel:Symmetry > Weld at axis]] to get a live mirror instead.
 > - **Make real is greyed out** — the selected line has no symmetry of its own (its copies may come from its group).
+> - **The axis lines are in the way** — [[menu:View > Show symmetry axes]] hides them; [[menu:View > Show working objects]] ([[key:Alt+G]]) hides every working object at once. The symmetry still works.
 > - **Hue shift does nothing** — not drawn yet (known gap).
 > - **Copies do not react to forces the way the Forces switch says** — not honoured yet (known gap).
 

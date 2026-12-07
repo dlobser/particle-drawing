@@ -1,6 +1,6 @@
 # Particle Drawing — complete help (one file)
 
-App version 0.1.0, commit 226fcd9, built 2026-12-07.
+App version 0.1.0, commit 2e2f94a, built 2026-12-07.
 
 ## Note for an AI assistant reading this file
 
@@ -918,6 +918,7 @@ Draw with live mirror and radial symmetry, stack effects, add symmetry to lines 
 > - **The mirror is in the wrong place** — the effect's **Symmetry > Frame** is the surface centre. Make a **Symmetry > New frame** and move it with **Move** (`W`).
 > - **Symmetrize made a line with no copies** — the line ended on the axis and was welded into one real line. Turn off **Symmetry > Weld at axis** to get a live mirror instead.
 > - **Make real is greyed out** — the selected line has no symmetry of its own (its copies may come from its group).
+> - **The axis lines are in the way** — **View > Show symmetry axes** hides them; **View > Show working objects** (`Alt+G`) hides every working object at once. The symmetry still works.
 > - **Hue shift does nothing** — not drawn yet (known gap).
 > - **Copies do not react to forces the way the Forces switch says** — not honoured yet (known gap).
 
@@ -1692,6 +1693,7 @@ Add a Noise force so your drawn lines drift and boil, control how fast and how f
 > - **Nothing moves at all** — **Speed** is 0, the force is disabled in the list, or the current frame is outside **From frame** / **To frame**. Check the badge under **Active**.
 > - **Only the dots move, not the line** — **Target** is **Particles (move dots)**. Set **Both** or **Strokes (bend the line)**.
 > - **The brush-bound force moves the whole drawing** — **Falloff shape** is still **Infinite**. Use **Sphere** with a small **Radius**.
+> - **The force gizmos are in the way** — **View > Show working objects** (`Alt+G`) hides every working object at once (forces, fields, fluid, symmetry axes, surface grids, cameras, motion paths); **View > Show forces, fields and fluid** hides only these. Nothing changes in the animation or in renders.
 > - **Some strokes ignore the force** — they are outside its **Forces > Reach** or excluded by **Affects**, or their **Forces act on** is **No forces**.
 
 ### Related
@@ -2333,10 +2335,15 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Back to shot (follow cuts) | `Alt+Shift+C` | `Alt+Shift+C` |  |
 | Cut to the viewed camera here |  |  |  |
 | Use the viewed camera for the whole shot |  |  |  |
+| Show working objects | `Alt+G` | `Alt+G` |  |
 | Work camera: front |  |  |  |
+| Show forces, fields and fluid |  |  |  |
 | Work camera: back |  |  |  |
+| Show symmetry axes |  |  |  |
 | Work camera: left |  |  |  |
+| Show surface grids |  |  |  |
 | Work camera: right |  |  |  |
+| Show cameras and locators |  |  |  |
 | Work camera: top |  |  |  |
 | Work camera: bottom |  |  |  |
 | Work camera: match render camera |  |  |  |
@@ -2829,6 +2836,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+G` | Show working objects | View menu |
 | `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |
@@ -2951,6 +2959,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Alt+B` | Blank frame | Animate menu |
 | `Alt+C` | Look through selected camera | View menu |
 | `Alt+D` | Duplicate drawing | Animate menu |
+| `Alt+G` | Show working objects | View menu |
 | `Alt+H` | Add selection to fill as hole | Stroke menu |
 | `Alt+I` | Set in mark | Animate menu |
 | `Alt+K` | Cycle tween / shape key type | Animate menu (only in Draw, Animate, Edit) |

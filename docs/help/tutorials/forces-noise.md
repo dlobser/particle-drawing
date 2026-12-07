@@ -61,6 +61,7 @@ Add a Noise force so your drawn lines drift and boil, control how fast and how f
 > - **Nothing moves at all** — [[prop:Speed]] is 0, the force is disabled in the list, or the current frame is outside [[prop:From frame]] / [[prop:To frame]]. Check the badge under [[ui:Active]].
 > - **Only the dots move, not the line** — [[prop:Target]] is [[ui:Particles (move dots)]]. Set [[ui:Both]] or [[ui:Strokes (bend the line)]].
 > - **The brush-bound force moves the whole drawing** — [[prop:Falloff shape]] is still [[ui:Infinite]]. Use [[ui:Sphere]] with a small [[prop:Radius]].
+> - **The force gizmos are in the way** — [[menu:View > Show working objects]] ([[key:Alt+G]]) hides every working object at once (forces, fields, fluid, symmetry axes, surface grids, cameras, motion paths); [[menu:View > Show forces, fields and fluid]] hides only these. Nothing changes in the animation or in renders.
 > - **Some strokes ignore the force** — they are outside its [[panel:Forces > Reach]] or excluded by [[prop:Affects]], or their [[prop:Forces act on]] is [[ui:No forces]].
 
 ## Related

@@ -598,10 +598,32 @@
      "submenu": false
     },
     {
+     "id": "view.helpers",
+     "label": "Show working objects",
+     "menu": "View",
+     "group": "overlays",
+     "keys": {
+      "painter": "Alt+G",
+      "maya": "Alt+G"
+     },
+     "submenu": false
+    },
+    {
      "id": "view.quick.front",
      "label": "Work camera: front",
      "menu": "View",
      "group": "w-quick",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "view.helpers.forces",
+     "label": "Show forces, fields and fluid",
+     "menu": "View",
+     "group": "overlays",
      "keys": {
       "painter": "",
       "maya": ""
@@ -620,6 +642,17 @@
      "submenu": false
     },
     {
+     "id": "view.helpers.symmetry",
+     "label": "Show symmetry axes",
+     "menu": "View",
+     "group": "overlays",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
      "id": "view.quick.left",
      "label": "Work camera: left",
      "menu": "View",
@@ -631,10 +664,32 @@
      "submenu": false
     },
     {
+     "id": "view.helpers.surfaces",
+     "label": "Show surface grids",
+     "menu": "View",
+     "group": "overlays",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
      "id": "view.quick.right",
      "label": "Work camera: right",
      "menu": "View",
      "group": "w-quick",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "view.helpers.cameras",
+     "label": "Show cameras and locators",
+     "menu": "View",
+     "group": "overlays",
      "keys": {
       "painter": "",
       "maya": ""
@@ -20714,6 +20769,7 @@
   "(docStore.doc.settings as unknown as Record",
   "(downloaded)",
   "(error ?",
+  "(forces, symmetry, grids, cameras, motion paths)",
   "(frame",
   "(frame $",
   "(id: Id, kind: K, value: ConstraintSet[K] | undefined): void",
@@ -21300,6 +21356,7 @@
   "Alt+B",
   "Alt+C",
   "Alt+D",
+  "Alt+G",
   "Alt+H",
   "Alt+I",
   "Alt+K",
@@ -22951,6 +23008,7 @@
   "Show only the selected (and pinned) objects; off lists every animated object",
   "Show the analysed signals (level, bands, beats) as lanes",
   "Show the whole project (double-click the bar does the same)",
+  "Show working objects",
   "Shrink",
   "Shrink point selection",
   "Shutter",
@@ -23313,6 +23371,7 @@
   "Work camera:",
   "Work camera: match render camera",
   "Work camera: save bookmark",
+  "Working objects",
   "World (fixed units)",
   "Write the driven value as keys over the in/out range (or the whole project), then remove the drivers",
   "Write the driven value as one key per frame and remove the drivers",
@@ -23371,6 +23430,7 @@
   "`, kind: 'effects', depth: 1, label: `Effects reaching this stroke ($",
   "`, kind: 'tool', label: `$",
   "`, label: `Library brush $",
+  "`, label: `Show $",
   "`, label: `Work camera: $",
   "`, menu: 'Forces', group: i",
   "`, overrides:",
@@ -23515,6 +23575,7 @@
   "cameraCuts",
   "cameraId",
   "cameras",
+  "cameras and locators",
   "cancel",
   "cancelled",
   "canvas",
@@ -23780,6 +23841,7 @@
   "forceWarp",
   "forces",
   "forces enabled: only the first",
+  "forces, fields and fluid",
   "forces.brushBind",
   "forces.fieldPaint",
   "forces.newField",
@@ -24556,6 +24618,8 @@
   "suni",
   "surface",
   "surface depth…",
+  "surface grids",
+  "surfaces",
   "suspended",
   "svg",
   "swatches",
@@ -24566,6 +24630,7 @@
   "sy",
   "symmetric",
   "symmetry",
+  "symmetry axes",
   "symmetry.makeReal",
   "symmetryFrame",
   "sz",
