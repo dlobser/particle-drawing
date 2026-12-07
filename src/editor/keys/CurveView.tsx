@@ -7,18 +7,26 @@
  * select, then the transform box's handles scale time (sides) or value (top/bottom), inside moves.
  * Double-click a curve inserts a key without changing its shape. Wheel zooms time at the cursor (as in
  * every Timeline tab), Ctrl+wheel zooms values at the cursor, Shift+wheel pans time; wheel over the
- * curve list scrolls it; middle-drag pans. A frame all, F frame selection.
+ * curve list scrolls it; middle-drag pans. A frame all, F frame selection. When the set of shown curves
+ * changes, the value axis frames their keys (strokes move in hundreds of units, colours in 0..1).
+ *
+ * Shape keys (track path `shape`) graph their timing (curveData.ts): value = key index, keys move in time
+ * only, their colour is their type (Shape key type list in the toolbar), inner keys' handles set a custom
+ * speed. Value tools, typed values and double-click insert leave them alone.
  */
 import { useSharedKeyAxis, useTimeArea, useTimeWheel } from '../frames/timeView';
 import { useEffect, useRef, useState } from 'react';
 import type { Track } from '../../core';
+import { isShapeTrack, setShapeKeyType, shapeKeyType } from '../../core/tween/shapeKeys';
+import { TWEEN_KEY_TYPES, type TweenKeyType } from '../../curves/tweenTiming';
+import { curveValueAt, graphCurves, keyGraphValue, setShapeKeySlope, shapeKeyHandleSlope, valueRange, type GraphCurve } from './curveData';
 import { drivenValueAt, isDriven } from '../../core/drivers';
 import { evaluateTrackObject, EXTRAPOLATIONS, keySlope, type Extrapolation, type Keyframe, type TrackLike } from '../../curves/keyframes';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
 import { handleKeyShortcut, runKeyOp, shownObjects } from './keyActions';
 import { useKeys } from './keyStore';
-import { buildRows, type Row } from './model';
+import { buildRows, keyColor, type Row } from './model';
 import {
   applyEase, bakeKeys, EASE_PRESETS, insertKeyPreserving, noiseKeys, offsetValues, scaleValues, selectedKeys, setTangents,
   simplifyKeys, smoothKeys, tracksEdit, type EasePreset, type TangentChoice,
@@ -28,14 +36,8 @@ import { drawFrameGrid, drawPlayhead, drawRuler, fitCanvas, frameToX, niceStep, 
 const RULER_H = 18;
 const LIST_W = 190;
 
-interface Curve {
-  track: Track;
-  comp: number;
-  color: string;
-  /** normalised view: value -> 0..1 */
-  lo: number;
-  hi: number;
-}
+type Curve = GraphCurve;
+const SHAPE_TYPE_LABEL: Record<TweenKeyType, string> = { smooth: 'Smooth', linear: 'Linear', flat: 'Flat', hold: 'Hold', custom: 'Custom' };
 interface VAxis {
   /** value at y = 0 (top) */
   top: number;
@@ -92,23 +94,26 @@ export function CurveView() {
 
   const rows = buildRows(docStore.doc, { objects: shownObjects(), collapsed: new Set(), filter: ks.filter });
   const chosen = new Set(ks.curveTracks);
-  // shape tracks (core/tween/shapeKeys.ts) key whole shapes: listed, not graphed
-  const leafRows = rows.filter((r) => r.track && r.track.path !== 'shape');
+  const leafRows = rows.filter((r) => r.track);
   const visibleTracks = leafRows.filter((r) => !chosen.size || r.tracks.some((t) => chosen.has(t.id)));
-  const curves: Curve[] = [];
-  for (const r of visibleTracks) {
-    const tr = r.track!;
-    const n = typeof tr.keys[0]?.v === 'number' || !tr.keys.length ? 1 : Math.min(4, (tr.keys[0].v as number[]).length);
-    for (let c = 0; c < n; c++) {
-      const vals = tr.keys.map((k) => getV(k.v, c));
-      let lo = Math.min(...vals), hi = Math.max(...vals);
-      if (!(hi - lo > 1e-9)) { lo -= 0.5; hi += 0.5; }
-      const color = n > 1 ? ['#e8564f', '#5cc46a', '#4f8de8', '#cccccc'][c] : r.color;
-      curves.push({ track: tr, comp: c, color, lo, hi });
-    }
-  }
+  // value tracks (one curve per component) and shape-key timing curves (curveData.ts)
+  const curves: Curve[] = graphCurves(leafRows, chosen);
   const H = size.h - RULER_H;
   const norm = ks.normalized;
+  /** Value on the graph of key `index` of a curve (shape keys: their index). */
+  const keyVal = (c: Curve, index: number) => keyGraphValue(c, index);
+
+  // frame the value axis on the shown curves whenever the set of curves changes (or Norm toggles)
+  const curveSig = `${norm ? 'n' : ''}${curves.map((c) => `${c.track.id}:${c.comp}`).join(',')}`;
+  const framedSig = useRef('');
+  useEffect(() => {
+    if (framedSig.current === curveSig || H < 20) return;
+    framedSig.current = curveSig;
+    const r = valueRange(curves, norm);
+    if (!r) return;
+    const ppv = Math.max(1e-4, (H - 40) / (r[1] - r[0]));
+    setVax({ ppv, top: r[1] + 20 / ppv });
+  });
   const valToY = (cv: Curve, v: number) => {
     const vv = norm ? (v - cv.lo) / (cv.hi - cv.lo) : v;
     return (vax.top - vv) * vax.ppv;
@@ -145,12 +150,12 @@ export function CurveView() {
     for (const c of curves) {
       const tl = c.track as TrackLike;
       // buffer curve
-      const buf = ks.buffer.get(c.track.id);
+      const buf = c.shape ? undefined : ks.buffer.get(c.track.id);
       if (buf?.length) plot(g, size.w, (t) => valToY(c, getV(evaluateTrackObject({ ...tl, keys: buf }, t)!, c.comp)), axis, 'rgba(180,180,180,0.45)', [4, 4]);
       if (!c.track.keys.length) continue;
-      plot(g, size.w, (t) => valToY(c, getV(evaluateTrackObject(tl, t)!, c.comp)), axis, c.track.mute ? 'rgba(150,150,150,0.5)' : c.color);
+      plot(g, size.w, (t) => valToY(c, curveValueAt(c, t)), axis, c.track.mute ? 'rgba(150,150,150,0.5)' : c.color);
       // driven result over the keyed curve (spec "drivers": a second, lighter curve)
-      if (isDriven(docStore.doc, c.track.target, c.track.path)) {
+      if (!c.shape && isDriven(docStore.doc, c.track.target, c.track.path)) {
         const dd = docStore.doc;
         plot(g, size.w, (t) => {
           const r = drivenValueAt(dd, c.track.target, c.track.path, t).value;
@@ -159,22 +164,25 @@ export function CurveView() {
       }
       if (ks.speedOverlay) {
         const eps = 0.05;
-        plot(g, size.w, (t) => H - 4 - Math.abs(getV(evaluateTrackObject(tl, t + eps)!, c.comp) - getV(evaluateTrackObject(tl, t - eps)!, c.comp)) / (2 * eps) * vax.ppv * 4, axis, 'rgba(255,255,255,0.35)', [2, 3]);
+        plot(g, size.w, (t) => H - 4 - Math.abs(curveValueAt(c, t + eps) - curveValueAt(c, t - eps)) / (2 * eps) * vax.ppv * 4, axis, 'rgba(255,255,255,0.35)', [2, 3]);
       }
       const keys = c.track.keys;
       keys.forEach((k, i) => {
-        const x = frameToX(axis, k.t), y = valToY(c, getV(k.v, c.comp));
+        const x = frameToX(axis, k.t), y = valToY(c, keyVal(c, i));
         const s = !!k.id && ks.selected.has(k.id);
         if (s) {
           for (const side of ['in', 'out'] as const) {
             const nb = keys[side === 'in' ? i - 1 : i + 1];
             if (!nb || (side === 'out' && k.out === 'stepped')) continue;
             const dt = Math.abs(nb.t - k.t);
-            const w = k.weighted ? (side === 'in' ? k.inWeight : k.outWeight) ?? 1 / 3 : 1 / 3;
-            const m = keySlope(keys, i, side, c.comp);
+            const weighted = !c.shape && k.weighted;
+            const w = weighted ? (side === 'in' ? k.inWeight : k.outWeight) ?? 1 / 3 : 1 / 3;
+            const sm = c.shape ? shapeKeyHandleSlope(keys, i, side) : null;
+            if (c.shape && sm === null) continue;
+            const m = c.shape ? sm! : keySlope(keys, i, side, c.comp);
             const sgn = side === 'in' ? -1 : 1;
-            let hx = frameToX(axis, k.t + sgn * w * dt), hy = valToY(c, getV(k.v, c.comp) + sgn * m * w * dt);
-            if (!k.weighted) {
+            let hx = frameToX(axis, k.t + sgn * w * dt), hy = valToY(c, keyVal(c, i) + sgn * m * w * dt);
+            if (!weighted) {
               // fixed on-screen length for unweighted handles
               const L = Math.hypot(hx - x, hy - y) || 1;
               hx = x + ((hx - x) / L) * 40;
@@ -192,10 +200,18 @@ export function CurveView() {
             hs.push({ track: c.track, index: i, comp: c.comp, side, x: hx, y: hy });
           }
         }
-        g.fillStyle = s ? colors.key : c.color;
+        // shape keys: filled with their type colour (as in the dope sheet), diamonds
+        g.fillStyle = s ? colors.key : c.shape ? keyColor(k) : c.color;
         g.strokeStyle = '#000';
-        g.fillRect(x - 3.5, y - 3.5, 7, 7);
-        g.strokeRect(x - 3.5, y - 3.5, 7, 7);
+        if (c.shape) {
+          g.beginPath();
+          g.moveTo(x, y - 5); g.lineTo(x + 5, y); g.lineTo(x, y + 5); g.lineTo(x - 5, y); g.closePath();
+          g.fill();
+          g.stroke();
+        } else {
+          g.fillRect(x - 3.5, y - 3.5, 7, 7);
+          g.strokeRect(x - 3.5, y - 3.5, 7, 7);
+        }
       });
     }
     handles.current = hs;
@@ -227,7 +243,7 @@ export function CurveView() {
     if (hits.length < 2) return null;
     let t0 = Infinity, t1 = -Infinity, y0 = Infinity, y1 = -Infinity, v0 = Infinity, v1 = -Infinity;
     for (const h of hits) for (const c of curves.filter((x) => x.track === h.track)) {
-      const v = getV(h.key.v, c.comp);
+      const v = keyVal(c, h.index);
       const y = valToY(c, v);
       t0 = Math.min(t0, h.key.t); t1 = Math.max(t1, h.key.t);
       y0 = Math.min(y0, y); y1 = Math.max(y1, y);
@@ -241,8 +257,8 @@ export function CurveView() {
     return [e.clientX - r.left, e.clientY - r.top] as const;
   };
   const hitKey = (x: number, y: number) => {
-    for (const c of curves) for (const k of c.track.keys) {
-      if (Math.abs(frameToX(axis, k.t) - x) <= 5 && Math.abs(valToY(c, getV(k.v, c.comp)) - y) <= 5) return { c, k };
+    for (const c of curves) for (const [i, k] of c.track.keys.entries()) {
+      if (Math.abs(frameToX(axis, k.t) - x) <= 5 && Math.abs(valToY(c, keyVal(c, i)) - y) <= 5) return { c, k };
     }
     return null;
   };
@@ -259,7 +275,7 @@ export function CurveView() {
 
   const frameKeys = (onlySel: boolean) => {
     const pts: { t: number; y: number; c: Curve; v: number }[] = [];
-    for (const c of curves) for (const k of c.track.keys) if (!onlySel || (k.id && ks.selected.has(k.id))) pts.push({ t: k.t, y: 0, c, v: getV(k.v, c.comp) });
+    for (const c of curves) for (const [i, k] of c.track.keys.entries()) if (!onlySel || (k.id && ks.selected.has(k.id))) pts.push({ t: k.t, y: 0, c, v: keyVal(c, i) });
     if (!pts.length) return;
     const t0 = Math.min(...pts.map((p) => p.t)), t1 = Math.max(...pts.map((p) => p.t));
     const vs = pts.map((p) => (norm ? (p.v - p.c.lo) / (p.c.hi - p.c.lo) : p.v));
@@ -326,6 +342,11 @@ export function CurveView() {
           const s = k.id ? snap.get(k.id) : undefined;
           if (!s) continue;
           const c = comp.get(k.id!) ?? 0;
+          if (isShapeTrack(tr)) {
+            // shape keys move in time only (their value is their place in the order)
+            k.t = f({ t: s.t, v: 0 }, undefined).t;
+            continue;
+          }
           const r = f({ t: s.t, v: getV(s.v, c) }, curveFor(tr, c));
           k.t = r.t;
           k.v = setV(s.v, c, r.v);
@@ -381,6 +402,13 @@ export function CurveView() {
         const tr = doc.tracks.find((t) => t.id === trackId);
         const k = tr?.keys[h.index];
         if (!tr || !k || tr.lock) return;
+        if (c.shape) {
+          // shape key: the handle's slope (key indices per frame) becomes a custom speed
+          let dxs = x - frameToX(axis, k.t);
+          dxs = h.side === 'in' ? Math.min(-1, dxs) : Math.max(1, dxs);
+          setShapeKeySlope(tr.keys, h.index, h.side, (yToVal(c, y) - h.index) / (dxs / axis.ppf));
+          return;
+        }
         const kx = frameToX(axis, k.t), ky = valToY(c, getV(k.v, h.comp));
         let dx = x - kx;
         if (h.side === 'in') dx = Math.min(-1, dx); else dx = Math.max(1, dx);
@@ -419,8 +447,8 @@ export function CurveView() {
         if (!d.add) useKeys.getState().select([]);
       } else {
         const ids: string[] = [];
-        for (const c of curves) for (const k of c.track.keys) {
-          const kx = frameToX(axis, k.t), ky = valToY(c, getV(k.v, c.comp));
+        for (const c of curves) for (const [i, k] of c.track.keys.entries()) {
+          const kx = frameToX(axis, k.t), ky = valToY(c, keyVal(c, i));
           if (kx >= x0 && kx <= x1 && ky >= y0 && ky <= y1 && k.id) ids.push(k.id);
         }
         useKeys.getState().select(ids, d.add ? 'add' : 'replace');
@@ -434,8 +462,8 @@ export function CurveView() {
     const t = xToFrame(axis, x);
     let best: Curve | null = null, bd = 8;
     for (const c of curves) {
-      if (!c.track.keys.length) continue;
-      const cy = valToY(c, getV(evaluateTrackObject(c.track as TrackLike, t)!, c.comp));
+      if (!c.track.keys.length || c.shape) continue;
+      const cy = valToY(c, curveValueAt(c, t));
       if (Math.abs(cy - y) < bd) { bd = Math.abs(cy - y); best = c; }
     }
     if (!best) return;
@@ -465,8 +493,9 @@ export function CurveView() {
   const op = (label: string, fn: (doc: typeof docStore.doc) => void) => sel.size && runKeyOp(label, fn);
   const first = selectedKeys(docStore.doc, sel)[0];
   const firstComp = first ? curves.find((c) => c.track === first.track)?.comp ?? 0 : 0;
+  const firstShape = !!first && isShapeTrack(first.track);
   const setTyped = (field: 't' | 'v', value: number) => {
-    if (!first || !Number.isFinite(value)) return;
+    if (!first || !Number.isFinite(value) || (field === 'v' && firstShape)) return;
     const id = first.key.id;
     runKeyOp(field === 't' ? 'Set key frame' : 'Set key value', (doc) => {
       for (const tr of doc.tracks) for (const k of tr.keys) if (k.id === id) {
@@ -475,6 +504,9 @@ export function CurveView() {
       }
     });
   };
+  const shapeSel = selectedKeys(docStore.doc, sel).filter((h) => isShapeTrack(h.track));
+  const shapeTypes = [...new Set(shapeSel.map((h) => shapeKeyType(h.key)))];
+  const shapeSelType: TweenKeyType | '' = shapeTypes.length === 1 ? shapeTypes[0] : '';
   const selTracks = [...new Set(selectedKeys(docStore.doc, sel).map((h) => h.track.id))];
   const extrapTracks = selTracks.length ? selTracks : visibleTracks.map((r) => r.track!.id);
   const setExtrap = (side: 'pre' | 'post', v: Extrapolation) =>
@@ -515,12 +547,26 @@ export function CurveView() {
         </span>
         <span className="pd-tgroup">
         <label>F <input key={`t${first?.key.id}${first?.key.t}`} className="pd-num-small" defaultValue={first ? +first.key.t.toFixed(3) : ''} disabled={!first} onKeyDown={(e) => e.key === 'Enter' && setTyped('t', Number(e.currentTarget.value))} onBlur={(e) => setTyped('t', Number(e.currentTarget.value))} /></label>
-        <label>V <input key={`v${first?.key.id}${String(first?.key.v)}`} className="pd-num-small" defaultValue={first ? +getV(first.key.v, firstComp).toFixed(4) : ''} disabled={!first} onKeyDown={(e) => e.key === 'Enter' && setTyped('v', Number(e.currentTarget.value))} onBlur={(e) => setTyped('v', Number(e.currentTarget.value))} /></label>
+        <label>V <input key={`v${first?.key.id}${String(first?.key.v)}`} className="pd-num-small" defaultValue={first && !firstShape ? +getV(first.key.v, firstComp).toFixed(4) : ''} disabled={!first || firstShape} title={firstShape ? 'A shape key has no value: move it in time, change its type' : undefined} onKeyDown={(e) => e.key === 'Enter' && setTyped('v', Number(e.currentTarget.value))} onBlur={(e) => setTyped('v', Number(e.currentTarget.value))} /></label>
         <button title="Add a key at the playhead on every shown curve" onClick={() => {
           const ids = visibleTracks.map((r) => r.track!.id);
           runKeyOp('Key shown curves', (doc) => { for (const tr of doc.tracks) if (ids.includes(tr.id) && !tr.lock && tr.keys.length) insertKeyPreserving(tr, frame); });
         }}>Key all</button>
         </span>
+        {shapeSel.length ? (
+          <span className="pd-tgroup">
+            <select className="pd-select" value={shapeSelType} title="Type of the selected shape keys (Smooth, Linear, Flat, Hold, Custom), as in the Edit panel's Shape keys section" onChange={(e) => {
+              const v = e.target.value as TweenKeyType;
+              if (!v) return;
+              runKeyOp(`Shape key type: ${SHAPE_TYPE_LABEL[v]}`, (d) => {
+                for (const h of selectedKeys(d, sel)) if (isShapeTrack(h.track) && !h.track.lock) setShapeKeyType(h.key, v);
+              });
+            }}>
+              {shapeSelType ? null : <option value="">Shape key type (mixed)</option>}
+              {TWEEN_KEY_TYPES.map((m) => <option key={m} value={m}>Shape key: {SHAPE_TYPE_LABEL[m]}</option>)}
+            </select>
+          </span>
+        ) : null}
         <span className="pd-tgroup">
         <select className="pd-select" value="" title="Before the first key" onChange={(e) => { const v = e.target.value as Extrapolation; e.target.value = ''; if (v) setExtrap('pre', v); }}>
           <option value="">Before…</option>
