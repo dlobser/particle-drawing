@@ -7,6 +7,7 @@ If you are new, do the first three in order.
 ## Drawing and frame-by-frame animation
 - [Animate a line on](animate-a-line-on.md): draw a line, make it draw itself; why a one-frame drawing vanishes; holds; keyed layers.
 - [Frame-by-frame drawing with onion skin](frame-by-frame-onion-skin.md): drawings, holds, onion skin, flipping, playback.
+- [Simple mode: just animation](simple-mode.md): one switch (Alt+M) turns off forces, effects and tweens; nothing is deleted.
 - [Tweening between drawings](tweening.md): in-betweens between two drawings, per-key timing, the bouncing ball.
 - [Shape keys](shape-keys.md): keyframe the points of a line (Key shape, pending edits, auto key, partial keys).
 - [Pressure and width](pressure-and-width.md): dynamics, pen calibration, editing a line's width afterwards.
