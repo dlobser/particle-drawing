@@ -304,6 +304,11 @@ texture array (mipmapped, linear + nearest samplers). `StyleItem` also carries `
 
 Look at `line.style.ts` (small), `particles.style.ts` (full) and `ribbon.style.ts` (compute + CPU
 tessellation cached per bake version; uses `StrokeRec.pad2/pad3` as station offset/count) as templates.
+Ribbon `depth` > 0 draws a tube instead of the strip (`ribbonShader.ts` `tubeVertex`: 12 x sides vertices per piece,
+elliptical rings across the mean tangent, flat cap fans); a draw group holding tubes is drawn twice through a
+pipeline constant `TUBE_PASS` (far faces, then near faces, from the tube's own geometry) since strokes write no
+depth. `PipelineSet` takes optional override `constants`. `StrokeRec.flags` bits 16-31 carry the particle tube's
+reference width (half float); bits 0-15 are `REC_FLAG_*`.
 
 ### 7. Stroke modifiers / deformers (`src/engine/modifiers/*.mod.ts`)
 
@@ -421,7 +426,11 @@ File > Open accepts every importer's extensions; File > Export lists every expor
   ink-preserving fade, built-in soft/hard/square sprites or PNG assets (256 px, mipmapped; grid atlas cells
   random or flipbook), size-across-width curve, facing camera or flat on surface, rotation fixed/random/
   aligned (+offset), stretch along/across, hue/sat/brightness ranges, gradient across width, conserve ink,
-  noise space line/world. 4-vertex triangle strip per dot, one instanced draw per draw group. Sprite mips are
+  noise space line/world. Depth (`thickness`, `depthScatter`) along the surface normal: `depthShape` tube (default)
+  places the cross-section on an ellipse (half width x thickness / 2, profile acting radially: side sign(v),
+  radius sqrt(|v|), angle uniform on that half; scatter through square-to-disc; depth scaled by local width / the
+  stroke's widest width, a half float in StrokeRec.flags bits 16-31), sheet keeps the old independent offset.
+  4-vertex triangle strip per dot, one instanced draw per draw group. Sprite mips are
   box-filtered (`gpu/sprites.ts` `downsampleRGBA`), so a dot's ink does not depend on its size in pixels
   (output resolution).
 * **Dot pre-pass** (`dotpass/dotShader.ts`, used by `styles/particles.style.ts`): the style's `compute()`

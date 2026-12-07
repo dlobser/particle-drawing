@@ -501,3 +501,28 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   their order); handles exist on inner keys only and set `custom` speed = slope / smooth slope (end keys have a zero
   smooth tangent, so speed cannot change them). Rejected: a 0..1 ramp per segment (hides the ease across keys and the
   type of the far key) and graphing point coordinates (one curve per number of the shape).
+- 2026-12-06: **Depth makes tubes, not sheets** (owner: "extending into Z should lead to tubes"). Particle line: the
+  existing "Depth thickness" (`thickness`, units) and "Depth scatter" (`depthScatter`) keep their names and now give a
+  round cross-section; a new enum `depthShape` ("Depth shape": `tube` default | `sheet`) brings back the old flat
+  extrusion. Old documents have no `depthShape`, so they read the default and their depth becomes round (that is the
+  owner's request; Sheet restores the old pixels exactly: same maths). Depth 0 (both controls 0) runs the old code
+  path in either mode, so flat lines are pixel-identical. Tube maths (`placeDot`, shared by the vertex path and the dot
+  pre-pass): ellipse semi-axes = half width across x thickness / 2 along the normal; the profile acts radially:
+  side = sign(v), radius = sqrt(|v|), angle uniform over that half disc (v = the profile's inverse-CDF draw), so the
+  profile read at x = r^2 is the dot density per unit area (flat = evenly filled disc, edge-heavy = hollow tube,
+  centre-heavy = dense core, one-sided / flipped profiles keep their side). Rejected: angle uniform over the whole disc
+  with radius |v| (a flat profile piles dots in the centre, and one-sided profiles lose their side). Scatter in tube
+  mode: the (across, depth) noise pair goes through a continuous square-to-disc map (round cloud; flow / loop grain stay
+  smooth). Depth follows width: semi-axis = thickness / 2 x local width / the stroke's widest baked width (half float in
+  StrokeRec.flags bits 16-31), so pressure and tapers shrink the tube in depth too; a constant-width line keeps exactly
+  thickness / 2. Round ends become half ellipsoids, tapered ends cones. "Size across width" and "Gradient across width"
+  read the dot's real across position in the tube.
+- 2026-12-06: **Ribbon tubes**: ribbon `depth` ("Tube depth", x half width, default 0 = flat ribbon, so nothing changes)
+  and `sides` ("Tube sides", 12, x ribbon detail x render tessellation, 3..64). A ratio of the width rather than units,
+  so the tube follows width, pressure and Width scale with no reference width, and 1 is round. Mesh: an N-sided
+  elliptical ring per station across the mean tangent (miter-widened at bends), flat cap fans, V = 0.5 + 0.5 cos(angle)
+  (right 1, over / under 0.5, left 0: a ribbon texture runs across both the near and the far half), U unchanged. Strokes
+  do not write depth, so a group holding tubes is drawn twice with a pipeline constant (`TUBE_PASS`): faces turned away
+  from the eye, then faces towards it, decided from the tube's own geometry (holds under view flips; every triangle is
+  drawn once). The ribbon has no cross-section curve, so nothing shapes the ring; caps / joins settings do not apply to
+  tubes. The plain Line style has no depth notion and stays flat.
