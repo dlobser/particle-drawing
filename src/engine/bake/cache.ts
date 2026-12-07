@@ -5,7 +5,7 @@
  * Baked samples live in the SampleArena (uploaded to one GPU storage buffer).
  */
 import { mat4 } from 'gl-matrix';
-import { isFill } from '../../core/fill';
+import { isFill, sceneBoundaryId } from '../../core/fill';
 import type { Id } from '../../core/types';
 import type { EvaluatedScene, EvaluatedStroke } from '../evaluate';
 import { bakeFill, type FillBoundarySamples } from '../fill/bakeFill';
@@ -106,7 +106,8 @@ export class BakeCache {
     const byId = sceneIndex(ctx.scene);
     const parts: FillBoundarySamples[] = [];
     let fingerprint = `fill|${spec.rule ?? 'evenodd'}|${JSON.stringify(es.stroke.color)}`;
-    for (const bid of spec.boundaries) {
+    for (const own of spec.boundaries) {
+      const bid = sceneBoundaryId(id, own, (x) => byId.has(x));
       let b = byId.get(bid);
       if (!b) {
         // a hidden boundary still shapes its fill (hide the outline, keep the area)

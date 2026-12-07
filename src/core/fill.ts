@@ -32,6 +32,21 @@ export function fillSpec(s: Stroke | undefined | null): FillSpec | undefined {
   return isFill(s) ? s.fill : undefined;
 }
 
+/**
+ * Computed copies (tween in-betweens `<id>~tw`, echo copies `<id>~e<n>`) carry their source's fill record:
+ * a copy of a fill uses the same kind of copy of each boundary when the scene has one.
+ */
+export function copySuffix(id: Id): string {
+  const i = id.indexOf('~');
+  return i >= 0 ? id.slice(i) : '';
+}
+
+/** The id a fill's boundary has in an evaluated scene (its copy for computed fill copies). */
+export function sceneBoundaryId(fillId: Id, boundary: Id, has: (id: Id) => boolean): Id {
+  const suffix = copySuffix(fillId);
+  return suffix && has(boundary + suffix) ? boundary + suffix : boundary;
+}
+
 /** Fills in the document that use a stroke as a boundary. */
 export function fillsUsing(doc: PDDocument, strokeId: Id): FillStroke[] {
   return doc.strokes.filter((s): s is FillStroke => isFill(s) && s.fill.boundaries.includes(strokeId));
@@ -92,7 +107,10 @@ export function orderFills<T>(items: T[], strokeOf: (t: T) => Stroke, layerOf: (
   for (const t of items) {
     const s = strokeOf(t);
     if (!isFill(s)) continue;
-    const pos = s.fill.boundaries.map((id) => index.get(`${layerOf(t)}|${id}`)).filter((i): i is number => i !== undefined);
+    const key = (id: Id) => `${layerOf(t)}|${id}`;
+    const pos = s.fill.boundaries
+      .map((id) => index.get(key(sceneBoundaryId(s.id, id, (x) => index.has(key(x))))))
+      .filter((i): i is number => i !== undefined);
     if (!pos.length) continue;
     const above = s.fill.order === 'above';
     const at = above ? Math.max(...pos) : Math.min(...pos);

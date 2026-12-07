@@ -5,6 +5,7 @@ import { BakeCache } from '../bake/cache';
 import { SAMPLE_FLOATS, S_POS } from '../bake/layout';
 import { evaluateScene } from '../evaluate';
 import './order';
+import '../tween/expand';
 import { scatterFill } from './scatter';
 
 /** A closed Bezier polygon (straight segments) through the points. */
@@ -123,6 +124,28 @@ describe('fills in the engine', () => {
     const c = JSON.parse(JSON.stringify(fill)) as Stroke;
     remapFillBoundaries([c], new Map([['outer', 'outer2']]));
     expect((c.fill as { boundaries: string[] }).boundaries).toEqual(['outer2', 'hole']);
+  });
+});
+
+describe('fills on tweened layers', () => {
+  it('in-betweens of a fill follow the in-betweens of its outline', () => {
+    const doc = createDocument({ fps: 24, frames: 20 });
+    const surface = doc.nodes.find((n) => n.type === 'surface')!.id;
+    const sq = (id: string, s: number): Stroke => ({ id, kind: 'ink', surface, look: doc.looks[0].id, color: [1, 1, 1, 1], seed: 1, curve: rect(0, 0, s, s), channels: {} });
+    const a = sq('a', 100), b = sq('b', 200);
+    doc.strokes.push(a, b, createFillStroke({ id: 'fa', boundaries: [a], look: '', color: [1, 0, 0, 1], seed: 1 }), createFillStroke({ id: 'fb', boundaries: [b], look: '', color: [1, 0, 0, 1], seed: 1 }));
+    doc.layers[0].drawings = [{ id: 'd0', start: 0, length: 10, strokes: ['a', 'fa'] }, { id: 'd1', start: 10, length: 10, strokes: ['b', 'fb'] }];
+    doc.layers[0].tween = { enabled: true };
+    const cache = new BakeCache();
+    const areas = [0, 5, 10].map((t) => {
+      const scene = evaluateScene(doc, t);
+      expect(scene.strokes.map((s) => s.stroke.kind)).toEqual(['fill', 'ink']);
+      return cache.get(scene.strokes[0], { doc, scene, time: t, frame: t }).baked.length;
+    });
+    expect(areas[0]).toBeCloseTo(10000, 0);
+    expect(areas[1]).toBeGreaterThan(12000);
+    expect(areas[1]).toBeLessThan(38000);
+    expect(areas[2]).toBeCloseTo(40000, 0);
   });
 });
 
