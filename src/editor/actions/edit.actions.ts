@@ -2,6 +2,7 @@
 import { rerunWithOffsets, type DynamicsBase } from '../edit/lineCurves';
 import { buildChannelCurves, RAW_STRIDE, removeItems, setProperty, type PenSample, type Stroke } from '../../core';
 import { evaluateScene } from '../../engine/evaluate';
+import { withOrphanedFills } from '../fill/ops';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { registerActions } from './registry';
@@ -19,12 +20,13 @@ registerActions([
     shortcut: 'Delete',
     enabled: () => useEditor.getState().selection.length > 0,
     run(c) {
-      const sel = useEditor.getState().selection;
+      // fills whose every outline goes are deleted with them (editor/fill/ops.ts)
+      const sel = withOrphanedFills(c.store.doc, useEditor.getState().selection);
       if (sel.length) c.store.execute(removeItems(sel, sel.length > 1 ? `Delete ${sel.length} strokes` : 'Delete stroke'));
       useEditor.getState().setSelection([]);
     },
   },
-  { id: 'edit.delete2', label: 'Delete selected', shortcut: 'Backspace', run: (c) => void c.store.execute(removeItems(useEditor.getState().selection)) },
+  { id: 'edit.delete2', label: 'Delete selected', shortcut: 'Backspace', run: (c) => void c.store.execute(removeItems(withOrphanedFills(c.store.doc, useEditor.getState().selection))) },
   {
     id: 'edit.selectAll',
     label: 'Select all strokes in frame',

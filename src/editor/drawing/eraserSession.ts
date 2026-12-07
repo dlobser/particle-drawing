@@ -51,7 +51,8 @@ function candidates(): Stroke[] {
     if (!d) continue;
     for (const id of d.strokes) {
       const s = findById<Stroke>(doc, id);
-      if (s && s.visible !== false && !s.locked && s.curve) out.push(s);
+      // fills follow their outlines: erasing an outline reshapes or removes them (core/fill.ts)
+      if (s && s.visible !== false && !s.locked && s.curve && s.kind !== 'fill') out.push(s);
     }
   }
   return out;

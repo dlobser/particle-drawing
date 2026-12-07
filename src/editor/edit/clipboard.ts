@@ -5,6 +5,7 @@
  * Each operation is one undo step and selects the new strokes.
  */
 import { addStroke, newId, newSeed, removeItems, type Id, type PDDocument, type Stroke } from '../../core';
+import { remapFillBoundaries } from '../../core/fill';
 import { ensureDrawingForStroke } from '../frames/ops';
 import { useEditor } from '../state/editorStore';
 import { activeLayerId, docStore } from '../state/session';
@@ -65,8 +66,10 @@ export function pasteStrokes(): Id[] {
   try {
     const drawing = ensureDrawingForStroke(layerId, frame);
     if (!drawing) return [];
-    for (const s of clip) {
-      const c = cloneStroke(s);
+    // copies first, so copied fills can point at copied outlines (core/fill.ts)
+    const copies = clip.map((s) => ({ s, c: cloneStroke(s) }));
+    remapFillBoundaries(copies.map((x) => x.c), new Map(copies.map((x) => [x.s.id, x.c.id])));
+    for (const { c } of copies) {
       if (c.group && !docStore.doc.nodes.some((n) => n.id === c.group)) delete c.group;
       docStore.execute(addStroke(c, layerId, drawing.id, label));
       ids.push(c.id);
@@ -86,10 +89,12 @@ export function duplicateStrokes(): Id[] {
   docStore.beginGesture(label);
   const ids: Id[] = [];
   try {
+    const copies = new Map(list.map((s) => [s.id, cloneStroke(s)]));
+    remapFillBoundaries([...copies.values()], new Map([...copies].map(([id, c]) => [id, c.id])));
     for (const s of list) {
       const home = strokeHome(docStore.doc, s.id);
       if (!home) continue;
-      const c = cloneStroke(s);
+      const c = copies.get(s.id)!;
       docStore.execute(addStroke(c, home.layerId, home.drawingId, label));
       ids.push(c.id);
     }
