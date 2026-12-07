@@ -16,6 +16,7 @@ import { activeModifiers, modifiers } from './modifiers';
 import { StrokeParamTable } from './reveal/table';
 import { strokeTimeDependence } from './tilecache/timeDependence';
 import { lookIsTimeVarying } from './bakeimage/records';
+import { defaultRenderSettings, fileRenderOptions, renderSummary } from '../io/render/settings';
 
 function setup(x0 = 0, extra: Partial<Stroke> = {}): { doc: PDDocument; stroke: Stroke } {
   const doc = createDocument({ frames: 100 });
@@ -179,6 +180,20 @@ describe('simple mode: document', () => {
     store.undo();
     expect(isSimpleMode(store.doc.settings)).toBe(false);
     expect(isSimpleMode(parseDocument(serializeDocument(store.doc)).settings)).toBe(false);
+  });
+
+  it('file renders follow it: one pass, no motion blur, at the frame time, no depth effects', () => {
+    const { doc } = setup();
+    doc.settings.accumulation = { passes: 16 };
+    doc.settings.depth = { enabled: true };
+    const s = { ...defaultRenderSettings(doc), motionBlur: true, subframes: 4, shutterAngle: 180 };
+    expect(fileRenderOptions(5, s, doc).options.accumulation?.passes).toBe(64);
+    simple(doc, true);
+    const { time, options } = fileRenderOptions(5, s, doc);
+    expect(time).toBe(5);
+    expect(options.accumulation).toEqual({ passes: 1 });
+    const sum = renderSummary(s, doc);
+    expect([sum.passes, sum.enginePasses, sum.depth]).toEqual([1, 1, false]);
   });
 
   it('registrations default to shown; flagged ones hide only in simple mode', () => {
