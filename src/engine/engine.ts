@@ -38,7 +38,10 @@ import { copyNeedsParams, copyParamStroke, type CopyMatrix } from './modifiers/s
 import { BackgroundPass } from './passes/background';
 import { Compositor, TargetPool } from './passes/composite';
 import { IMAGE_GROUP, assignDrawGroups, groupsByLayer, itemsByType, type DrawGroup, type OrderedItem } from './passes/drawList';
-import { pickStrokeAt, projectBaked, type PickCandidate } from './pick';
+import { pickStrokeAt, projectBaked, projectRings, type PickCandidate } from './pick';
+import { isFill } from '../core/fill';
+import type { BakedFill } from './fill/bakeFill';
+import { FILL_STYLE, fillStylesOf } from './fill/styles';
 import { COMMON_WGSL } from './shaders/common.wgsl';
 import { StrokeParamTable } from './reveal/table';
 import { STROKE_PARAMS_WGSL } from './reveal/reveal.wgsl';
@@ -794,7 +797,9 @@ class WebGpuEngine implements Engine {
       // copies pick as their source stroke (clicking a symmetry copy selects the original);
       // echo copies (modifiers/echo.mod.ts) pick as their source stroke too
       const pickId = (es.stroke.__echo as { source?: Id } | undefined)?.source ?? es.stroke.id;
-      for (const model of models) pick.push({ id: pickId, data: entry.baked.data, count: entry.baked.count, model });
+      // fills (core/fill.ts) pick by area and outline their contours
+      const fillRings = isFill(es.stroke) ? ((entry.baked as BakedFill).rings ?? []) : undefined;
+      for (const model of models) pick.push({ id: pickId, data: entry.baked.data, count: entry.baked.count, model, area: !!fillRings, rings: fillRings });
       if (o.cached?.has(es.stroke.id)) {
         // image cache: the run's image goes in the draw order at its first stroke
         bakedStrokes++;
@@ -843,8 +848,11 @@ class WebGpuEngine implements Engine {
     // dots the same brush would lay on the home plane
     const k = Number(es.stroke.unitScale) > 0 ? Number(es.stroke.unitScale) : 1;
     const dotSpacing = dotWidth > 0 ? liveDotSpacingFor(look, dotWidth) * k * k : undefined;
-    for (const style of look.styles) {
-      if (!this.styleUsable(style)) continue;
+    // fills draw only fill styles (a default solid one when their Look has none); strokes never draw fill styles
+    const fill = isFill(es.stroke);
+    const styles = fill ? fillStylesOf(look) : look.styles;
+    for (const style of styles) {
+      if (fill !== (style.type === FILL_STYLE) || !this.styleUsable(style)) continue;
       const blend = blendName(readParam<string>(style, `style:${style.type}`, 'blend'));
       for (let ci = 0; ci < models.length; ci++) {
         out.push({
@@ -1672,6 +1680,7 @@ class WebGpuEngine implements Engine {
     const lf = this.lastFrame;
     const c = this.pickCands.find((p) => p.id === id);
     if (!lf || !c) return null;
+    if (c.rings) return projectRings(c.rings, c.model, lf.vp, lf.size);
     return projectBaked(c, lf.vp, lf.size);
   }
 

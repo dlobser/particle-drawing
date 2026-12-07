@@ -11,6 +11,10 @@ export interface PickCandidate {
   data: Float32Array;
   count: number;
   model: mat4 | Float32Array;
+  /** Fills (core/fill.ts): the samples are triangles (3 per triangle); a click inside one hits. */
+  area?: boolean;
+  /** Fills: contour rings (xyz, candidate model space) for the outline. */
+  rings?: number[][];
 }
 
 /** Project a baked stroke to canvas px: [x0, y0, halfWidthPx0, x1, ...]. */
@@ -35,6 +39,10 @@ export function pickStrokeAt(cands: PickCandidate[], vp: ViewProjection, s: Fram
   for (let k = cands.length - 1; k >= 0; k--) {
     const pts = projectBaked(cands[k], vp, s);
     const n = cands[k].count;
+    if (cands[k].area) {
+      if (insideTriangles(pts, n, px, py)) return cands[k].id;
+      continue;
+    }
     for (let i = 0; i < n; i++) {
       const ax = pts[i * 3], ay = pts[i * 3 + 1];
       const bx = i + 1 < n ? pts[i * 3 + 3] : ax, by = i + 1 < n ? pts[i * 3 + 4] : ay;
@@ -50,4 +58,35 @@ export function distToSegment(px: number, py: number, ax: number, ay: number, bx
   const l2 = dx * dx + dy * dy;
   const t = l2 > 0 ? Math.min(1, Math.max(0, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+
+/** Point inside any projected triangle (pts from projectBaked, 3 samples per triangle). */
+export function insideTriangles(pts: Float32Array, count: number, px: number, py: number): boolean {
+  for (let t = 0; t + 2 < count; t += 3) {
+    const ax = pts[t * 3], ay = pts[t * 3 + 1], bx = pts[t * 3 + 3], by = pts[t * 3 + 4], cx = pts[t * 3 + 6], cy = pts[t * 3 + 7];
+    const d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    const d2 = (cx - bx) * (py - by) - (cy - by) * (px - bx);
+    const d3 = (ax - cx) * (py - cy) - (ay - cy) * (px - cx);
+    const neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+    if (!(neg && pos)) return true;
+  }
+  return false;
+}
+
+/** Fill outline: every ring projected to canvas px and closed, one after another ([x, y, 0] per point). */
+export function projectRings(rings: number[][], model: mat4 | Float32Array, vp: ViewProjection, s: FrameSize): Float32Array {
+  const out: number[] = [];
+  const p = vec4.create();
+  for (const r of rings) {
+    const n = Math.floor(r.length / 3);
+    for (let i = 0; i <= n; i++) {
+      const k = (i % n) * 3;
+      vec4.set(p, r[k], r[k + 1], r[k + 2], 1);
+      vec4.transformMat4(p, p, model as mat4);
+      vec4.transformMat4(p, p, vp.viewProj);
+      const w = p[3] > 1e-6 ? p[3] : 1e-6;
+      out.push(((p[0] / w + 1) / 2) * s.canvasW, ((1 - p[1] / w) / 2) * s.canvasH, 0);
+    }
+  }
+  return new Float32Array(out);
 }
