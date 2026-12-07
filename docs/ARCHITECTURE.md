@@ -1017,3 +1017,25 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   (`referenceGen.ts`, notes in `docs/help/reference/_notes.md`) and the one-file export (`bundle.ts` -> `docs/help/dist/`).
 * App: `HelpWindow.tsx` (contents, search `docs.ts`, renderer `render.ts`), `state.ts` (`openHelp(path, anchor)`,
   `openPanelHelp(panelId)` used by the `?` on dock tab rows), actions in `src/editor/actions/helpDocs.actions.ts`.
+
+## Simple mode — `src/core/simpleMode.ts`, `src/editor/simple/`
+* One document setting, `settings.simpleMode` (boolean, `settings.props.ts`, not keyable, undoable, saved with the file).
+  `isSimpleMode(settings)`. While on, dynamic features are skipped; nothing in the document changes.
+* Engine, cheapest correct point per feature: `evaluateScene` sets `scene.simple` and itself skips drivers
+  (`applyDriverStacks`, static `channelMul` stays), group reveal, strips `reveal` from evaluated strokes (shallow copy,
+  fully drawn), holds moving grain (`grain.mode` -> hold) and ribbon `uScroll`, and turns off `accumulation.passes /
+  viewport / spreadShutter` and `depth.enabled` in the evaluated settings. Scene expanders check `scene.simple`
+  (echo copies, tween in-betweens; morph targets stay). `StrokeModifier.dynamic` / `ParamExtension.dynamic`
+  (forces, fluid, smear, bleed, depthfx, echo) are filtered by `activeModifiers(simple)` (bake cache, live stroke) and
+  `activeParamExtensions(simple)` (parameter table via `StrokeParamTable.isSimple`, image-cache hashes, time dependence),
+  so their cost disappears and static strokes cache. The bake fingerprint gets `|simple` (toggling re-bakes once);
+  `renderFrame` forces one pass even with an explicit accumulation override; feedback trails are skipped; symmetry
+  copies keep their fade but not their draw-on delay. File renders (`io/render/settings.ts fileRenderOptions`) follow it.
+* Editor: `ActionDef.dynamic`, `PanelDef.dynamic`, `ToolDef.dynamic`, `PropertyDef.dynamic` (`markDynamic(feature, defs,
+  only?)` in *.props.ts) name a `DynamicFeature`. The shell filters with `shownNow(item, simple)` (MenuBar, keyboard
+  shortcuts, DockArea, ToolStrip, PropertyList, MultiPropertyList); unflagged registrations are always shown. The keymap
+  editor, help search and the help inventory list everything. `ActionDef.checked(ctx)` draws a menu check mark.
+  Switch: View > Simple mode (Alt+M, `actions/simple.actions.ts`, `toggleSimpleMode`), status-strip badge
+  (`SimpleModeBadge`); a hidden active tool falls back to the brush (`docStore` subscription in `simple/simpleMode.ts`).
+  **A new dynamic feature** = add `dynamic: '<feature>'` to its modifier / extension / expander check, actions, panel,
+  tool and properties (extend `DynamicFeature` if needed).

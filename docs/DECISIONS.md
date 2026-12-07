@@ -472,3 +472,20 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - 2026-12-03: Key shape shortcut Alt+S (Edit and Animate workspaces; Shift+S is Live symmetry). Alt+K ("Cycle tween /
   shape key type", now also in Edit) cycles shape keys first (the selection's key on this frame or dope-sheet-selected
   shape keys), else the tween key.
+- 2026-12-06: **Simple mode is a document setting** (`settings.simpleMode`), not an editor preference: the engine reads
+  it in one place per stage, a file render always matches the viewport, it is one undo step and travels with the file
+  (a heavy scene opens light). It is non-destructive (evaluation skips features; no data is changed). Renders follow it
+  (one pass, no motion blur, no effects); switch it off for the final render with effects.
+- 2026-12-06: Simple mode turns off: forces of every kind and vector fields, fluid, smear deformation and Bleed, echo
+  copies, feedback trails, drivers / expressions / audio-driven values, tween in-betweens (frames show their own drawing,
+  held as usual), depth effects, accumulation passes / motion blur / progressive viewport, draw-on (stroke reveal, group
+  reveal, symmetry per-copy draw-on delay: lines are fully drawn, as the owner leaned), moving grain (Flow / Boil / Loop
+  draw as Hold) and ribbon texture scroll. It keeps: symmetry copies (they are part of the drawing, and the Symmetry panel stays:
+  it is a drawing aid), wet-brush tint (a static colour the line picked up), dashes (a line
+  style; moving dashes still move), particle / ribbon flipbooks (an explicit animated texture), shape keys, keyed
+  transforms / properties / cameras, morph targets (a keyed blend, like shape keys), static `channelMul` multipliers
+  (keyable values, not drivers), baked smear shape keys and other bakes (they are data now), imported-mesh deformation,
+  bakes and the image cache (performance). Hidden UI: Forces menu, Forces / Fluid / Echo / Effects / Feedback trail /
+  Drivers / Smear / Tween / Depth panels, force / field paint / smear / tween pairs tools, Animate On and tween commands
+  (not morph or shape-key commands), depth and accumulation property groups (Quality and Look panels), draw-on, echo,
+  force, fluid, smear and bleed Inspector groups. Shortcut Alt+M (free; "mode").

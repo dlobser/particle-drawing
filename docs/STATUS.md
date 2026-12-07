@@ -238,3 +238,19 @@ All three options, sharing one blend / timing core (`core/tween`, `curves/tweenT
   shape-keyed strokes; copying a stroke does not copy its shape keys (as with other keys); the Curves tab does not graph
   shape keys. Not verified: tweened layers containing shape-keyed strokes by eye, NURBS shape keys in the app, motion blur
   and onion ghosts by eye (they follow from evaluation; covered only by sub-frame unit tests).
+
+## Simple mode (animation only) - built 2026-12-06
+- View > Simple mode (animation only), Alt+M, check mark; green "Simple mode" badge in the status strip (click = off);
+  `settings.simpleMode` (also in the Inspector's Project settings). Help: tutorials/simple-mode.md. What it turns off /
+  keeps: DECISIONS 2026-12-06; how: ARCHITECTURE "Simple mode".
+- Verified in the app ([::1]:5179): stroke + Noise force + echo: final renders differ per frame and from the plain stroke
+  with it off, equal the plain stroke (frames 0 / 5 / 10, pixel hash) with it on, equal the dynamic renders again after
+  undo; a keyed stroke transform animates with it on; Forces menu, nine panels, four tools, the Animate On / tween items
+  and the Echo / Draw-on / Smear / Fluid / Forces Inspector groups disappear with it on and come back; Alt+M toggles;
+  Alt+T (tween) does not fire with it on; the setting survives a reload (autosave). Unit tests: engine evaluation
+  (force, echo, driver, tween, draw-on, keyed transform, settings, grain, modifier flags, file render options),
+  editor registries, the switch (undo, hidden tool -> brush), file round trip.
+- Limits: a Look override on a single stroke (`lookOverrides` grain mode) is not held; viewport gizmos of force nodes (not checked) may still
+  draw, and force nodes stay in the Outliner; fluid sims can still be run from the Fluid UI only when
+  simple mode is off (the panel is hidden); not verified by eye: depth effects, trails, grain hold, motion blur in a
+  real file render (covered by evaluation / options tests).
