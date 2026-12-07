@@ -39,7 +39,8 @@ registerActions([
   { id: 'view.flip', label: 'Flip view horizontally', menu: 'View', group: 'rot', order: 5, shortcut: 'Shift+H', run: () => useEditor.getState().setView((v) => ({ ...v, flip: !v.flip, panX: -v.panX })) },
   { id: 'view.reset', label: 'Reset view', menu: 'View', group: 'reset', order: 6, shortcut: 'Ctrl+0', run: () => useEditor.getState().setView(identityView()) },
   { id: 'view.panels', label: 'Hide / show panels', menu: 'View', group: 'ui', order: 7, shortcut: 'Tab', run: () => useEditor.setState((s) => ({ panelsHidden: !s.panelsHidden })) },
-  { id: 'view.play', label: 'Play / pause', menu: 'View', group: 'time', order: 8, shortcut: 'Alt+P', run: () => useEditor.setState((s) => ({ playing: !s.playing })) },
+  { id: 'view.play', label: 'Play / pause', menu: 'View', group: 'time', order: 8, shortcut: 'Space', run: () => useEditor.setState((s) => ({ playing: !s.playing })) },
+  { id: 'view.play2', label: 'Play / pause', shortcut: 'Alt+P', run: () => useEditor.setState((s) => ({ playing: !s.playing })) },
   { id: 'view.nextFrame', label: 'Next frame', menu: 'View', group: 'time', order: 9, shortcut: '.', run: () => useEditor.setState((s) => ({ frame: s.frame + 1 })) },
   { id: 'view.prevFrame', label: 'Previous frame', menu: 'View', group: 'time', order: 10, shortcut: ',', run: () => useEditor.setState((s) => ({ frame: Math.max(0, s.frame - 1) })) },
 ]);

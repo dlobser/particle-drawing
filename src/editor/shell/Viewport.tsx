@@ -207,6 +207,7 @@ export function Viewport() {
         return;
       }
       const wantsNav = e.button === 1 || navKeys.space || e.pointerType === 'touch';
+      if (wantsNav && navKeys.space) navKeys.used = true;
       if (wantsNav) {
         e.preventDefault();
         capture(e.pointerId);
