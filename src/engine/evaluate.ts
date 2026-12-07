@@ -12,6 +12,7 @@ import { setByPath, clone, getByPath } from '../core/path';
 import { evaluateDrivers, hasChannelScale, scaledChannels } from '../core/drivers';
 import { SETTINGS_ID, type CameraNode, type Id, type Layer, type Look, type PDDocument, type SceneNode, type Settings, type Stroke } from '../core/types';
 import { applyShapeKeys, isShapeTrack, shapeTrackLive, SHAPE_PATH, type ShapeData } from '../core/tween/shapeKeys';
+import { isSimpleMode } from '../core/simpleMode';
 import { activeRenderCameraId } from './scene/cameras';
 import { evaluateHierarchy } from './scene/hierarchy';
 
@@ -50,6 +51,12 @@ export interface EvaluatedScene {
   strokeById?: Map<Id, Stroke>;
   /** Model matrix of any evaluated stroke (surface world x group x own transform). */
   strokeModel?(stroke: Stroke): mat4;
+  /**
+   * Simple mode (core/simpleMode.ts): dynamic features are off for this evaluation. Already applied here
+   * (no drivers, group reveal, draw-on, accumulation / depth settings, moving grain); scene expanders,
+   * modifiers and parameter extensions flagged `dynamic` check it.
+   */
+  simple?: boolean;
 }
 
 /** A value shown in place of the evaluated one (an edited-but-not-keyed property). */
@@ -195,9 +202,9 @@ function applyGroupReveal(doc: PDDocument, copies: Map<Id, Record<string, unknow
  * whole-stroke channel multipliers fold into the copy's channels. Runs after tracks and pending
  * overrides (they are the base) and before group reveal (a driven group head reaches its strokes).
  */
-function applyDriverStacks(doc: PDDocument, time: number, copies: Map<Id, Record<string, unknown>>, keyedSettings: Settings): Settings {
+function applyDriverStacks(doc: PDDocument, time: number, copies: Map<Id, Record<string, unknown>>, keyedSettings: Settings, simple = false): Settings {
   let settings = keyedSettings;
-  if (doc.drivers?.length) {
+  if (doc.drivers?.length && !simple) {
     const baseAt = (target: Id, path: string, t: number) => {
       if (Math.abs(t - time) > 1e-9) return undefined;
       const o = target === SETTINGS_ID ? keyedSettings : copies.get(target);
@@ -227,24 +234,26 @@ function applyDriverStacks(doc: PDDocument, time: number, copies: Map<Id, Record
 }
 
 export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
+  const simple = isSimpleMode(doc.settings);
   const keyed = applyTracks(doc, time);
   const copies = keyed.copies;
   applyShapeTracks(doc, time, copies);
-  const settings = applyDriverStacks(doc, time, copies, keyed.settings);
-  applyGroupReveal(doc, copies);
+  let settings = applyDriverStacks(doc, time, copies, keyed.settings, simple);
+  if (!simple) applyGroupReveal(doc, copies);
+  else settings = simpleSettings(settings);
   const pick = <T>(o: T & { id: Id }): T => (copies.get(o.id) as T | undefined) ?? o;
 
   const nodes = new Map<Id, SceneNode>();
   for (const n of doc.nodes) nodes.set(n.id, pick(n));
 
   const strokeById = new Map<Id, Stroke>();
-  for (const s of doc.strokes) strokeById.set(s.id, pick(s));
+  for (const s of doc.strokes) strokeById.set(s.id, simple ? withoutDrawOn(pick(s)) : pick(s));
   // Hierarchy + constraints (engine/scene/hierarchy.ts): world = parent.world x local, then constraints.
   const hierarchy = evaluateHierarchy({ nodes, strokes: strokeById, time, fps: settings.fps });
   const worldMatrices = hierarchy.worlds;
 
   const looks = new Map<Id, Look>();
-  for (const l of doc.looks) looks.set(l.id, pick(l));
+  for (const l of doc.looks) looks.set(l.id, simple ? heldLook(pick(l)) : pick(l));
 
   const frame = Math.floor(time + 1e-6);
   const strokes: EvaluatedStroke[] = [];
@@ -267,12 +276,48 @@ export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
   const camera = camId ? { node: nodes.get(camId) as CameraNode, world: hierarchy.worldOf(camId) } : undefined;
 
   const strokeParentWorld = (s: Stroke) => hierarchy.strokeParentWorld(s);
-  const scene: EvaluatedScene = { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()), strokeParentWorld };
+  const scene: EvaluatedScene = { time, frame, settings, nodes, worldMatrices, looks, strokes, camera, animatedIds: new Set(copies.keys()), strokeParentWorld, simple };
   scene.layers = doc.layers.map((l) => pick(l));
   scene.strokeById = strokeById;
   scene.strokeModel = (s: Stroke) => hierarchy.strokeModel(s);
   for (const expand of sceneExpanders) expand(scene, doc);
   return scene;
+}
+
+// ---- simple mode (core/simpleMode.ts): what evaluation itself switches off
+
+/** Accumulation passes / motion blur / progressive viewport and depth effects off (shallow copies). */
+function simpleSettings(settings: Settings): Settings {
+  const acc = settings.accumulation as Record<string, unknown> | undefined;
+  const depth = settings.depth as Record<string, unknown> | undefined;
+  const accOn = !!acc && ((typeof acc.passes === 'number' && acc.passes > 1) || acc.viewport === true || acc.spreadShutter === true);
+  const depthOn = depth?.enabled === true;
+  if (!accOn && !depthOn) return settings;
+  const out = { ...settings };
+  if (accOn) out.accumulation = { ...acc, passes: 1, viewport: false, spreadShutter: false };
+  if (depthOn) out.depth = { ...depth, enabled: false };
+  return out;
+}
+
+/** Draw-on off: the line is fully drawn (a shallow copy without `reveal`; the document keeps it). */
+function withoutDrawOn(s: Stroke): Stroke {
+  if (s.reveal === undefined) return s;
+  const out = { ...s };
+  delete out.reveal;
+  return out;
+}
+
+/** Moving grain held (particles `grain.mode` hold, the default) and scrolling ribbon textures stopped. */
+function heldLook(look: Look): Look {
+  let styles: Look['styles'] | null = null;
+  look.styles.forEach((st, i) => {
+    const grain = st.grain as Record<string, unknown> | undefined;
+    let next = st;
+    if (st.type === 'particles' && grain?.mode !== undefined && grain.mode !== 'hold') next = { ...st, grain: { ...grain, mode: 'hold' } };
+    if (st.type === 'ribbon' && typeof st.uScroll === 'number' && st.uScroll !== 0) next = { ...st, uScroll: 0 };
+    if (next !== st) (styles ??= look.styles.slice())[i] = next;
+  });
+  return styles ? { ...look, styles } : look;
 }
 
 /**

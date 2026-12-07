@@ -32,7 +32,8 @@ import { LutAtlas } from './gpu/luts';
 import { GrowableBuffer, REC_FLAG_NO_PASS_SEED, blendName } from './gpu/records';
 import { hashBytes, readTextureRGBA8 } from './gpu/readback';
 import { RibbonTextures, SpriteAtlas } from './gpu/sprites';
-import { modifiers } from './modifiers';
+import { activeModifiers, modifiers } from './modifiers';
+import { isSimpleMode } from '../core/simpleMode';
 import { copyNeedsParams, copyParamStroke, type CopyMatrix } from './modifiers/symmetry.mod';
 import { BackgroundPass } from './passes/background';
 import { Compositor, TargetPool } from './passes/composite';
@@ -57,7 +58,7 @@ import { BAKE_FORMAT, BakeImages, type BakeImage } from './bakeimage/images';
 import { HotTracker, Hasher, longestPrefix, planRuns, runKey, viewDeltaExact, type CacheStroke } from './tilecache/deps';
 import { ImageStore, type CacheImage } from './tilecache/store';
 import { strokeTimeDependence } from './tilecache/timeDependence';
-import { paramExtensions } from './reveal/table';
+import { activeParamExtensions } from './reveal/table';
 import { STROKE_PARAM_FLOATS } from './reveal/params';
 import { liveDotSpacingFor, planDots } from './styles/particlePlan';
 import { FeedbackPass, feedbackSettings, forceWarpGrid, planFeedback, planeProjectors, type FeedbackSettings } from './feedback/feedback';
@@ -368,7 +369,8 @@ class WebGpuEngine implements Engine {
   private sampleBuffer: GrowableBuffer;
   private lutBuffer: GrowableBuffer;
   /** Per-stroke parameter blocks (group 0 binding 5), see reveal/params.ts. */
-  private strokeParams = new StrokeParamTable();
+  // simple mode (core/simpleMode.ts): dynamic parameter extensions get no slot
+  private strokeParams = Object.assign(new StrokeParamTable(), { isSimple: () => isSimpleMode(this.doc?.settings) });
   private strokeParamBuffer: GrowableBuffer;
   private frameLayout: GPUBindGroupLayout;
   private frameBindGroup: GPUBindGroup | null = null;
@@ -619,7 +621,8 @@ class WebGpuEngine implements Engine {
     else this.onion.clear();
 
     // accumulation: final renders use the project passes; the canvas only in progressive mode
-    const acc = readAccumulation(scene.settings, opts.accumulation);
+    // simple mode (core/simpleMode.ts): one pass, no motion blur, no progressive viewport, even when asked
+    const acc = readAccumulation(scene.settings, scene.simple ? { ...opts.accumulation, passes: 1, viewport: false, spreadShutter: false } : opts.accumulation);
     const explicitPasses = opts.accumulation?.passes !== undefined;
     const passes = explicitPasses ? acc.passes : final && opts.passSeed === undefined ? acc.passes : 1;
     // never while the pen draws: the passes would mix older states of the growing live stroke
@@ -906,11 +909,11 @@ class WebGpuEngine implements Engine {
     // (depth of field) through a stand-in stroke (modifiers/depthfx.mod.ts)
     const mctx = { doc: this.doc, scene, time: scene.time, frame: scene.frame };
     const stub = (live.stub ??= liveStrokeStub(live.params));
-    const shaded = shadeLiveSamples(stub, mctx, model as ArrayLike<number>, b.data, live.uploadedFrom, needed);
+    const shaded = scene.simple ? null : shadeLiveSamples(stub, mctx, model as ArrayLike<number>, b.data, live.uploadedFrom, needed);
     if (shaded) this.cache.arena.write(live.offset + live.uploadedFrom, shaded);
     else this.cache.arena.write(live.offset, b.data, live.uploadedFrom, needed);
     live.uploadedFrom = needed;
-    for (const m of modifiers.all()) if (m.wgsl) m.appliesTo(stub, mctx);
+    for (const m of activeModifiers(scene.simple)) if (m.wgsl) m.appliesTo(stub, mctx);
     const paramSlot = this.strokeParams.add(stub, b.length, scene.time / Math.max(1, scene.settings.fps));
 
     let width = 0;
@@ -1106,7 +1109,7 @@ class WebGpuEngine implements Engine {
     const layers = new Map<number, { key: string; s: FeedbackSettings }>();
     const prefix = isCanvas ? 'canvas' : final ? 'final' : 'offscreen';
     doc.layers.forEach((layer, li) => {
-      if (layer.visible === false) return;
+      if (layer.visible === false || scene.simple) return; // simple mode: no feedback trails
       const ev = scene.strokes.find((x) => x.layerIndex === li)?.layer ?? layer;
       const fs = feedbackSettings(ev, scene.time, scene.settings.frames);
       if (fs) layers.set(li, { key: `${prefix}|${layer.id}`, s: fs });
@@ -1389,7 +1392,7 @@ class WebGpuEngine implements Engine {
    * cache entry for this frame first (the force modifier records the forces reaching it).
    */
   private timeDependence(es: EvaluatedStroke, look: Look | undefined, time?: number) {
-    return strokeTimeDependence({ look, stroke: es.stroke, extensions: paramExtensions.filter((e) => e.needsSlot(es.stroke)), time });
+    return strokeTimeDependence({ look, stroke: es.stroke, extensions: activeParamExtensions(isSimpleMode(this.doc?.settings)).filter((e) => e.needsSlot(es.stroke)), time });
   }
 
   /** Key of everything a bake image depends on. */
@@ -1863,7 +1866,7 @@ class WebGpuEngine implements Engine {
         ownSlots.add(sl);
         if (sl > 0) h.floats(this.strokeParams.data, sl * STROKE_PARAM_FLOATS, (sl + 1) * STROKE_PARAM_FLOATS);
       }
-      const ext = paramExtensions.some((e) => e.needsSlot(es.stroke));
+      const ext = activeParamExtensions(scene.simple).some((e) => e.needsSlot(es.stroke));
       let blendSafe = true;
       let cost = 0;
       for (const st of look.styles) {

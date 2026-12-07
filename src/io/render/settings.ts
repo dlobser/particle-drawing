@@ -3,6 +3,7 @@
  * frame lists, output sizes, sample times and file names.
  */
 import type { PDDocument } from '../../core/types';
+import { isSimpleMode } from '../../core/simpleMode';
 import { readParam } from '../../core/properties/resolve';
 import { MAX_PASSES, readAccumulation, type AccumulationSettings } from '../../engine/accumulate/settings';
 import type { RenderOptions } from '../../engine/engine';
@@ -199,11 +200,14 @@ export function engineAccumulation(
  * Engine options of a file render (everything but target / view / aux): a final render (full dot count x
  * Final quality, no level of detail, no ghosts, bakes only when the project says so) with the project's
  * accumulation, the panel's quality multipliers, and every effect on (depth effects, forces, smears,
- * fluid, echo, symmetry are document data: nothing here may switch them off).
+ * fluid, echo, symmetry are document data: nothing here may switch them off). Simple mode (core/simpleMode.ts)
+ * is document data too: the render follows it (one pass, no motion blur, no dynamic effects; the engine
+ * applies the rest), so a render matches the viewport.
  */
 export function fileRenderOptions(frame: number, s: RenderSettings, doc: PDDocument): { time: number; options: RenderOptions } {
+  const simple = isSimpleMode(doc.settings);
   const acc = readAccumulation(doc.settings);
-  const { time, accumulation } = engineAccumulation(frame, s, acc.passes);
+  const { time, accumulation } = simple ? engineAccumulation(frame, { ...s, motionBlur: false }, 1) : engineAccumulation(frame, s, acc.passes);
   return {
     time,
     options: {
@@ -217,10 +221,12 @@ export function fileRenderOptions(frame: number, s: RenderSettings, doc: PDDocum
 export function renderSummary(s: RenderSettings, doc: PDDocument): {
   passes: number; enginePasses: number; combine: string; compensate: boolean; dof: boolean; depth: boolean; width: number; height: number; supersample: number; quality: number;
 } {
+  const simple = isSimpleMode(doc.settings);
   const acc = readAccumulation(doc.settings);
-  const { accumulation } = engineAccumulation(0, s, acc.passes);
+  if (simple) acc.passes = 1;
+  const { accumulation } = simple ? engineAccumulation(0, { ...s, motionBlur: false }, 1) : engineAccumulation(0, s, acc.passes);
   const S = doc.settings as unknown as Record<string, unknown>;
-  const depth = readParam<boolean>(S, 'settings', 'depth.enabled') === true;
+  const depth = !simple && readParam<boolean>(S, 'settings', 'depth.enabled') === true;
   const { width, height } = outputSize(s, doc);
   return {
     passes: acc.passes, enginePasses: accumulation.passes, combine: acc.combine, compensate: acc.compensate,

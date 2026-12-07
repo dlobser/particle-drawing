@@ -63,6 +63,7 @@ export function smearBaked(data: Float32Array, count: number, model: ArrayLike<n
 
 registerModifier({
   id: 'smear',
+  dynamic: 'smear',
   label: 'Smear',
   order: 5,
   appliesTo(stroke, ctx) {
@@ -124,6 +125,7 @@ function writeRecord(table: StrokeParamTable, sm: SceneSmear): number {
 
 registerParamExtension({
   id: 'smear',
+  dynamic: 'smear',
   needsSlot: (stroke) => (particleSmears.get(stroke)?.length ?? 0) > 0,
   pack(table, slot, stroke) {
     const list = particleSmears.get(stroke);

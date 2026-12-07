@@ -1,4 +1,5 @@
 /** CPU side of the per-stroke parameter buffer: slot 0 = defaults, then one slot per stroke that needs one. */
+import type { DynamicFeature } from '../../core/simpleMode';
 import type { Stroke } from '../../core/types';
 import { STROKE_PARAM_FLOATS, hasStrokeParams, packStrokeParams, writeDefaultParams } from './params';
 
@@ -9,6 +10,8 @@ import { STROKE_PARAM_FLOATS, hasStrokeParams, packStrokeParams, writeDefaultPar
  */
 export interface ParamExtension {
   id: string;
+  /** Belongs to a dynamic feature: never gives a slot in simple mode (core/simpleMode.ts). */
+  dynamic?: DynamicFeature;
   needsSlot(stroke: Stroke): boolean;
   pack(table: StrokeParamTable, slot: number, stroke: Stroke): void;
   /**
@@ -18,6 +21,10 @@ export interface ParamExtension {
   timeDependent?(stroke: Stroke): boolean;
 }
 export const paramExtensions: ParamExtension[] = [];
+/** Extensions active in this evaluation (simple mode: the non-dynamic ones only). */
+export function activeParamExtensions(simple: boolean | undefined): ParamExtension[] {
+  return simple ? paramExtensions.filter((e) => !e.dynamic) : paramExtensions;
+}
 export function registerParamExtension(e: ParamExtension): void {
   const i = paramExtensions.findIndex((x) => x.id === e.id);
   if (i >= 0) paramExtensions[i] = e;
@@ -29,6 +36,8 @@ export class StrokeParamTable {
   private used = 1;
   /** Increments on begin() (extensions reserve shared slots once per generation). */
   generation = 0;
+  /** Simple mode of the document being drawn (the engine sets a getter): dynamic extensions get no slot. */
+  isSimple: () => boolean = () => false;
 
   /** Start a frame (slot 0 is the defaults). */
   begin() {
@@ -59,7 +68,7 @@ export class StrokeParamTable {
    * extensions look up (a symmetry copy's own reveal with its source stroke's forces / depth of field).
    */
   add(stroke: Stroke, length: number, seconds: number, extSource: Stroke = stroke): number {
-    const ext = paramExtensions.filter((e) => e.needsSlot(extSource));
+    const ext = activeParamExtensions(this.isSimple()).filter((e) => e.needsSlot(extSource));
     if (!hasStrokeParams(stroke) && !ext.length) return 0;
     const slot = this.used++;
     this.grow();

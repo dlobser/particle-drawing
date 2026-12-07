@@ -163,6 +163,7 @@ export function rebuildFrames(baked: BakedStroke): void {
 
 registerModifier({
   id: 'forces',
+  dynamic: 'forces',
   label: 'Forces',
   order: 30,
   appliesTo(stroke, ctx) {
@@ -187,6 +188,7 @@ let reserved: { table: StrokeParamTable; generation: number; base: number; frame
 
 registerParamExtension({
   id: 'forces',
+  dynamic: 'forces',
   needsSlot: (stroke) => (infos.get(stroke)?.sf.particles.length ?? 0) > 0,
   timeDependent(stroke) {
     const info = infos.get(stroke);

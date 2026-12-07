@@ -7,6 +7,7 @@
  * path is relative to that object (for style:* it is relative to the style object inside a Look).
  */
 import { createRegistry } from '../registry';
+import type { DynamicFeature } from '../simpleMode';
 
 export type PropertyType =
   | 'number' | 'int' | 'boolean' | 'color' | 'enum' | 'string' | 'vec3'
@@ -37,6 +38,13 @@ export interface PropertyDef {
   group?: string;
   order?: number;
   description?: string;
+  /** Belongs to a dynamic feature: hidden from the Inspector / Look panels in simple mode (core/simpleMode.ts). */
+  dynamic?: DynamicFeature;
+}
+
+/** Mark a list of property declarations as belonging to a dynamic feature (hidden in simple mode). */
+export function markDynamic(feature: DynamicFeature, defs: PropertyDef[]): PropertyDef[] {
+  return defs.map((d) => ({ ...d, dynamic: d.dynamic ?? feature }));
 }
 
 interface Entry extends PropertyDef {

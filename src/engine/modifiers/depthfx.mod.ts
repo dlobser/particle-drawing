@@ -127,6 +127,7 @@ export function shadeLiveSamples(stub: Stroke, ctx: ModifierContext, model: Arra
 
 registerModifier({
   id: 'depthfx',
+  dynamic: 'depth',
   label: 'Depth effects',
   order: 900,
   appliesTo(stroke, ctx) {
@@ -173,6 +174,7 @@ function globalSlot(table: StrokeParamTable, f: DepthFrame): number {
 
 registerParamExtension({
   id: 'depthfx',
+  dynamic: 'depth',
   needsSlot: (stroke) => !!dotInfo.get(stroke)?.frame.dof,
   pack(table, slot, stroke) {
     const info = dotInfo.get(stroke);

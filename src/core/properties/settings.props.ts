@@ -7,4 +7,6 @@ registerProperties([
   { owner: 'settings', path: 'height', label: 'Height', type: 'int', default: 1080, min: 16, max: 16384, unit: 'px', keyable: false, group: 'Project' },
   { owner: 'settings', path: 'background', label: 'Background', type: 'color', default: [1, 1, 1, 1], keyable: true, group: 'Project' },
   { owner: 'settings', path: 'seed', label: 'Project seed', type: 'int', default: 1, min: 0, keyable: true, group: 'Project' },
+  { owner: 'settings', path: 'simpleMode', label: 'Simple mode', type: 'boolean', default: false, keyable: false, group: 'Project',
+    description: 'Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it.' },
 ]);

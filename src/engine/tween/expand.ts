@@ -39,7 +39,8 @@ export function sceneTweenContext(scene: EvaluatedScene, doc: PDDocument): Tween
 
 export function expandTweens(scene: EvaluatedScene, doc: PDDocument): void {
   const hasMorph = scene.strokes.some((es) => readMorph(es.stroke));
-  const tweened = doc.layers.some((l) => tweenEnabled(l));
+  // simple mode: no in-betweens (each frame shows its own drawing, held as usual); morph targets stay
+  const tweened = !scene.simple && doc.layers.some((l) => tweenEnabled(l));
   if (!hasMorph && !tweened) return;
   const ctx = sceneTweenContext(scene, doc);
   if (hasMorph) {

@@ -6,7 +6,7 @@
  */
 import type { Id } from '../../core/types';
 import type { EvaluatedStroke } from '../evaluate';
-import { modifiers, type ModifierContext } from '../modifiers';
+import { activeModifiers, type ModifierContext } from '../modifiers';
 import { SampleArena } from './arena';
 import { bakeAffectingTrackPaths, bakeFingerprint } from './bakeKey';
 import { bakeStroke } from './bakeStroke';
@@ -56,13 +56,16 @@ export class BakeCache {
   /** Get (baking if needed) the entry for an evaluated stroke. */
   get(es: EvaluatedStroke, ctx: ModifierContext): BakeEntry {
     const id = es.stroke.id;
-    const mods = modifiers.all().filter((m) => m.appliesTo(es.stroke, ctx));
+    // simple mode (core/simpleMode.ts): dynamic modifiers (forces, fluid, smear, depth...) never run
+    const mods = activeModifiers(ctx.scene.simple).filter((m) => m.appliesTo(es.stroke, ctx));
     const timeDep = mods.some((m) => (typeof m.timeDependent === 'function' ? m.timeDependent(es.stroke, ctx) : !!m.timeDependent));
     let e = this.entries.get(id);
     // animated strokes re-bake only when a keyed bake input changed (transform / reveal / dash never do)
     let fingerprint = es.animated ? bakeFingerprint(es.stroke, bakeAffectingTrackPaths(ctx.doc, ctx.scene).get(id)) : '';
     // computed strokes (tween in-betweens, morphs: core/tween) carry a hash of their computed shape
     if (typeof es.stroke.__bakeKey === 'string') fingerprint += `|bk:${es.stroke.__bakeKey}`;
+    // toggling simple mode re-bakes once (drops or restores displacement by dynamic modifiers)
+    if (ctx.scene.simple) fingerprint += '|simple';
     if (e && !this.dirty.has(id) && !timeDep && e.fingerprint === fingerprint) {
       // copies are cheap matrices: refresh every frame so moving/keying a frame node needs no re-bake
       if (e.baked.copies.length || mods.some((m) => m.copies)) e.baked.copies = mods.flatMap((m) => m.copies?.(es.stroke, ctx) ?? []);

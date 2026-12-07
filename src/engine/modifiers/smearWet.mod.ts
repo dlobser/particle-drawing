@@ -60,6 +60,7 @@ export function bleedFactor(age: number, frames: number): number {
 
 registerModifier({
   id: 'bleed',
+  dynamic: 'smear',
   label: 'Bleed',
   order: 7,
   appliesTo: (stroke, ctx) => stroke.kind !== 'smear' && bleedOf(lookOf(stroke, ctx)).amount > 0,

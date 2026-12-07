@@ -45,6 +45,7 @@ function esFor(stroke: Stroke, scene: EvaluatedScene): EvaluatedStroke | undefin
 
 registerModifier({
   id: 'fluid',
+  dynamic: 'fluid',
   label: 'Fluid',
   order: 28,
   appliesTo(stroke, ctx) {
@@ -125,6 +126,7 @@ function blockFor(table: StrokeParamTable, f: SceneFluid, info: Info): number {
 
 registerParamExtension({
   id: 'fluid',
+  dynamic: 'fluid',
   needsSlot: (stroke) => !!infos.get(stroke)?.hits.some((h) => h.particles),
   pack(table, slot, stroke) {
     const info = infos.get(stroke);

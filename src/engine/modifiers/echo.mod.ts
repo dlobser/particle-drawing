@@ -194,7 +194,7 @@ const warned = new Set<Id>();
 export const echoOverLimit = new Set<Id>();
 
 function expandEchoes(scene: EvaluatedScene, doc: PDDocument): void {
-  if (expanding) return;
+  if (expanding || scene.simple) return; // simple mode: no echo copies
   const nodes = (id: Id) => scene.nodes.get(id);
   const base = scene.strokes.slice();
   if (!base.some((es) => echoStack(es.stroke, es.layer, nodes).length)) return;
@@ -274,6 +274,7 @@ export function applyEchoOver(data: Float32Array, count: number, c: EchoCopy): v
 
 registerModifier({
   id: 'echo',
+  dynamic: 'echo',
   label: 'Echo copies',
   order: 40,
   appliesTo: (stroke) => stroke.__echo !== undefined,

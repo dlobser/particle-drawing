@@ -11,6 +11,7 @@
  */
 import { mat4, vec3 } from 'gl-matrix';
 import { clone, setByPath } from '../../core/path';
+import { isSimpleMode } from '../../core/simpleMode';
 import type { Id, PDDocument, SceneNode, Stroke } from '../../core/types';
 import { evaluateTrackObject, type TrackLike } from '../../curves/keyframes';
 import { registerModifier, type ModifierContext } from './registry';
@@ -220,7 +221,7 @@ export function copyNeedsParams(c: CopyMatrix | undefined): boolean {
  */
 export function copyParamStroke(stroke: Stroke, c: CopyMatrix, doc: PDDocument, time: number): Stroke {
   const s = clone(stroke) as Stroke;
-  if (c.delay) {
+  if (c.delay && !isSimpleMode(doc.settings)) { // simple mode: no draw-on, so no delayed draw-on per copy
     for (const tr of doc.tracks) {
       if (tr.target !== stroke.id || !tr.path.startsWith('reveal.') || !tr.keys.length || tr.mute === true) continue;
       const v = evaluateTrackObject(tr as TrackLike, time - c.delay);
