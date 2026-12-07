@@ -276,3 +276,16 @@ All three options, sharing one blend / timing core (`core/tween`, `curves/tweenT
 - Limits: shape-key handles only on inner keys (end keys' speed comes from their type); a segment timing curve is
   shown in the graph but edited only in the Edit panel's Shape keys section; with partial shape keys the graph shows the
   whole-key timing.
+
+## Fills - built 2026-12-06
+- Fill closed (or auto-closed) strokes with a solid colour, an image texture or scattered particles (fill styles in
+  Looks); holes and islands by even-odd; fills follow edits, transforms, shape keys, tweens and forces live.
+- Stroke menu: Fill selection (Ctrl+Shift+F), Add selection to fill as hole (Alt+H), Remove from fill, Remove fill.
+  Fill tool (G), Fill panel, brush option "Fill new brush strokes as I draw". Tutorial `docs/help/tutorials/fills.md`.
+- Verified in the app: create / hole / undo / redo / delete, fill tool with automatic hole, follows a point edit and a
+  Noise force, image cache invalidation, texture tiles, particles (none in the hole, boil), accumulation (8 passes),
+  AA fringe. Unit tests: triangulation, containment, order, schema and file round trip, commands with undo.
+- Known gaps: symmetry copies of an outline are not filled; fill textures use the 1024 x 256 ribbon texture layers;
+  fill particles ignore the Quality density scale; the fill's own transform is ignored; "fill new strokes" is a second
+  undo step; Fill tool containment is screen-space, one outline per click; the AA fringe can show a faint seam where
+  two fills share an edge. Reference pages (menus / shortcuts / properties) need `npm run help:build`.

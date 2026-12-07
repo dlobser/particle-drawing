@@ -526,3 +526,36 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
   from the eye, then faces towards it, decided from the tube's own geometry (holds under view flips; every triangle is
   drawn once). The ribbon has no cross-section curve, so nothing shapes the ring; caps / joins settings do not apply to
   tubes. The plain Line style has no depth notion and stays flat.
+
+## Fills (2026-12-06)
+- **A fill is a stroke** (`kind: 'fill'`, `stroke.fill = { boundaries, order?, rule? }`, `core/fill.ts`) with an empty
+  curve, not a new object type or a node. Being a stroke it already has a drawing (frames, holds, layer), selection,
+  the outliner, delete, copy/paste, undo, Looks, colour, seed and file persistence; only its geometry is special. Rejected:
+  a separate `doc.fills` list (every one of those features would need a second code path) and storing a triangulated
+  mesh (it would go stale the moment an outline moves).
+- **Live geometry from baked boundaries**: the bake cache builds a fill from its boundaries' *baked* samples (after
+  shape keys, keyed transforms, tweens, forces and other modifiers) each time one of them re-bakes (fingerprint =
+  boundary bake versions + world matrices + rule + colour). So everything that moves a line moves its fill, with no
+  per-feature code. Computed copies (`<id>~tw`, `<id>~e<n>`) use the matching copies of the boundaries. A deleted
+  boundary is skipped; a fill loses its last outline only by being deleted with it (`withOrphanedFills`). A hidden
+  boundary still shapes the fill. Open boundaries close with a straight segment.
+- **Holes = even-odd** across all boundaries (default), so "add as hole" is just another boundary and islands inside
+  holes come free; `rule: 'nonzero'` is offered for direction-based filling. No per-boundary hole flag: it would be
+  redundant with the rule and wrong after a boundary is moved outside the outer one.
+- **Triangulation**: own slab (trapezoid) decomposition in the fill's best-fit plane (`curves/fillTriangulate.ts`),
+  not earcut: it is exact for even-odd / non-zero with any number of rings, handles self-intersections and touching
+  rings without special cases (crossings split slabs), never fails, and is deterministic. Boundaries are flattened
+  adaptively from the bake (Douglas-Peucker to 0.05 units) before triangulating. Non-planar boundaries are triangulated
+  in the Newell plane and lifted back to 3D along their edges. A 1 px anti-aliasing fringe is drawn from the outline
+  segments baked after the triangles.
+- **Looks, not separate fill looks**: a fill's appearance is an ordinary Look with `fill` styles (solid / image texture /
+  scattered particles; several stack). Lines skip fill styles and fills draw only fill styles (a Look without one draws a
+  plain solid fill), so one Look can serve both and every Look tool (library, copy, keyed params) works. The Fill panel
+  offers "Fill" Looks and creates one on demand.
+- **Draw order**: fills are placed at evaluation (scene expander `engine/fill/order.ts`) directly below their first
+  boundary (default) or above their last one, in the same layer; the stored drawing order is only a fallback.
+- **Particles** are scattered on a hex lattice anchored to the plane coordinates with a per-cell hash (seeded), so
+  editing an outline reveals / hides dots at the edge instead of reshuffling; a `maxDots` cap widens the spacing.
+- Fill tool (G) containment is computed in screen space on the outlines' projected samples (innermost outline around
+  the click; enclosed outlines become holes); clicking a fill selects it. "Fill new brush strokes" is a brush hook that
+  adds the fill as its own undo step (the brush commit is not extended).

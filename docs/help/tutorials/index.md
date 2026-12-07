@@ -15,6 +15,7 @@ If you are new, do the first three in order.
 - [Select, move and transform](select-move-transform.md): which tool does what (V, Q, T, W, E, R, Y), points, soft selection.
 - [Erasing](erasing.md): whole, cut and soft eraser.
 - [Symmetry](symmetry.md): mirror, radial, stacked, making copies real.
+- [Fills](fills.md): fill shapes with colour, a texture or particles; holes; fills that follow their lines.
 
 ## How lines look
 - [Looks: how strokes are drawn](looks.md): make and assign Looks, per stroke and to many strokes.

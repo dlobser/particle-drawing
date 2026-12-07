@@ -23,6 +23,7 @@ export const HELP_TOC: TocSection[] = [
       'tutorials/select-move-transform.md',
       'tutorials/erasing.md',
       'tutorials/symmetry.md',
+      'tutorials/fills.md',
       'tutorials/looks.md',
       'tutorials/brush-library.md',
       'tutorials/smear-and-wet-brush.md',

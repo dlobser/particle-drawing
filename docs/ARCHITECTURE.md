@@ -1050,3 +1050,25 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   (`SimpleModeBadge`); a hidden active tool falls back to the brush (`docStore` subscription in `simple/simpleMode.ts`).
   **A new dynamic feature** = add `dynamic: '<feature>'` to its modifier / extension / expander check, actions, panel,
   tool and properties (extend `DynamicFeature` if needed).
+
+## Fills — `src/core/fill.ts`, `src/curves/fillTriangulate.ts`, `src/engine/fill/`, `src/editor/fill/`
+- Model: a stroke with `kind: 'fill'` and `fill: { boundaries, order, rule }` (`core/fill.ts`: `isFill`, `createFillStroke`,
+  `orderFills`, `remapFillBoundaries`, `sceneBoundaryId` for computed copies). Schema: `stroke.fill` in
+  `docs/schema/particle-drawing.schema.json`.
+- Order: `engine/fill/order.ts` registers a scene expander (tagged `__pdFillOrder`, HMR-safe) that moves each fill next to
+  its first / last boundary; imported by `engine/modifiers/fill.mod.ts` so registry discovery loads it.
+- Bake: `BakeCache.get` routes fills to `getFill` (`engine/bake/cache.ts`): resolves boundary entries in the same
+  scene, fingerprints them, and calls `bakeFill` (`engine/fill/bakeFill.ts`): rings from baked samples (world space of
+  the fill), `triangulateFill`, then samples: 3 per triangle (pos, plane uv in S_TAN.xy, basis in S_SIDE, normal,
+  colour, cumulative area in S_ARC), then 2 per outline segment (S_SIDE = outward direction) for the AA fringe.
+  Every sample's S_WIDTH holds the triangle sample count (`fillTriangleSamples`); `baked.length` = area; `rings` are
+  kept for picking / outline display.
+- Draw: `engine/styles/fill.style.ts` (style id `fill`). Runs per draw group: `tri` (vsTri / fsTri: solid or texture via
+  the ribbon texture array), `edge` (vsEdge: 1 px quads fading out), `dot` (scattered particles from
+  `engine/fill/scatter.ts`, cached per stroke + params, invalidated by bake version). `engine.ts` lets fills draw only
+  fill styles (`engine/fill/styles.ts`) and picks them by area (`pick.ts` `area` / `rings`).
+- Editor: commands in `editor/fill/ops.ts` (fill selection, add as hole, remove from fill, remove fill, bucket fill,
+  prefs `pd.fill.v1`), menu `editor/actions/fill.actions.ts` (Stroke menu), tool `editor/tools/fill.tool.ts` (G),
+  panel `editor/panels/fill.panel.tsx`, brush hook `editor/fill/brushFill.ts`, screen-space containment
+  `editor/fill/bucket.ts`. Delete removes fills whose outlines all go (`withOrphanedFills`); paste / duplicate remap
+  boundaries; the eraser and point-edit operations skip fills.
