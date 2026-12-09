@@ -19,6 +19,7 @@ import { predictedTip } from '../drawing/predictedTip';
 import { drawSizeRing } from '../drawing/brushSize';
 import { eraserCancel, eraserDown, eraserMove, eraserUp, isPenEraser } from '../drawing/eraserSession';
 import { brushScalesAt, scaleBrush, surfaceNormals } from '../viewport3d/paneControl';
+import { drawingSoundBegin, drawingSoundEnd, drawingSoundPush } from '../sound/drawingSound';
 import { registerTool, type ToolContext } from './registry';
 
 interface Active {
@@ -36,6 +37,8 @@ interface Active {
   unitScale: number;
   /** Last few accepted pen positions (canvas px), for the predicted tip's direction. */
   recent: [number, number][];
+  /** The stroke sounds while drawn (editor/sound/drawingSound.ts); false = no sound calls at all. */
+  sound: boolean;
 }
 
 let active: Active | null = null;
@@ -72,6 +75,7 @@ function addEvents(events: PointerEvent[], ctx: ToolContext) {
     a.lastPx = px;
     a.recent.push(px);
     if (a.recent.length > 6) a.recent.shift();
+    if (a.sound) drawingSoundPush(px[0], px[1], s.pressure, s.tiltX, s.tiltY, ev.timeStamp);
     runBrushHooks((h) => h.sample?.(s, hit.local));
     const ch = a.ev.push(s);
     ctx.engine?.live.append(hit.local, ch);
@@ -86,6 +90,7 @@ function finish(ctx: ToolContext) {
   active = null;
   predictedTip.clear();
   if (!a) return;
+  if (a.sound) drawingSoundEnd(performance.now());
   if (a.samples.length === 0) {
     ctx.engine?.live.end();
     ctx.requestRender();
@@ -167,12 +172,14 @@ registerTool({
     const surfaceId = activeSurfaceId();
     if (!surfaceId) return;
     const [px, py] = ctx.toCanvasPx(e);
-    const scales = brushScalesAt(ctx.frameView(), px, py);
+    const fv = ctx.frameView();
+    const scales = brushScalesAt(fv, px, py);
     const brush = scaleBrush(useEditor.getState().brush, scales.width);
     const seed = newSeed();
     const look = activeLook();
     const home = activeDrawing();
-    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx, recent: [], unitScale: scales.width };
+    active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx, recent: [], unitScale: scales.width, sound: false };
+    active.sound = drawingSoundBegin(e.timeStamp, fv, brush, look, seed);
     runBrushHooks((h) => h.begin?.({ brush, surfaceId, seed }));
     penFilter.begin();
     ctx.engine?.live.begin({
@@ -205,6 +212,7 @@ registerTool({
   onCancel(ctx) {
     eraserCancel(ctx);
     predictedTip.clear();
+    if (active?.sound) drawingSoundEnd(performance.now());
     active = null;
     ctx.engine?.live.end();
     ctx.requestRender();

@@ -9,6 +9,7 @@ import { mutate, newId, SETTINGS_ID, type Asset, type Id, type PDDocument } from
 import {
   audibleTracks, audioTrackList, clipEnvelope, clipsOf, decodedSeconds, setDecodedAudio, trackVolumeAt, type AudioClip, type AudioTrackData,
 } from '../../core/audio';
+import { isStrokeSoundOn, soundStylesOf } from '../../core/sound/model';
 import { docStore } from '../state/session';
 
 export type AudioTrack = AudioTrackData;
@@ -88,9 +89,17 @@ export function audioBuffer(asset: Asset | undefined): AudioBuffer | null {
   return null;
 }
 
-/** Start decoding every sound the tracks use (signals and drivers need the samples). */
+/**
+ * Start decoding every sound the tracks use (signals and drivers need the samples), and, while
+ * stroke sound is on, the sounds sample-source sound styles read (mixdown, editor/sound/player.ts).
+ */
 export function decodeAllAudio(doc: PDDocument): void {
   for (const t of audioTrackList(doc)) for (const c of clipsOf(t)) audioBuffer(doc.assets.find((a) => a.id === c.asset));
+  if (!isStrokeSoundOn(doc.settings)) return;
+  for (const look of doc.looks) {
+    if (!look.styles.some((st) => st.type === 'sound')) continue;
+    for (const st of soundStylesOf(look)) if (st.source === 'sample' && st.asset) audioBuffer(doc.assets.find((a) => a.id === st.asset));
+  }
 }
 
 /** Max |sample| over all channels per 1/PEAKS_PER_SECOND s bucket. */

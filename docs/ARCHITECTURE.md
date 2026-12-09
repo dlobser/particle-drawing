@@ -933,7 +933,8 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   decode in `io/render/audio.ts`. Anything needing samples reads this registry (no Web Audio in core).
 * **Mixdown** (`core/audio/mix.ts`): `renderAudioMix(doc, { first, last }, { sampleRate? }) -> { sampleRate, channels } | null`
   (clips, fades, gain, keyed volume, mute / solo), `encodeWav16(mix)`. The video export calls it through `renderAudio`
-  (`io/render/audio.ts`); Render > Mix audio to WAV downloads it.
+  (`io/render/audio.ts`); Render > Mix audio to WAV downloads it. With `settings.strokeSound` on, full mixes also
+  include stroke sound (see "Stroke sound").
 * **Signals** (`core/audio/signals.ts`): `signalAt(doc, trackIdOrName, 'level'|'low'|'mid'|'high'|'band'|'beat', frame)` -> 0..1,
   analysed from the samples per frame, then gain / threshold / attack / release from `track.signals[signal]`; cached per track
   and recomputed when clips, band, fps or samples change. Brush dynamics input `audio`: `brush.audio = { track, signal, from, to }`
@@ -1072,3 +1073,55 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   panel `editor/panels/fill.panel.tsx`, brush hook `editor/fill/brushFill.ts`, screen-space containment
   `editor/fill/bucket.ts`. Delete removes fills whose outlines all go (`withOrphanedFills`); paste / duplicate remap
   boundaries; the eraser and point-edit operations skip fills.
+
+## Stroke sound — `src/core/sound/`, `src/engine/sound/`
+- Switch: `settings.strokeSound` (boolean, `settings.props.ts`, default off; `isStrokeSoundOn(settings)`). Off = nothing is
+  generated or mixed; `renderAudioMix` output is byte-identical to before. Master bus `settings.soundFx = { master, maxGrains,
+  echo: { time, feedback, tone, pingPong, level }, reverb: { size, damping, width, level } }` (`soundFxOf`, props owner
+  `soundFx` in `strokeSound.props.ts`: paths relative to settings, own owner so the Inspector's settings list does not show
+  them while the feature is off).
+- Model (`core/sound/model.ts`): a Look style `{ type: 'sound', source: synth|sample, wave: sine|saw|noise|pluck, asset, level,
+  note, pitchRange, quantize, attack, sustainMode: seconds|infinite, sustain, release, density, grainLength, grainShape, points,
+  scanRate, scanJitter, spread, panWidth, tone, sampleStart, sampleRange, echoSend, reverbSend, map }`, `map[target] = { input,
+  amount }` (`SOUND_TARGETS` x `SOUND_INPUTS`). `resolveSoundStyle` fills defaults (`DEFAULT_SOUND_STYLE`, also the registry
+  defaults of owner `style:sound`, `soundStyle.props.ts`). Presets as data: `core/sound/presets.ts` (`listSoundPresets`,
+  `soundStyleFromPreset(id)`). The renderer skips `sound` styles silently (`Engine.styleUsable`).
+- Mapping (`core/sound/grains.ts`, shared by both generators): inputs 0..1 -> `applySoundMap` -> `makeGrainEvent`;
+  `strokeEnvelope(t, appear, gone, style)`; input normalisers.
+- Generator (`engine/sound/generate.ts` `StrokeSoundGenerator(doc, opts)`): evaluated strokes (`evaluateScene`, Look via
+  `engine/lookResolve.ts resolveStrokeLook`, shared with the renderer), 8..32 points per stroke (`strokeSamples.ts`), grains per
+  frame, release of strokes that left (found where layer drawings change), budget `maxGrains` (quietest dropped), seeded per
+  stroke seed + id + frame + style index. Cached per frame for playback / scrubbing: `engine/sound/cache.ts soundEventsAt(doc,
+  frame, revision)`, `soundEventsForSpan`. Live pen input: `core/sound/live.ts LiveSoundGenerator`.
+- DSP (`core/sound/dsp/`, no imports outside the folder, worklet-ready): `SoundEngine` (event queue on an absolute sample clock,
+  pooled `Voice`s, `process(outL, outR, n)`), sources in `voice.ts`, `Echo` / `Reverb` (Freeverb) in `effects.ts`, `SoundEvent`
+  / `SoundFxParams` in `events.ts`.
+- Mixdown: `engine/sound/mixdown.ts renderStrokeSound` runs generator + `SoundEngine` frame by frame (4 s pre-roll) and registers
+  itself through `core/sound/mixHook.ts` (core cannot import the engine); `renderAudioMix` adds it for full mixes only
+  (`MixOptions.strokeSound`, default: no `tracks` / `ignoreMute` / `ignoreVolume`), so signal analysis never hears strokes.
+  `io/render/audio.ts renderAudio` imports the mixdown, decodes sound-style assets and returns audio when only strokes sound.
+
+## Stroke sound playback — `src/editor/sound/`
+- `strokeSound.worklet.ts`: an AudioWorkletProcessor (`pd-stroke-sound`) wrapping the same `SoundEngine` as the mixdown,
+  loaded through Vite's `?worker&url` (bundled with its imports, dev and build). Messages (`protocol.ts`): `seek`, `events`,
+  `clear`, `reset`, `fx`, `sample`, `removeSample`, `meter`; applied in order at the start of the next block. Idle (no
+  voices, nothing scheduled, tails gone): silent output and the clock just moves on.
+- Clock: a `seek` says "timeline second `time` is at AudioContext time `ctxTime`"; the worklet seeks to
+  `time + (currentTime - ctxTime)`, so engine time = ctx time + offset (`EngineClock`), the same mapping the clips use.
+- `player.ts` (main thread, the editor's AudioContext from `frames/audio.ts`): `strokeSoundPlayFrom(frame, hi, keepTails)`,
+  `strokeSoundPump()` (each animation frame: `FrameScheduler` posts `soundEventsAt(doc, f, revision)` for frames up to
+  0.2 s ahead of the audio clock, never past the range end), `strokeSoundStop()`, `strokeSoundScrub(frame)` (one frame's
+  grains; the next scrub cuts the voices, tails ring). `frames/playback.ts` calls them next to `playAudioFrom` /
+  `stopAudio`, so stroke sound is heard exactly when clips are (real time, forward); loop wraps and jumps while playing
+  keep the effect tails. Document edits during playback clear and resend the frames not yet started; `settings.soundFx`
+  changes post `fx`; sound-style samples (decoded by `decodeAllAudio` while the setting is on) are sent when decoded.
+  Inert until needed: no worklet and no AudioContext use while the setting is off or no Look has a sound style; the
+  worklet is created on the first play / scrub / pen down (user gesture paths). Debug: `setStrokeSoundMeter(true)` (or
+  localStorage `pd.strokeSound.meter` = `1`), `strokeSoundStats()`, `window.pdStrokeSound` in dev.
+- `drawingSound.ts`: brush pen samples (canvas px -> frame px, filtered pressure, tilt, event time) through one
+  `LiveSoundGenerator` per enabled sound style of the brush's Look, timed from pen down on the engine clock + 30 ms;
+  after pen up the last position keeps feeding the generators until the release is over. Preference `drawingSound`
+  (drawing prefs, Brush panel "Sound while drawing", shown while stroke sound is on). The brush tool checks once at pen
+  down; when nothing sounds, every pointer sample costs one boolean test.
+- The image cache's Look hash (`engine.ts lookHash`) reads `lookResolve.ts lookRenderJson`, which replaces sound styles
+  by a placeholder: editing a sound parameter does not re-render cached stroke images.

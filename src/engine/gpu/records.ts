@@ -94,23 +94,74 @@ export class PipelineSet {
     private module: GPUShaderModule,
     private extra: { vs?: string; fs?: string; topology?: GPUPrimitiveTopology; constants?: Record<string, number> } = {},
   ) {}
+  private pending = new Set<string>();
+  private descriptor(format: GPUTextureFormat, blend: string, depth: GPUTextureFormat | null | undefined): GPURenderPipelineDescriptor {
+    return {
+      label: `${this.label} ${blend} ${format}`,
+      layout: this.layout,
+      vertex: { module: this.module, entryPoint: this.extra.vs ?? 'vs', constants: this.extra.constants },
+      fragment: { module: this.module, entryPoint: this.extra.fs ?? 'fs', targets: [{ format, blend: blendState(blend) }] },
+      primitive: { topology: this.extra.topology ?? 'triangle-list' },
+      // mesh blockers (engine/meshdraw): strokes test against the blockers' depth, never write it
+      depthStencil: depth ? { format: depth, depthWriteEnabled: false, depthCompare: 'less' } : undefined,
+    };
+  }
   get(format: GPUTextureFormat, blend: string): GPURenderPipeline {
     const depth = passDepth.format;
     const key = `${format}|${blend}|${depth ?? ''}`;
     let p = this.cache.get(key);
     if (!p) {
-      p = this.device.createRenderPipeline({
-        label: `${this.label} ${blend} ${format}`,
-        layout: this.layout,
-        vertex: { module: this.module, entryPoint: this.extra.vs ?? 'vs', constants: this.extra.constants },
-        fragment: { module: this.module, entryPoint: this.extra.fs ?? 'fs', targets: [{ format, blend: blendState(blend) }] },
-        primitive: { topology: this.extra.topology ?? 'triangle-list' },
-        // mesh blockers (engine/meshdraw): strokes test against the blockers' depth, never write it
-        depthStencil: depth ? { format: depth, depthWriteEnabled: false, depthCompare: 'less' } : undefined,
-      });
+      p = this.device.createRenderPipeline(this.descriptor(format, blend, depth));
       this.cache.set(key, p);
     }
     return p;
+  }
+  /**
+   * For shaders that take seconds to compile (see BackgroundComputePipeline): the pipeline, or null
+   * while it compiles in the background (skip the draw; `onReady` asks for a new frame).
+   */
+  getWhenReady(format: GPUTextureFormat, blend: string, onReady?: () => void): GPURenderPipeline | null {
+    const depth = passDepth.format;
+    const key = `${format}|${blend}|${depth ?? ''}`;
+    const p = this.cache.get(key);
+    if (p) return p;
+    if (typeof this.device.createRenderPipelineAsync !== 'function') return this.get(format, blend);
+    if (!this.pending.has(key)) {
+      this.pending.add(key);
+      this.device.createRenderPipelineAsync(this.descriptor(format, blend, depth)).then(
+        (made) => {
+          this.cache.set(key, made);
+          this.pending.delete(key);
+          onReady?.();
+        },
+        (err) => console.error(`[engine] pipeline "${this.label}" failed`, err),
+      );
+    }
+    return null;
+  }
+}
+
+/**
+ * A compute pipeline compiled in the background. The shaders that include every modifier (forces,
+ * fields...) take seconds to compile the first time (10 s and more on integrated GPUs, until the
+ * browser has them in its shader cache), and `createComputePipeline` does that work on the browser's
+ * GPU process, which freezes every tab and the browser's own window. `createComputePipelineAsync`
+ * compiles off that thread: `pipeline` is null until it is done, then `onReady` runs once.
+ */
+export class BackgroundComputePipeline {
+  pipeline: GPUComputePipeline | null = null;
+  constructor(device: GPUDevice, descriptor: GPUComputePipelineDescriptor, onReady?: () => void) {
+    if (typeof device.createComputePipelineAsync !== 'function') {
+      this.pipeline = device.createComputePipeline(descriptor);
+      return;
+    }
+    device.createComputePipelineAsync(descriptor).then(
+      (p) => {
+        this.pipeline = p;
+        onReady?.();
+      },
+      (err) => console.error(`[engine] pipeline "${descriptor.label ?? ''}" failed`, err),
+    );
   }
 }
 

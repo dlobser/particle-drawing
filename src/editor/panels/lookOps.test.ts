@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createDocument, DocStore, type Stroke } from '../../core';
-import { addLookCommand, assignLookCommand, commonLook, deleteLookCommand, lookUsage, makeUniqueCommand, newDefaultLook, strokesOf } from './lookOps';
+import { createDocument, DocStore, type LookStyle, type Stroke } from '../../core';
+import { createSoundStyle } from '../../core/sound/model';
+import {
+  addLookCommand, addStyleCommand, assignLookCommand, commonLook, deleteLookCommand, lookUsage, makeUniqueCommand, moveStyleCommand, newDefaultLook,
+  removeStyleCommand, strokesOf,
+} from './lookOps';
 
 function setup() {
   const doc = createDocument();
@@ -39,5 +43,30 @@ describe('Look ops', () => {
     expect(deleteLookCommand(store.doc, store.doc.settings.defaultLook)).toBeNull();
     store.undo();
     expect(store.doc.strokes.find((s) => s.id === 'a')!.look).toBe(u.looks[0]);
+  });
+
+  it('adds, reorders and removes a sound style, each one undo step', () => {
+    const { store, dust } = setup();
+    const n = dust.styles.length;
+    const sound = createSoundStyle() as unknown as LookStyle;
+    store.execute(addStyleCommand(dust.id, sound, 'Add sound style'));
+    const look = () => store.doc.looks.find((l) => l.id === dust.id)!;
+    expect(look().styles.length).toBe(n + 1);
+    expect(look().styles[n]).toMatchObject({ type: 'sound', source: 'synth', enabled: true });
+
+    expect(moveStyleCommand(store.doc, dust.id, 0, -1)).toBeNull();
+    expect(moveStyleCommand(store.doc, dust.id, n, 1)).toBeNull();
+    store.execute(moveStyleCommand(store.doc, dust.id, n, -1)!);
+    expect(look().styles[n - 1].type).toBe('sound');
+    store.undo();
+    expect(look().styles[n].type).toBe('sound');
+
+    store.execute(removeStyleCommand(store.doc, dust.id, n)!);
+    expect(look().styles.some((s) => s.type === 'sound')).toBe(false);
+    expect(removeStyleCommand(store.doc, dust.id, 99)).toBeNull();
+    store.undo();
+    expect(look().styles[n]).toBe(sound);
+    store.undo();
+    expect(look().styles.length).toBe(n);
   });
 });

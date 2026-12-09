@@ -1,7 +1,7 @@
 PARTICLE DRAWING — COMPLETE HELP (ONE FILE)
 ===========================================
 
-App version 0.1.0, commit 2e2f94a, built 2026-12-07.
+App version 0.1.0, commit d64e986, built 2026-12-09.
 
 NOTE FOR AN AI ASSISTANT READING THIS FILE
 ==========================================
@@ -46,6 +46,7 @@ CONTENTS
   - Echoes and dashes
   - Ripple a width along a line with an expression
   - Drive a drawing with sound
+  - Stroke sound: lines that make sound
   - Depth planes, fog and focus blur
   - Cameras: look around, frame the shot, animate the camera
   - Look through any camera
@@ -394,6 +395,7 @@ How lines look
 - Echoes and dashes: trails of copies and travelling dashes.
 - Ripple a width along a line with an expression: the ƒ button in Line Curves, u and time.
 - Drive a drawing with sound: audio on the timeline, beats, driving a value.
+- Stroke sound: lines that make sound: a Sound style in a Look; pressure, speed and position shape the sound; echo and reverb.
 
 Space, cameras and motion
 -------------------------
@@ -1542,6 +1544,50 @@ Related
 - Frame by frame with onion skin
 - Render a sequence or video
 
+STROKE SOUND: LINES THAT MAKE SOUND
+===================================
+
+Source: docs/help/tutorials/stroke-sound.md
+
+Give a Look a "Sound" style and every line drawn with it sounds while it is on screen: small grains of a built-in synth or of a sound file of yours, shaped by the line itself. Pen pressure can play louder, drawing speed can make it denser, height can set the pitch. Echo and reverb sit on top. Stroke sound is off until you turn it on, and nothing about it shows until then.
+
+"Workspace:" any · "Time:" ~5 min
+
+Steps
+-----
+1. Choose "Animate > Stroke sound (lines make sound)".
+   You should see: a check mark next to the menu item. The same switch is "Stroke sound" in the project settings of the "Inspector".
+2. In the "Look" panel, open "Add style…" and choose "Sound".
+   You should see: a Sound block under the Look's other styles with a "Preset…" menu and the groups Source, Sustain, Pitch and Mapping (open), Grains and Space (closed), and a "Sound effects" group at the end of the panel.
+3. Pick a preset, for example "Reed Pluck" (plucked strings) or "Moth Flutter" (soft fluttering tones). A preset replaces the style's settings in one undo step.
+4. "Source:" keep "Built-in synth" and choose a wave, or click "My sound" to play a sound file of yours: choose one of the project's sounds or click "Import sound…". Imported sounds are kept in the project but are not put on the audio timeline.
+5. "Sustain:" "Attack" fades a line in; the switch chooses "Seconds" (the line sounds for "Sustain time", then fades) or "Infinite ∞" (it sounds as long as it is on screen); "Release" is the fade out.
+6. "Mapping:" each row is one part of the sound (pitch, level, pan, tone...) with the stroke data that drives it and an amount. Set "Level" to follow Pen pressure and "Density" to follow Drawing speed, for example. A negative amount inverts; rows set to "—" do nothing and are dimmed.
+7. Open "Sound effects" (or "Echo and reverb settings…" in the Space group) to set the echo, the reverb and the master level. Each sound style sends to them with "Echo send" and "Reverb send".
+8. Draw with the Look, then render or choose "Render > Mix audio to WAV".
+   You should see: the mix includes the lines' sound. (Not verified in the running app.)
+
+Why it works / what to know
+---------------------------
+- "It is a Look style", so every line using the Look sounds alike, and one Look can both draw and sound. A Look with only a Sound style draws nothing.
+- "Lines that draw on sound like drawing." When a line's draw-on head is animated (keys, a driver, or a group's draw-on), the sound follows the moving tip as the pen would: it starts when the tip starts, takes its pressure, position and speed from the tip, and releases when the tip stops. Before and after, the line is silent even though it is on screen.
+- "Most settings can be keyed" like any other style setting (the ◇ buttons), including the mapping amounts.
+- "Turning it off is safe." With stroke sound off nothing is generated or mixed, renders are unchanged, and sound styles stay in their Looks: the Look panel shows them as one row saying stroke sound is off, with a "Turn on" button.
+- "Presets keep your sound." Applying a preset keeps the sound file the style had. "Tape Scrub" plays a sound file: if the style has none, it asks for one (and opens the file dialog when the project has no sounds yet).
+- "Many lines, many grains:" the most grains started per frame is "Grains per frame (most)" in "Sound effects"; the quietest are dropped first.
+
+If it doesn't work
+------------------
+  - "There is no Sound in "Add style…"" — stroke sound is off. Turn it on with "Animate > Stroke sound (lines make sound)".
+  - "My sound is silent" — check that "My sound" has a sound chosen, that the style's "on" box is ticked, and that the Level mapping is not near −1 with a strong input.
+  - "The Look shows "Stroke sound is off"" — the file has sound styles but the feature is off in this project. Click "Turn on".
+
+Related
+-------
+- Looks: how strokes are drawn
+- Drive a drawing with sound
+- Pressure and width
+
 DEPTH PLANES, FOG AND FOCUS BLUR
 ================================
 
@@ -2579,6 +2625,7 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
+| Stroke sound (lines make sound) |  |  |  |
 | Animate On… | Ctrl+Shift+D | Ctrl+Shift+D |  |
 | Tap marker (in time with playback) | Shift+M | Shift+M |  |
 | Previous frame | ArrowLeft | ArrowLeft |  |
@@ -3332,6 +3379,7 @@ Labelled controls (label: tooltip):
 - "Pressure smoothing"
 - "Predicted tip": Draw the browser's predicted pen positions ahead of the stroke (replaced by real data)
 - "Fit in a worker": Pen-up curve and channel fitting in a Web Worker (main thread fallback)
+- "Sound while drawing": Play the brush Look's sound style while the pen is down (stroke sound)
 - "Save"
 - "Cancel"
 - "Save current as new brush…"
@@ -3415,6 +3463,11 @@ Look
 right dock (tabs); workspaces: all.
 
 The project's Looks as a shelf: click one to use it for new strokes, or to assign it to the selected strokes. New / Duplicate / Assign / Make unique, and the style stack editor (particles, ribbon, line styles) of the Look being edited. See Looks.
+
+Labelled controls (label: tooltip):
+
+- "Source": Where the sound comes from
+- "Sustain": How long a line keeps sounding after it appears
 
 Outliner
 --------
@@ -3802,7 +3855,7 @@ Source: docs/help/reference/properties.md
 
 Every setting registered in the app, by what it belongs to. The Inspector, Look, Forces, Depth, Quality and other panels build their rows from this list, so the labels here are the labels you see. "Keyable" settings can be animated with keys (the key button next to the field) and driven by drivers or expressions (see Expressions). Ranges marked "(slider)" are the slider range only; you can type values outside it. Units: "units" are scene units (the home plane is 1575 units from the default render camera).
 
-Sections: Project settings (Inspector with nothing selected, Depth, Quality, Render panels) · Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking) · Curve · Layer (Timeline layer settings, Quality, Feedback trail) · Look (Look panel) · Look style: particles (Look panel) · Look style: ribbon (Look panel) · Look style: line (Look panel) · Every scene node: transform (Transform panel, Inspector) · Force (Forces panel) · Fluid (Fluid panel) · Group (Inspector, Echo, Symmetry) · Camera (Cameras panel, Inspector) · Surface (Space panel, Inspector) · Mesh surface (Mesh panel) · fill · style:fill
+Sections: Project settings (Inspector with nothing selected, Depth, Quality, Render panels) · Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking) · Curve · Layer (Timeline layer settings, Quality, Feedback trail) · Look (Look panel) · Look style: particles (Look panel) · Look style: ribbon (Look panel) · Look style: line (Look panel) · Every scene node: transform (Transform panel, Inspector) · Force (Forces panel) · Fluid (Fluid panel) · Group (Inspector, Echo, Symmetry) · Camera (Cameras panel, Inspector) · Surface (Space panel, Inspector) · Mesh surface (Mesh panel) · fill · soundFx · style:fill · style:sound
 
 Project settings (Inspector with nothing selected, Depth, Quality, Render panels)
 ------------------------------------------------------------------------------
@@ -3847,6 +3900,7 @@ Project settings: Project
 | Project seed | 1 | 0 …  |  | yes |  |
 | Simple mode | off |  |  |  | Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it. |
 | Start frame number | 0 | 0 …  |  |  |  |
+| Stroke sound | off |  |  |  | Lines whose Look has a Sound style make sound (granular synthesis driven by the line: position, pressure, speed, width, brightness...). Off: nothing is computed and exports have no stroke sound. |
 
 Project settings: Fog
 ---------------------
@@ -4737,6 +4791,38 @@ fill: Fill
 | Draw | below |  |  |  |  Options: Below its first outline, Above its outlines. |
 | Rule | evenodd |  |  |  |  Options: Even-odd (inner outlines are holes), Non-zero (by direction). |
 
+soundFx
+-------
+
+soundFx: Stroke sound
+---------------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Master level | 0.8 | 0 … 2 |  |  |  |
+| Grains per frame (most) | 2000 | 1 … 4000 |  |  | Budget: at most this many grains start per frame; the quietest are dropped first. |
+
+soundFx: Echo
+-------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Echo time | 0.35 | 0.01 … 2 | s |  |  |
+| Echo feedback | 0.35 | 0 … 0.95 |  |  |  |
+| Echo tone | 0.6 | 0 … 1 |  |  |  |
+| Ping-pong | on |  |  |  |  |
+| Echo level | 0.7 | 0 … 1.5 |  |  |  |
+
+soundFx: Reverb
+---------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Reverb size | 0.7 | 0 … 1 |  |  |  |
+| Reverb damping | 0.4 | 0 … 1 |  |  |  |
+| Reverb width | 1 | 0 … 1 |  |  |  |
+| Reverb level | 0.6 | 0 … 1.5 |  |  |  |
+
 style:fill
 ----------
 
@@ -4779,6 +4865,84 @@ style:fill: Particles
 | Sprite | soft |  |  |  |  Options: Soft, Hard, Square. |
 | Random rotation | on |  |  |  |  |
 | Max dots | 200000 | 100 … 2000000 |  |  |  |
+
+style:sound
+-----------
+
+style:sound: Sound
+------------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Enabled | on |  |  |  |  |
+| Source | synth |  |  |  |  Options: Built-in synth, Sound asset (granulated). |
+| Synth | sine |  |  |  |  Options: Sine, Saw, Noise, Plucked string. |
+| Sound | (empty) |  |  |  | An imported sound (source "Sound asset"). Position along the line scans the read position in the sound. |
+| Level | 0.5 | 0 … 2 |  | yes |  |
+| Base note | 57 | 0 … 127 | MIDI | yes | 57 = A3 (220 Hz). For sounds: the note at which they play unchanged. |
+| Pitch range | 24 | 0 … 96 | st | yes |  |
+| Scale | none |  |  |  |  Options: Free (no scale), Chromatic, Major, Minor, Pentatonic. |
+| Tone | 0.6 | 0 … 1 |  | yes |  |
+| Stereo width | 1 | 0 … 1 |  | yes |  |
+
+style:sound: Sound envelope
+---------------------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Attack | 0.05 | 0 … 2 | s | yes |  |
+| Sustain | seconds |  |  |  |  Options: For a time, While on screen. |
+| Sustain time | 2 | 0 … 10 | s | yes |  |
+| Release | 0.6 | 0 … 4 | s | yes |  |
+
+style:sound: Grains
+-------------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Grains per second | 30 | 0 … 120 |  | yes |  |
+| Grain length | 0.12 | 0.005 … 1 | s | yes |  |
+| Grain softness | 0.5 | 0.01 … 0.5 |  | yes |  |
+| Points per line | 16 | 8 … 32 |  |  |  |
+| Scan speed | 0.25 | 0 … 4 | /s | yes | How many times per second the read head runs along the line (0 = grains pick random points). |
+| Scan jitter | 0.05 | 0 … 1 |  | yes |  |
+| Pitch spread | 0.1 | 0 … 12 | st | yes |  |
+| Sound start | 0 | 0 … 1 |  | yes |  |
+| Sound range | 1 | 0 … 1 |  | yes |  |
+
+style:sound: Sound effects
+--------------------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Echo send | 0.15 | 0 … 1 |  | yes |  |
+| Reverb send | 0.25 | 0 … 1 |  | yes |  |
+
+style:sound: Sound mapping
+--------------------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Pitch (x pitch range) from | y |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Pitch (x pitch range) amount | 1 | -1 … 1 |  | yes |  |
+| Level from | pressure |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Level amount | 0.6 | -1 … 1 |  | yes |  |
+| Level (second input) from | change |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Level (second input) amount | 0.3 | -1 … 1 |  | yes |  |
+| Pan from | x |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Pan amount | 1 | -1 … 1 |  | yes |  |
+| Tone from | brightness |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Tone amount | 0.4 | -1 … 1 |  | yes |  |
+| Distance (quieter, darker, more reverb) from | depth |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Distance (quieter, darker, more reverb) amount | 1 | -1 … 1 |  | yes |  |
+| Random pitch spread from | curvature |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Random pitch spread amount | 0.5 | -1 … 1 |  | yes |  |
+| Grain density from | speed |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Grain density amount | 0.3 | -1 … 1 |  | yes |  |
+| Grain length from | width |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Grain length amount | 0.3 | -1 … 1 |  | yes |  |
+| Sample read position from | arc |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Sample read position amount | 1 | -1 … 1 |  | yes |  |
 
 EXPRESSIONS
 ===========

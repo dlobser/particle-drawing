@@ -2,6 +2,8 @@
  * Offline mixdown of the audio tracks (spec "export": audio rendered offline and muxed). Pure maths
  * over the decoded samples (pcm.ts): clips with gain and fades, keyed track volume, mute / solo.
  * Sample-exact against frame numbers, so the result lines up with rendered frames.
+ * With `settings.strokeSound` on, a full mix also adds stroke sound (core/sound, rendered by the
+ * mixer that engine/sound registers through core/sound/mixHook.ts); off, the output is unchanged.
  *
  *   renderAudioMix(doc, { first: 0, last: 239 })      -> { sampleRate, channels: [L, R] } | null
  *   encodeWav16(renderAudioMix(doc, range)!)          -> WAV bytes
@@ -10,6 +12,8 @@ import { evaluateTrackObject, type TrackLike } from '../../curves/keyframes';
 import { SETTINGS_ID, type PDDocument } from '../types';
 import { audibleTracks, audioTrackList, clipEnvelope, clipsOf, volumePath, type AudioTrackData } from './model';
 import { decodedAudio, decodedSeconds, type Pcm } from './pcm';
+import { isStrokeSoundOn } from '../sound/model';
+import { strokeSoundMixer } from '../sound/mixHook';
 
 export interface AudioMix {
   sampleRate: number;
@@ -27,6 +31,12 @@ export interface MixOptions {
   /** Ignore track volume (analysis). */
   ignoreVolume?: boolean;
   channels?: 1 | 2;
+  /**
+   * Add stroke sound (core/sound) when `settings.strokeSound` is on. Default: only for a full mix (no
+   * `tracks`, mute and volume honoured), so per-track analysis (signals.ts) never hears strokes and
+   * audio-driven strokes cannot feed back into themselves.
+   */
+  strokeSound?: boolean;
 }
 
 /** Track volume at a (fractional) frame: keyed `audioVolume.<id>` on the settings, else `volume`. */
@@ -92,6 +102,17 @@ export function renderAudioMix(doc: PDDocument, range: { first: number; last: nu
           out[0][j] += l * g;
           out[1][j] += r * g;
         }
+      }
+    }
+  }
+  const withStrokes = opt.strokeSound ?? (!opt.tracks && !opt.ignoreMute && !opt.ignoreVolume);
+  if (withStrokes && isStrokeSoundOn(doc.settings)) {
+    const strokes = strokeSoundMixer()?.(doc, range, { sampleRate: sr, channels: nch, length });
+    if (strokes) {
+      any = true;
+      for (let c = 0; c < nch; c++) {
+        const src = strokes[Math.min(c, strokes.length - 1)], dst = out[c];
+        for (let j = 0; j < length; j++) dst[j] += src[j] ?? 0;
       }
     }
   }

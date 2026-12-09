@@ -7,7 +7,7 @@
  */
 import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
-import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
+import { BackgroundComputePipeline, GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
 import { runsByGroup } from '../passes/drawList';
 import { anchorFractions, buildStations, liveStations, pointIndexU, revealRange, widthRelativeU, type TessMode } from './ribbonPlan';
 import { ribbonComputeShader, ribbonModifierApply, ribbonRenderShader } from './ribbonShader';
@@ -88,7 +88,7 @@ class RibbonRenderer implements StyleRenderer {
   /** Tubes: faces turned away from the eye first, then those towards it, so a tube reads as solid without depth writes. */
   private tubeBack: PipelineSet;
   private tubeFront: PipelineSet;
-  private stationPipeline: GPUComputePipeline;
+  private stationPipeline: BackgroundComputePipeline;
   private records: GrowableBuffer;
   private looks: GrowableBuffer;
   private stationsIn: GrowableBuffer;
@@ -145,11 +145,12 @@ class RibbonRenderer implements StyleRenderer {
       label: 'ribbon stations',
       code: ribbonComputeShader(gpu.commonWgsl, gpu.modifierWgsl.code, ribbonModifierApply(gpu.modifierWgsl.apply)),
     });
-    this.stationPipeline = device.createComputePipeline({
+    // carries every modifier, so it compiles slowly: in the background (ribbons draw once it is ready)
+    this.stationPipeline = new BackgroundComputePipeline(device, {
       label: 'ribbon stations',
       layout: device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.computeLayout] }),
       compute: { module: cmod, entryPoint: 'main' },
-    });
+    }, () => gpu.shadersReady?.());
     const rmod = device.createShaderModule({ label: 'ribbon', code: ribbonRenderShader(gpu.commonWgsl) });
     const rlayout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.renderLayout, this.texLayout] });
     this.pipelines = new PipelineSet(device, 'ribbon', rlayout, rmod);
@@ -324,9 +325,10 @@ class RibbonRenderer implements StyleRenderer {
   }
 
   compute(encoder: GPUCommandEncoder, frameBindGroup: GPUBindGroup): void {
-    if (!this.stationCount || !this.computeBind) return;
+    const pipeline = this.stationPipeline.pipeline;
+    if (!this.stationCount || !this.computeBind || !pipeline) return;
     const pass = encoder.beginComputePass({ label: 'ribbon stations' });
-    pass.setPipeline(this.stationPipeline);
+    pass.setPipeline(pipeline);
     pass.setBindGroup(0, frameBindGroup);
     pass.setBindGroup(1, this.computeBind);
     pass.dispatchWorkgroups(Math.ceil(this.stationCount / 64));
@@ -335,7 +337,7 @@ class RibbonRenderer implements StyleRenderer {
 
   encodeGroup(pass: GPURenderPassEncoder, frameBindGroup: GPUBindGroup, group: number, format: GPUTextureFormat): void {
     const run = this.runs.get(group);
-    if (!this.renderBind || !this.texBind || !run || run.count === 0) return;
+    if (!this.renderBind || !this.texBind || !run || run.count === 0 || !this.stationPipeline.pipeline) return;
     pass.setBindGroup(0, frameBindGroup);
     pass.setBindGroup(1, this.renderBind);
     pass.setBindGroup(2, this.texBind);

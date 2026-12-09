@@ -559,3 +559,29 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - Fill tool (G) containment is computed in screen space on the outlines' projected samples (innermost outline around
   the click; enclosed outlines become holes); clicking a fill selects it. "Fill new brush strokes" is a brush hook that
   adds the fill as its own undo step (the brush commit is not extended).
+
+## Stroke sound (2026-12-08)
+- **A Look style, not a stroke property**: sound is a `sound` entry in a Look's style stack, so strokes get it the way they
+  get appearance (Look resolution, overrides, Look library, keyed style params `styles.<i>.level`) and one Look can both draw
+  and sound. The renderer has no `sound` style and skips it silently; lines whose Look only sounds draw nothing.
+- **Hidden and inert unless `settings.strokeSound`** (default off, like `simpleMode`): no generation, no mixing, export bytes
+  unchanged. The master effects are registered under their own owner `soundFx` (paths relative to settings) so the Inspector's
+  project settings do not list them while the feature is off.
+- **Granular events, then one DSP engine**: a pure generator turns evaluated strokes into grain events (time, length, source,
+  pitch, gain, pan, tone, sends, seed); a block-based `SoundEngine` renders them. The offline mixdown and the future
+  AudioWorklet run the same engine on the same events, so export = playback. The DSP folder imports nothing outside itself
+  (bundleable into a worklet); events are plain objects (postMessage-ready).
+- **Generator in the engine, mixdown through a hook**: grains need evaluated strokes (tracks, shape keys, drivers, tweens), and
+  `evaluateScene` lives in the engine; core's `renderAudioMix` cannot import the engine, so `engine/sound/mixdown.ts` registers
+  itself with `core/sound/mixHook.ts` on import (engine index, `io/render/audio.ts`). Only full mixes include strokes; per-track
+  analysis (`signals.ts`) never does, so a stroke driven by an audio signal cannot hear itself (no evaluation loop).
+- **Strokes, not bakes**: 8..32 points per stroke from the evaluated curve and channels (plus the raw recording for pressure,
+  tilt and speed by arc length), not the 1024-sample GPU bake; forces / mesh binding (bake-stage modifiers) do not move the
+  sound. Echo copies (`~e<n>`) are silent (sound has its own echo); tween in-betweens sound.
+- **Appear / release**: a stroke "appears" at the first frame of its current run of drawings on its layer; sustain counts from
+  there (`seconds`, or `infinite` = while on screen). Releases of strokes that left are found where layer drawings change, so a
+  stroke hidden by keyed visibility stops without a release. Deterministic: seeds hash stroke seed, id, frame and style index;
+  sine / saw phase follows the absolute sample clock, so overlapping grains of one pitch add up to a steady tone.
+- **Budget**: grains per frame capped by `soundFx.maxGrains` (2000), quietest dropped first; voices capped in the engine
+  (1024, quietest replaced). Effects: ping-pong echo with a darkening feedback filter and Freeverb, master soft clip (never
+  above 1) on the stroke bus only (clips are mixed unchanged).

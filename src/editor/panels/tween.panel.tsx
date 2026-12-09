@@ -217,7 +217,7 @@ function TweenPanel() {
   const t = readTween(layer);
   if (!t || !tweenEnabled(layer)) {
     return (
-      <div className="pd-panel-pad" style={{ padding: 8 }}>
+      <div className="pd-panel-pad" style={{ padding: 6 }}>
         <p style={{ marginTop: 0 }}>
           Draw a drawing, make a new drawing some frames later and draw it again <b>in the same order</b>.
           <br />
@@ -237,7 +237,7 @@ function TweenPanel() {
   const seg = segmentFor(layer, frame) ?? (keyHere && keys.indexOf(keyHere) > 0 ? { index: keys.indexOf(keyHere) - 1, k1: keys[keys.indexOf(keyHere) - 1], k2: keyHere } : null);
   const between = seg && frame > seg.k1.start && frame < seg.k2.start;
   return (
-    <div style={{ padding: 8 }}>
+    <div style={{ padding: 6 }}>
       <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
         <B on title="Turn the tween off (keys and settings stay) — Alt+T" onClick={toggleTweenOp}>Tween on</B>
         <span className="pd-muted">{layer.name}: {keys.length} keys{between ? ` · frame ${frame} is an in-between` : keyHere ? ` · frame ${frame} is a key` : ''}</span>

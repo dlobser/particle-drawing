@@ -39,6 +39,8 @@ export interface DrawingPrefs {
   predictedTip: boolean;
   /** Fit curves at pen-up in a Web Worker. */
   fitInWorker: boolean;
+  /** Sound while drawing (stroke sound on and the brush's Look has a sound style; editor/sound/drawingSound.ts). */
+  drawingSound: boolean;
 
   /** Ignore touch while a pen is in range (and for a moment after). */
   palmRejection: boolean;
@@ -70,6 +72,7 @@ const defaults = (): DrawingPrefs => ({
   pressureCurve: null,
   predictedTip: true,
   fitInWorker: true,
+  drawingSound: true,
   palmRejection: true,
   touchGestures: true,
   colorB: [1, 1, 1, 1],

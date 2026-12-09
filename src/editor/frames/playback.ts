@@ -2,9 +2,12 @@
  * Playback driver. Runs while useEditor.playing is true (any Play button or shortcut), replacing the
  * viewport's simple built-in advance: forward/backward, loop / ping-pong / once, optional in-out range,
  * real-time (drops frames to keep sync, audio follows) or every-frame (never skips, at most fps).
+ * Stroke sound (editor/sound/player.ts) follows the clips: same start, wraps, jumps and stop, heard
+ * when clips are (real-time, forward); a loop wrap or a jump keeps its echo / reverb tails ringing.
  */
 import { useEditor } from '../state/editorStore';
 import { docStore, playbackDriver, requestRender } from '../state/session';
+import { strokeSoundPlayFrom, strokeSoundPump, strokeSoundScrub, strokeSoundStop } from '../sound/player';
 import { playAudioFrom, scrubAudio, stopAudio } from './audio';
 import { useFrames } from './framesState';
 import { stepFrame, stepFrames, type PlayRange } from './playbackMath';
@@ -43,7 +46,10 @@ function start() {
   t0 = performance.now();
   lastStep = t0;
   stepsDone = 0;
-  if (audioAllowed()) playAudioFrom(docStore.doc, frameNow);
+  if (audioAllowed()) {
+    playAudioFrom(docStore.doc, frameNow);
+    strokeSoundPlayFrom(frameNow, range.hi);
+  } else strokeSoundStop();
   raf = requestAnimationFrame(tick);
 }
 
@@ -51,6 +57,7 @@ function stop() {
   cancelAnimationFrame(raf);
   raf = 0;
   stopAudio();
+  strokeSoundStop();
   useFrames.setState({ direction: 1 });
 }
 
@@ -67,8 +74,12 @@ function tick(now: number) {
     startFrame = frameNow;
     t0 = now;
     stepsDone = 0;
-    if (audioAllowed()) playAudioFrom(docStore.doc, frameNow);
+    if (audioAllowed()) {
+      playAudioFrom(docStore.doc, frameNow);
+      strokeSoundPlayFrom(frameNow, range.hi, true);
+    }
   }
+  strokeSoundPump();
   let n: number;
   if (realtime) {
     const due = Math.floor(((now - t0) / 1000) * fps);
@@ -93,7 +104,10 @@ function tick(now: number) {
     t0 = now;
     stepsDone = 0;
     startFrame = frameNow;
-    if (audioAllowed()) playAudioFrom(docStore.doc, frameNow);
+    if (audioAllowed()) {
+      playAudioFrom(docStore.doc, frameNow);
+      strokeSoundPlayFrom(frameNow, range.hi, true);
+    } else strokeSoundStop();
   }
   void startFrame;
 }
@@ -101,7 +115,10 @@ function tick(now: number) {
 useEditor.subscribe((s, p) => {
   if (s.playing && !p.playing) start();
   else if (!s.playing && p.playing) stop();
-  else if (!s.playing && s.frame !== p.frame && useFrames.getState().scrubAudio && scrubbing) scrubAudio(docStore.doc, s.frame);
+  else if (!s.playing && s.frame !== p.frame && useFrames.getState().scrubAudio && scrubbing) {
+    scrubAudio(docStore.doc, s.frame);
+    strokeSoundScrub(s.frame);
+  }
 });
 
 let scrubbing = false;

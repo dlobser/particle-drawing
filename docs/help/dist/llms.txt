@@ -2,7 +2,7 @@
 
 > Web-based 3D vector drawing and animation app for pen-tablet artists: strokes are editable curves rendered as GPU particles or ribbons, with TVPaint-style frames, keys, cameras, forces, fluid, depth effects and file output.
 
-Help version 0.1.0, commit 2e2f94a, built 2026-12-07. The complete help is one file: particle-drawing-help.md (Markdown) or particle-drawing-help.txt (plain text), in docs/help/dist/ of the repository or from Help > Download all help in the app. Give that file to an AI assistant to ask questions about the app.
+Help version 0.1.0, commit d64e986, built 2026-12-09. The complete help is one file: particle-drawing-help.md (Markdown) or particle-drawing-help.txt (plain text), in docs/help/dist/ of the repository or from Help > Download all help in the app. Give that file to an AI assistant to ask questions about the app.
 
 ## Start here
 
@@ -30,6 +30,7 @@ Help version 0.1.0, commit 2e2f94a, built 2026-12-07. The complete help is one f
 - [Echoes and dashes](../tutorials/echoes-and-dashes.md): You will give a moving stroke a trail of fading copies (an echo), turn the copies into real strokes, and break a line into travelling dashes.
 - [Ripple a width along a line with an expression](../tutorials/expression-ripple.md): You will make a stroke's width swell and thin in waves that travel along the line, using a short formula instead of keys.
 - [Drive a drawing with sound](../tutorials/audio-driven.md): You will bring a sound file onto the timeline, cut and place it, mark beats by tapping, and make a stroke's width pump with the music.
+- [Stroke sound: lines that make sound](../tutorials/stroke-sound.md): Give a Look a Sound style and every line drawn with it sounds while it is on screen: small grains of a built-in synth or of a sound file of yours, shaped by the line itself.
 - [Depth planes, fog and focus blur](../tutorials/depth-planes-and-blur.md): Make three drawing planes at different distances from the render camera, draw on each, then add fog, depth colour and particle focus (depth of field).
 - [Cameras: look around, frame the shot, animate the camera](../tutorials/cameras.md): Learn the two cameras: the work camera you look around with, and the render camera that makes the picture.
 - [Look through any camera](../tutorials/look-through-cameras.md): Switch a view to any camera, or to the work camera, without keying a camera cut.

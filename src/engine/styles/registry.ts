@@ -64,6 +64,8 @@ export interface GpuShared {
   spriteLayer(ref: string | undefined): number;
   /** Ribbon texture layer for an asset id (0 = plain white) and its width / height. */
   ribbonTexture(ref: string | undefined): { layer: number; aspect: number };
+  /** A shader that was compiling in the background is ready: drop cached images and draw again. */
+  shadersReady?(): void;
   /** Ribbon texture array view + samplers (linear with mips, nearest). */
   ribbonTextures(): { view: GPUTextureView; linear: GPUSampler; nearest: GPUSampler };
 }

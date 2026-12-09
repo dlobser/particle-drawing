@@ -1403,6 +1403,17 @@
    "name": "Animate",
    "items": [
     {
+     "id": "audio.strokeSound",
+     "label": "Stroke sound (lines make sound)",
+     "menu": "Animate",
+     "group": "z-audio",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
      "id": "animateOn.open",
      "label": "Animate On…",
      "menu": "Animate",
@@ -4502,6 +4513,10 @@
      "tooltip": "Pen-up curve and channel fitting in a Web Worker (main thread fallback)"
     },
     {
+     "label": "Sound while drawing",
+     "tooltip": "Play the brush Look's sound style while the pen is down (stroke sound)"
+    },
+    {
      "label": "Save"
     },
     {
@@ -4687,6 +4702,7 @@
     "Paste curve",
     "Pen",
     "Pen-up curve and channel fitting in a Web Worker (main thread fallback)",
+    "Play the brush Look's sound style while the pen is down (stroke sound)",
     "Predicted tip",
     "Preset…",
     "Pressure smoothing",
@@ -4718,6 +4734,7 @@
     "Signal",
     "Skip those",
     "Smooth automatic tangents",
+    "Sound while drawing",
     "Spd",
     "Speed max",
     "Stabiliser",
@@ -5704,6 +5721,7 @@
     "right",
     "s",
     "s $",
+    "sample",
     "scale",
     "screen",
     "scrollRows",
@@ -5718,6 +5736,7 @@
     "smooth",
     "snd",
     "solo",
+    "sound",
     "space",
     "start",
     "starts at frame",
@@ -6362,22 +6381,38 @@
    "file": "src/editor/panels/look.panel.tsx",
    "sources": [
     "src/editor/panels/look.panel.tsx",
+    "src/editor/sound/SoundFxSection.tsx",
     "src/editor/widgets/PropertyList.tsx",
     "src/editor/keys/KeyButton.tsx",
-    "src/editor/drivers/DriverMenu.tsx",
+    "src/editor/drivers/fieldSupport.tsx",
     "src/editor/keys/keying.ts",
     "src/editor/keys/keyStore.ts",
-    "src/editor/drivers/fieldSupport.tsx",
-    "src/editor/drivers/ops.ts",
     "src/editor/widgets/ColorField.tsx",
-    "src/editor/widgets/NumberField.tsx",
     "src/editor/widgets/CurveEditor.tsx",
+    "src/editor/widgets/NumberField.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
     "src/editor/simple/simpleMode.ts",
+    "src/editor/sound/SoundSection.tsx",
+    "src/editor/sound/soundSwitch.ts",
+    "src/editor/sound/SoundStyleEditor.tsx",
+    "src/editor/sound/SoundAssetPicker.tsx",
+    "src/editor/sound/soundAssets.ts",
+    "src/editor/sound/soundStyleOps.ts",
+    "src/editor/sound/SoundMappingTable.tsx",
+    "src/editor/sound/SoundPropRow.tsx",
     "src/editor/panels/lookOps.ts"
    ],
-   "controls": [],
+   "controls": [
+    {
+     "label": "Source",
+     "tooltip": "Where the sound comes from"
+    },
+    {
+     "label": "Sustain",
+     "tooltip": "How long a line keeps sounding after it appears"
+    }
+   ],
    "strings": [
     "\" (first selected)",
     "\" and assign the copy to the selected strokes",
@@ -6394,29 +6429,30 @@
     "#c9a0ff",
     "#f90",
     "#fff",
+    "(choose a sound)",
     "(frame",
     "(frame $",
+    "(missing sound)",
     "(mixed)",
+    "(no sounds yet)",
     "(o as",
     "(unique)",
     "(using the base value)",
     "). Right-click: drivers",
     ").color ?? (st as Record",
-    ").track)",
-    "): Id",
-    "): void",
-    ", after:",
-    ", dest:",
-    ", opt:",
-    ", private ids: Id[], readonly mergeKey?: string)",
+    "): Promise",
+    ", but it could not be decoded (it will be silent).",
+    ", settings: Settings | Record",
     ". Drag onto another property to link it to this one",
     "../../core/simpleMode",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
-    "../forge/exposeOps",
     "../keys/KeyButton",
     "../keys/keyStore",
     "../simple/simpleMode",
+    "../sound/SoundFxSection",
+    "../sound/SoundStyleEditor",
+    "../sound/soundStyleOps",
     "../state/editorStore",
     "../widgets/NumberField",
     "../widgets/PropertyList",
@@ -6425,32 +6461,43 @@
     "./CurveEditor",
     "./CurveRefEditor",
     "./NumberField",
+    "./SoundAssetPicker",
+    "./SoundFxSection",
+    "./SoundMappingTable",
+    "./SoundPropRow",
+    "./SoundSection",
     "./keyStore",
     "./lookOps",
     "./mathExpr",
+    "./soundAssets",
+    "./soundStyleOps",
+    "./soundSwitch",
     "0",
     "0 ? (",
     "100%",
     "2d",
     "45% 55%)",
+    ": driven by",
     "A new Look with default settings, assigned to the selected strokes",
     "A new Look with default settings, used for new strokes",
+    "A sound file in this project, played in small grains along each line",
+    "A sound file of yours, played in small grains along each line",
     "Accumulation",
-    "Add",
-    "Add driver",
+    "Add sound style",
     "Add style",
     "Add style…",
     "Alpha",
+    "Amount (-1..1; negative inverts). Drag, or click to type",
     "Animated, between keys: click to key the current value",
     "Assign Look \"",
     "Assign this Look to the selected strokes (one undo step)",
     "Assign to",
     "Assign to selection",
     "Auto",
-    "Bake drivers to keys",
-    "Bake to keys",
+    "Built-in synth",
     "Change",
     "Changed but not keyed: click to key, or change frame to discard",
+    "Choose sound",
     "Clear Look references",
     "Click: assign \"",
     "Click: use \"",
@@ -6458,33 +6505,41 @@
     "Copy",
     "Copy \"",
     "Copy curve",
+    "Could not read",
     "Create curve (even)",
     "Delete Look",
     "Delete Look \"",
     "Delete…",
-    "Disable",
-    "Disable drivers",
+    "Density",
+    "Disable sound style",
+    "Distance",
     "Drag onto another property to make it follow this one (Link driver)",
     "Drag to change, click to type, double-click to reset",
     "Draw new strokes with \"",
-    "Drive this property on every stroke inside (Index runs across them)",
     "Duplicate",
     "Duplicate Look",
+    "Echo and reverb settings…",
+    "Echo time, reverb size and the master level, shared by all sound styles",
     "Edit curve",
-    "Edit driver",
-    "Edit…",
-    "Enable",
-    "Enable drivers",
+    "Enable sound style",
     "Enter",
     "Escape",
-    "Expose to Forge…",
-    "Give the Forge node a number pin that sets this property (Forge panel lists them)",
     "Give the selected strokes the Look used for new strokes (\"",
     "Give the selected strokes their own copy of their Look, so editing it no longer changes other strokes",
-    "Index across members…",
+    "Grain length",
+    "Grains",
+    "How long a line keeps sounding after it appears",
+    "Import a sound file (WAV, MP3, OGG…) for this style. It is kept in the project but not put on the audio timeline.",
+    "Import sound",
+    "Import sound…",
+    "Imported",
+    "Imported sound",
+    "Infinite ∞",
     "Its strokes switch to the project default Look",
     "Key",
     "Key on this frame (Shift-click removes it)",
+    "Last preset applied:",
+    "Level",
     "Load PNG…",
     "Load sprite",
     "Look",
@@ -6492,55 +6547,90 @@
     "Looks",
     "Make Look unique",
     "Make unique",
+    "Mapping",
     "Move up: drawn earlier, under the styles listed after it",
+    "My sound",
     "Name",
     "New Look",
     "New curve",
     "New strokes",
+    "No Look",
     "No Looks in this project.",
     "Not animated: click to set a key",
+    "Pan",
+    "Pan width",
     "Paste",
     "Paste curve",
+    "Pitch",
+    "Pitch spread",
+    "Preset",
     "Preset…",
+    "Preset… (last:",
     "Profile",
     "Project default Look",
-    "Remove",
-    "Remove driver",
-    "Remove drivers",
-    "Remove expression",
     "Remove key",
     "Remove style",
-    "Remove this property's number pin from the Forge node",
     "Rename",
     "Rename Look",
     "Rename, duplicate, delete",
-    "Reorder drivers",
     "Reorder styles",
-    "Set expression",
+    "Replace this style's settings with a preset (one undo step). The chosen sound file is kept.",
+    "Scan (sound)",
+    "Seconds",
     "Set key",
+    "Shared by every sound style in the project. Each style sends to them with its Echo send and Reverb send.",
     "Simple mode off",
     "Simple mode off: every feature is back.",
     "Simple mode on",
     "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
     "Smooth automatic tangents",
+    "Sound",
+    "Sound as long as the line is on screen",
+    "Sound effects",
+    "Sound file",
+    "Sound for a set time, then fade out",
+    "Sound mapping",
+    "Sound on / off for this Look (the style and its settings stay)",
+    "Sound preset \"",
+    "Sounds imported into this project",
+    "Source",
+    "Space",
+    "Start from a preset",
     "Stroke",
-    "Track[] | void): void",
-    "Unexpose from Forge",
+    "Stroke sound is off",
+    "Stroke sound off",
+    "Stroke sound off: lines are silent; sound styles stay in their Looks.",
+    "Stroke sound on",
+    "Stroke sound on: add a Sound style to a Look (Look panel > Add style…).",
+    "Sustain",
+    "Swell",
+    "Tone",
+    "Tones made by the app (sine, saw, noise, plucked string)",
+    "Turn on",
+    "Turn stroke sound on for this project (Animate > Stroke sound)",
     "Use for new strokes",
     "Used by",
     "Used for new strokes",
     "Using the project default Look.",
-    "Write the driven value as keys over the in/out range (or the whole project), then remove the drivers",
+    "Where the sound comes from",
+    "Which stroke data changes each part of the sound. Amount below 0 inverts.",
+    "[], settings: Settings | Record",
+    "[data-sound-section=\"",
+    "` : `Imported $",
     "a",
     "absolute",
     "add",
     "animated",
+    "asset",
     "assetRef",
     "assets",
+    "attack",
     "audio",
     "block",
     "boolean",
     "brush",
+    "button",
+    "cancel",
     "change",
     "changed",
     "checkbox",
@@ -6551,72 +6641,117 @@
     "curve",
     "curveRef",
     "curves",
+    "density",
+    "density, length, scan",
     "driven →",
-    "driver",
-    "drivers",
-    "drvs",
+    "echo, reverb, master level",
+    "echoSend",
     "end",
     "enum",
-    "expression",
     "file",
-    "group",
+    "for a time",
+    "grainLength",
+    "grainShape",
+    "grains",
     "hsl(",
     "image/png,image/webp,image/jpeg",
-    "index",
+    "infinite",
     "input",
     "int",
     "interp",
     "key",
-    "keydown",
     "keys",
     "ky",
     "layers",
-    "linear",
+    "level",
     "link",
     "listbox",
     "lk",
     "look",
     "looks",
+    "mapping",
     "mixed",
+    "my sound",
     "name",
+    "nearest",
     "nodes",
     "none",
+    "note",
     "number",
     "oklab",
     "option",
+    "pan, tone, echo, reverb",
+    "panWidth",
     "particles",
     "pdl-badge pdl-muted",
+    "pds-map-row pds-map-head",
+    "pds-note pds-note-strong",
+    "pitch",
+    "pitchRange",
     "pointer",
     "pointerdown",
+    "points",
+    "pressure",
     "px",
     "px $",
+    "quantize",
+    "radio",
+    "radiogroup",
     "react",
     "relative",
+    "release",
     "remove",
     "repeating-linear-gradient(135deg,",
     "replace",
+    "reverbSend",
     "rgb(",
     "rgba(255,255,255,0.08)",
     "right",
+    "row",
     "s",
+    "sample",
+    "sampleRange",
+    "sampleStart",
+    "scanJitter",
+    "scanRate",
+    "seconds",
     "selected",
     "selected stroke(s)",
     "settings",
+    "smooth",
+    "snd",
+    "sound",
+    "soundFx",
+    "source",
     "space",
+    "speed",
+    "spread",
     "start",
+    "string",
     "stroke",
     "stroke$",
     "stroke(s) switch to the default Look. (Undo restores it.)",
     "stroke(s) use this Look",
     "strokes",
-    "surface",
+    "style",
+    "sustain",
+    "sustainMode",
+    "synth",
+    "table",
     "toggle",
+    "tone",
     "tr",
     "tracks",
     "transform",
+    "true",
     "vec3",
+    "wave",
+    "what the line's data changes",
+    "while on screen",
     "zustand",
+    "| null",
     "| undefined",
+    "| undefined): StyleRowMode",
     "· edits change all of them",
     "· selection mixes Looks: editing \"",
     "· used for new strokes",
@@ -13782,6 +13917,17 @@
    "group": "Project"
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.master",
+   "label": "Master level",
+   "type": "number",
+   "default": 0.8,
+   "keyable": false,
+   "min": 0,
+   "softMax": 2,
+   "group": "Stroke sound"
+  },
+  {
    "owner": "stroke",
    "path": "color",
    "label": "Colour",
@@ -13902,6 +14048,15 @@
    "default": true,
    "keyable": false,
    "group": "Ribbon"
+  },
+  {
+   "owner": "style:sound",
+   "path": "enabled",
+   "label": "Enabled",
+   "type": "boolean",
+   "default": true,
+   "keyable": false,
+   "group": "Sound"
   },
   {
    "owner": "fill",
@@ -14118,6 +14273,18 @@
    "group": "Project"
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.maxGrains",
+   "label": "Grains per frame (most)",
+   "type": "int",
+   "default": 2000,
+   "keyable": false,
+   "min": 1,
+   "softMax": 4000,
+   "group": "Stroke sound",
+   "description": "Budget: at most this many grains start per frame; the quietest are dropped first."
+  },
+  {
    "owner": "stroke",
    "path": "dash.length",
    "label": "Length",
@@ -14248,6 +14415,25 @@
    "min": 0,
    "softMax": 4,
    "group": "Ribbon"
+  },
+  {
+   "owner": "style:sound",
+   "path": "source",
+   "label": "Source",
+   "type": "enum",
+   "default": "synth",
+   "keyable": false,
+   "options": [
+    {
+     "value": "synth",
+     "label": "Built-in synth"
+    },
+    {
+     "value": "sample",
+     "label": "Sound asset (granulated)"
+    }
+   ],
+   "group": "Sound"
   },
   {
    "owner": "layer",
@@ -14452,6 +14638,18 @@
    "group": "Project"
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.echo.time",
+   "label": "Echo time",
+   "type": "number",
+   "default": 0.35,
+   "keyable": false,
+   "min": 0.01,
+   "max": 2,
+   "unit": "s",
+   "group": "Echo"
+  },
+  {
    "owner": "stroke",
    "path": "dash.gap",
    "label": "Gap",
@@ -14568,6 +14766,33 @@
    "min": 0,
    "max": 1,
    "group": "Ribbon"
+  },
+  {
+   "owner": "style:sound",
+   "path": "wave",
+   "label": "Synth",
+   "type": "enum",
+   "default": "sine",
+   "keyable": false,
+   "options": [
+    {
+     "value": "sine",
+     "label": "Sine"
+    },
+    {
+     "value": "saw",
+     "label": "Saw"
+    },
+    {
+     "value": "noise",
+     "label": "Noise"
+    },
+    {
+     "value": "pluck",
+     "label": "Plucked string"
+    }
+   ],
+   "group": "Sound"
   },
   {
    "owner": "layer",
@@ -14741,6 +14966,17 @@
    "group": "Project"
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.echo.feedback",
+   "label": "Echo feedback",
+   "type": "number",
+   "default": 0.35,
+   "keyable": false,
+   "min": 0,
+   "max": 0.95,
+   "group": "Echo"
+  },
+  {
    "owner": "stroke",
    "path": "dash.offset",
    "label": "Offset",
@@ -14879,6 +15115,16 @@
     }
    ],
    "group": "Ribbon"
+  },
+  {
+   "owner": "style:sound",
+   "path": "asset",
+   "label": "Sound",
+   "type": "assetRef",
+   "default": "",
+   "keyable": false,
+   "group": "Sound",
+   "description": "An imported sound (source \"Sound asset\"). Position along the line scans the read position in the sound."
   },
   {
    "owner": "layer",
@@ -15084,6 +15330,17 @@
    "group": "Depth ramp"
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.echo.tone",
+   "label": "Echo tone",
+   "type": "number",
+   "default": 0.6,
+   "keyable": false,
+   "min": 0,
+   "max": 1,
+   "group": "Echo"
+  },
+  {
    "owner": "stroke",
    "path": "dash.speed",
    "label": "Speed",
@@ -15220,6 +15477,17 @@
     }
    ],
    "group": "Ribbon"
+  },
+  {
+   "owner": "style:sound",
+   "path": "level",
+   "label": "Level",
+   "type": "number",
+   "default": 0.5,
+   "keyable": true,
+   "min": 0,
+   "softMax": 2,
+   "group": "Sound"
   },
   {
    "owner": "layer",
@@ -15395,6 +15663,15 @@
    "group": "Project"
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.echo.pingPong",
+   "label": "Ping-pong",
+   "type": "boolean",
+   "default": true,
+   "keyable": false,
+   "group": "Echo"
+  },
+  {
    "owner": "stroke",
    "path": "dash.count",
    "label": "Fit count",
@@ -15508,6 +15785,20 @@
     }
    ],
    "group": "Geometry"
+  },
+  {
+   "owner": "style:sound",
+   "path": "note",
+   "label": "Base note",
+   "type": "number",
+   "default": 57,
+   "keyable": true,
+   "min": 0,
+   "max": 127,
+   "step": 1,
+   "unit": "MIDI",
+   "group": "Sound",
+   "description": "57 = A3 (220 Hz). For sounds: the note at which they play unchanged."
   },
   {
    "owner": "layer",
@@ -15656,6 +15947,17 @@
    "description": "Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it."
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.echo.level",
+   "label": "Echo level",
+   "type": "number",
+   "default": 0.7,
+   "keyable": false,
+   "min": 0,
+   "softMax": 1.5,
+   "group": "Echo"
+  },
+  {
    "owner": "stroke",
    "path": "dash.lengthCurve",
    "label": "Length along line",
@@ -15778,6 +16080,18 @@
    "softMax": 20,
    "unit": "px",
    "group": "Geometry"
+  },
+  {
+   "owner": "style:sound",
+   "path": "pitchRange",
+   "label": "Pitch range",
+   "type": "number",
+   "default": 24,
+   "keyable": true,
+   "min": 0,
+   "max": 96,
+   "unit": "st",
+   "group": "Sound"
   },
   {
    "owner": "layer",
@@ -15905,6 +16219,27 @@
    "group": "Project"
   },
   {
+   "owner": "settings",
+   "path": "strokeSound",
+   "label": "Stroke sound",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Project",
+   "description": "Lines whose Look has a Sound style make sound (granular synthesis driven by the line: position, pressure, speed, width, brightness...). Off: nothing is computed and exports have no stroke sound."
+  },
+  {
+   "owner": "soundFx",
+   "path": "soundFx.reverb.size",
+   "label": "Reverb size",
+   "type": "number",
+   "default": 0.7,
+   "keyable": false,
+   "min": 0,
+   "max": 1,
+   "group": "Reverb"
+  },
+  {
    "owner": "stroke",
    "path": "dash.gapCurve",
    "label": "Gap along line",
@@ -16013,6 +16348,37 @@
    "description": "0 = straight lines between curve points."
   },
   {
+   "owner": "style:sound",
+   "path": "quantize",
+   "label": "Scale",
+   "type": "enum",
+   "default": "none",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "Free (no scale)"
+    },
+    {
+     "value": "chromatic",
+     "label": "Chromatic"
+    },
+    {
+     "value": "major",
+     "label": "Major"
+    },
+    {
+     "value": "minor",
+     "label": "Minor"
+    },
+    {
+     "value": "pentatonic",
+     "label": "Pentatonic"
+    }
+   ],
+   "group": "Sound"
+  },
+  {
    "owner": "layer",
    "path": "feedback.activeStart",
    "label": "From frame",
@@ -16112,6 +16478,17 @@
    },
    "keyable": false,
    "group": "Fog"
+  },
+  {
+   "owner": "soundFx",
+   "path": "soundFx.reverb.damping",
+   "label": "Reverb damping",
+   "type": "number",
+   "default": 0.4,
+   "keyable": false,
+   "min": 0,
+   "max": 1,
+   "group": "Reverb"
   },
   {
    "owner": "stroke",
@@ -16220,6 +16597,17 @@
    "group": "Geometry"
   },
   {
+   "owner": "style:sound",
+   "path": "tone",
+   "label": "Tone",
+   "type": "number",
+   "default": 0.6,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Sound"
+  },
+  {
    "owner": "layer",
    "path": "feedback.activeEnd",
    "label": "To frame",
@@ -16307,6 +16695,17 @@
    "max": 1,
    "group": "Fog",
    "description": "alpha *= 1 - fade(z): far lines fade out instead of to the fog colour."
+  },
+  {
+   "owner": "soundFx",
+   "path": "soundFx.reverb.width",
+   "label": "Reverb width",
+   "type": "number",
+   "default": 1,
+   "keyable": false,
+   "min": 0,
+   "max": 1,
+   "group": "Reverb"
   },
   {
    "owner": "stroke",
@@ -16398,6 +16797,17 @@
     }
    ],
    "group": "Geometry"
+  },
+  {
+   "owner": "style:sound",
+   "path": "panWidth",
+   "label": "Stereo width",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Sound"
   },
   {
    "owner": "layer",
@@ -16496,6 +16906,17 @@
    "description": "When the viewport draws a fraction of the dots to stay fast. While interacting = moving the view or objects, drawing, playing, scrubbing and dragging sliders. Renders are never affected."
   },
   {
+   "owner": "soundFx",
+   "path": "soundFx.reverb.level",
+   "label": "Reverb level",
+   "type": "number",
+   "default": 0.6,
+   "keyable": false,
+   "min": 0,
+   "softMax": 1.5,
+   "group": "Reverb"
+  },
+  {
    "owner": "stroke",
    "path": "dash.seed",
    "label": "Seed",
@@ -16566,6 +16987,18 @@
    "min": 1,
    "softMax": 20,
    "group": "Geometry"
+  },
+  {
+   "owner": "style:sound",
+   "path": "attack",
+   "label": "Attack",
+   "type": "number",
+   "default": 0.05,
+   "keyable": true,
+   "min": 0,
+   "softMax": 2,
+   "unit": "s",
+   "group": "Sound envelope"
   },
   {
    "owner": "layer",
@@ -16748,6 +17181,25 @@
    "group": "Geometry"
   },
   {
+   "owner": "style:sound",
+   "path": "sustainMode",
+   "label": "Sustain",
+   "type": "enum",
+   "default": "seconds",
+   "keyable": false,
+   "options": [
+    {
+     "value": "seconds",
+     "label": "For a time"
+    },
+    {
+     "value": "infinite",
+     "label": "While on screen"
+    }
+   ],
+   "group": "Sound envelope"
+  },
+  {
    "owner": "look",
    "path": "bleed.amount",
    "label": "Bleed",
@@ -16889,6 +17341,18 @@
     }
    ],
    "group": "Geometry"
+  },
+  {
+   "owner": "style:sound",
+   "path": "sustain",
+   "label": "Sustain time",
+   "type": "number",
+   "default": 2,
+   "keyable": true,
+   "min": 0,
+   "softMax": 10,
+   "unit": "s",
+   "group": "Sound envelope"
   },
   {
    "owner": "look",
@@ -17059,6 +17523,18 @@
    "description": "Sideways wobble of the strip from the scatter x jitter channels (pen speed by default), like the particle line scatter."
   },
   {
+   "owner": "style:sound",
+   "path": "release",
+   "label": "Release",
+   "type": "number",
+   "default": 0.6,
+   "keyable": true,
+   "min": 0,
+   "max": 4,
+   "unit": "s",
+   "group": "Sound envelope"
+  },
+  {
    "owner": "node:fluid",
    "path": "vorticity",
    "label": "Vorticity",
@@ -17178,6 +17654,17 @@
    "unit": "x width",
    "group": "Geometry",
    "description": "Extends the ribbon into depth (along the surface normal) as a tube: 0 = flat ribbon, 1 = a round tube as deep as it is wide. Follows the width (pressure, tapers). Tubes end in flat caps."
+  },
+  {
+   "owner": "style:sound",
+   "path": "density",
+   "label": "Grains per second",
+   "type": "number",
+   "default": 30,
+   "keyable": true,
+   "min": 0,
+   "softMax": 120,
+   "group": "Grains"
   },
   {
    "owner": "node:fluid",
@@ -17305,6 +17792,18 @@
    "description": "Sides around a tube (times Ribbon detail and the render quality)."
   },
   {
+   "owner": "style:sound",
+   "path": "grainLength",
+   "label": "Grain length",
+   "type": "number",
+   "default": 0.12,
+   "keyable": true,
+   "min": 0.005,
+   "softMax": 1,
+   "unit": "s",
+   "group": "Grains"
+  },
+  {
    "owner": "node:fluid",
    "path": "pressureIters",
    "label": "Pressure iterations",
@@ -17429,6 +17928,17 @@
    "group": "Geometry"
   },
   {
+   "owner": "style:sound",
+   "path": "grainShape",
+   "label": "Grain softness",
+   "type": "number",
+   "default": 0.5,
+   "keyable": true,
+   "min": 0.01,
+   "max": 0.5,
+   "group": "Grains"
+  },
+  {
    "owner": "look",
    "path": "accumulation.enabled",
    "label": "Accumulate",
@@ -17550,6 +18060,17 @@
     }
    ],
    "group": "Texture"
+  },
+  {
+   "owner": "style:sound",
+   "path": "points",
+   "label": "Points per line",
+   "type": "int",
+   "default": 16,
+   "keyable": false,
+   "min": 8,
+   "max": 32,
+   "group": "Grains"
   },
   {
    "owner": "look",
@@ -17689,6 +18210,19 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "scanRate",
+   "label": "Scan speed",
+   "type": "number",
+   "default": 0.25,
+   "keyable": true,
+   "min": 0,
+   "softMax": 4,
+   "unit": "/s",
+   "group": "Grains",
+   "description": "How many times per second the read head runs along the line (0 = grains pick random points)."
+  },
+  {
    "owner": "layer",
    "path": "accumulate",
    "label": "Accumulate",
@@ -17809,6 +18343,17 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "scanJitter",
+   "label": "Scan jitter",
+   "type": "number",
+   "default": 0.05,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Grains"
+  },
+  {
    "owner": "layer",
    "path": "autoBake",
    "label": "Auto bake",
@@ -17920,6 +18465,18 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "spread",
+   "label": "Pitch spread",
+   "type": "number",
+   "default": 0.1,
+   "keyable": true,
+   "min": 0,
+   "softMax": 12,
+   "unit": "st",
+   "group": "Grains"
+  },
+  {
    "owner": "layer",
    "path": "depthSort",
    "label": "Draw order",
@@ -18024,6 +18581,17 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "sampleStart",
+   "label": "Sound start",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Grains"
+  },
+  {
    "owner": "node:fluid",
    "path": "forceInput",
    "label": "Scene forces as input",
@@ -18091,6 +18659,17 @@
    "softMax": 10,
    "unit": "tiles",
    "group": "Texture"
+  },
+  {
+   "owner": "style:sound",
+   "path": "sampleRange",
+   "label": "Sound range",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Grains"
   },
   {
    "owner": "node:fluid",
@@ -18171,6 +18750,17 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "echoSend",
+   "label": "Echo send",
+   "type": "number",
+   "default": 0.15,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Sound effects"
+  },
+  {
    "owner": "node:fluid",
    "path": "timeScale",
    "label": "Speed",
@@ -18229,6 +18819,17 @@
    "default": false,
    "keyable": false,
    "group": "Texture"
+  },
+  {
+   "owner": "style:sound",
+   "path": "reverbSend",
+   "label": "Reverb send",
+   "type": "number",
+   "default": 0.25,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "group": "Sound effects"
   },
   {
    "owner": "node:fluid",
@@ -18299,6 +18900,85 @@
    "description": "Fraction of the texture (along U) used once at the start."
   },
   {
+   "owner": "style:sound",
+   "path": "map.pitch.input",
+   "label": "Pitch (x pitch range) from",
+   "type": "enum",
+   "default": "y",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:fluid",
    "path": "endFrame",
    "label": "End frame",
@@ -18365,6 +19045,17 @@
    "step": 0.01,
    "group": "Texture",
    "description": "Texture U where the end cap region begins (1 = no end cap)."
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.pitch.amount",
+   "label": "Pitch (x pitch range) amount",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
   },
   {
    "owner": "node:fluid",
@@ -18444,6 +19135,85 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "map.level.input",
+   "label": "Level from",
+   "type": "enum",
+   "default": "pressure",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:fluid",
    "path": "cacheResolution",
    "label": "Cache resolution",
@@ -18520,6 +19290,17 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "map.level.amount",
+   "label": "Level amount",
+   "type": "number",
+   "default": 0.6,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:fluid",
    "path": "frameStep",
    "label": "Frame step",
@@ -18585,6 +19366,85 @@
    "softMax": 60,
    "unit": "frames/s",
    "group": "Texture"
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.swell.input",
+   "label": "Level (second input) from",
+   "type": "enum",
+   "default": "change",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
   },
   {
    "owner": "node:fluid",
@@ -18680,6 +19540,17 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "map.swell.amount",
+   "label": "Level (second input) amount",
+   "type": "number",
+   "default": 0.3,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "speed",
    "label": "Speed",
@@ -18770,6 +19641,85 @@
    "group": "Texture"
   },
   {
+   "owner": "style:sound",
+   "path": "map.pan.input",
+   "label": "Pan from",
+   "type": "enum",
+   "default": "x",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "octaves",
    "label": "Octaves",
@@ -18850,6 +19800,17 @@
    "default": false,
    "keyable": false,
    "group": "Texture"
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.pan.amount",
+   "label": "Pan amount",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
   },
   {
    "owner": "node:force",
@@ -18957,6 +19918,85 @@
    "group": "Shape"
   },
   {
+   "owner": "style:sound",
+   "path": "map.tone.input",
+   "label": "Tone from",
+   "type": "enum",
+   "default": "brightness",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "noiseType",
    "label": "Noise",
@@ -19053,6 +20093,17 @@
    "group": "Shape"
   },
   {
+   "owner": "style:sound",
+   "path": "map.tone.amount",
+   "label": "Tone amount",
+   "type": "number",
+   "default": 0.4,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "seed",
    "label": "Seed",
@@ -19104,6 +20155,85 @@
    "group": "Shape"
   },
   {
+   "owner": "style:sound",
+   "path": "map.distance.input",
+   "label": "Distance (quieter, darker, more reverb) from",
+   "type": "enum",
+   "default": "depth",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "wavelength",
    "label": "Wavelength",
@@ -19145,6 +20275,17 @@
    "max": 360,
    "unit": "deg",
    "group": "Shape"
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.distance.amount",
+   "label": "Distance (quieter, darker, more reverb) amount",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
   },
   {
    "owner": "node:force",
@@ -19190,6 +20331,85 @@
    "min": 0.05,
    "softMax": 20,
    "group": "Shape"
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.spread.input",
+   "label": "Random pitch spread from",
+   "type": "enum",
+   "default": "curvature",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
   },
   {
    "owner": "node:force",
@@ -19251,6 +20471,17 @@
    "group": "Shape"
   },
   {
+   "owner": "style:sound",
+   "path": "map.spread.amount",
+   "label": "Random pitch spread amount",
+   "type": "number",
+   "default": 0.5,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "waveShape",
    "label": "Source",
@@ -19310,6 +20541,85 @@
    "group": "Colour"
   },
   {
+   "owner": "style:sound",
+   "path": "map.density.input",
+   "label": "Grain density from",
+   "type": "enum",
+   "default": "speed",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "pulse",
    "label": "Pulse",
@@ -19352,6 +20662,17 @@
    "min": 0,
    "max": 1,
    "group": "Colour"
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.density.amount",
+   "label": "Grain density amount",
+   "type": "number",
+   "default": 0.3,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
   },
   {
    "owner": "node:force",
@@ -19402,6 +20723,85 @@
    "group": "Colour"
   },
   {
+   "owner": "style:sound",
+   "path": "map.grain.input",
+   "label": "Grain length from",
+   "type": "enum",
+   "default": "width",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "modeM",
    "label": "m",
@@ -19446,6 +20846,17 @@
    ],
    "keyable": true,
    "group": "Colour"
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.grain.amount",
+   "label": "Grain length amount",
+   "type": "number",
+   "default": 0.3,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
   },
   {
    "owner": "node:force",
@@ -19505,6 +20916,85 @@
    "description": "Shape of the dot band at the ends of the line, of the visible part while it draws on, and of dashes."
   },
   {
+   "owner": "style:sound",
+   "path": "map.scan.input",
+   "label": "Sample read position from",
+   "type": "enum",
+   "default": "arc",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "None"
+    },
+    {
+     "value": "x",
+     "label": "Position X (left to right)"
+    },
+    {
+     "value": "y",
+     "label": "Position Y (bottom to top)"
+    },
+    {
+     "value": "depth",
+     "label": "Depth (distance from camera)"
+    },
+    {
+     "value": "pressure",
+     "label": "Pen pressure"
+    },
+    {
+     "value": "speed",
+     "label": "Drawing speed"
+    },
+    {
+     "value": "tilt",
+     "label": "Pen tilt (1 = upright)"
+    },
+    {
+     "value": "width",
+     "label": "Width"
+    },
+    {
+     "value": "brightness",
+     "label": "Brightness"
+    },
+    {
+     "value": "opacity",
+     "label": "Opacity"
+    },
+    {
+     "value": "curvature",
+     "label": "Curvature / wobble"
+    },
+    {
+     "value": "change",
+     "label": "Change since last frame"
+    },
+    {
+     "value": "arc",
+     "label": "Position along the line"
+    },
+    {
+     "value": "user1",
+     "label": "User 1"
+    },
+    {
+     "value": "user2",
+     "label": "User 2"
+    },
+    {
+     "value": "user3",
+     "label": "User 3"
+    },
+    {
+     "value": "user4",
+     "label": "User 4"
+    }
+   ],
+   "group": "Sound mapping"
+  },
+  {
    "owner": "node:force",
    "path": "height",
    "label": "Column height",
@@ -19557,6 +21047,17 @@
    ],
    "group": "Ends and corners",
    "description": "Round fills the outside of a hard corner with a fan of dots and removes the doubled dots inside it."
+  },
+  {
+   "owner": "style:sound",
+   "path": "map.scan.amount",
+   "label": "Sample read position amount",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": -1,
+   "max": 1,
+   "group": "Sound mapping"
   },
   {
    "owner": "layer",
@@ -20762,6 +22263,7 @@
   "(blue) → key",
   "(blue) → key $",
   "(c",
+  "(choose a sound)",
   "(choose)",
   "(current: T[], hits: T[], mode: MarqueeMode): T[]",
   "(depth effects on)",
@@ -20781,9 +22283,11 @@
   "(key: string): T | null",
   "(keys kept; settings kept)",
   "(members)",
+  "(missing sound)",
   "(mixed)",
   "(mixed: editing sets all)",
   "(n.follow as",
+  "(no sounds yet)",
   "(none)",
   "(not shown)",
   "(o as",
@@ -20873,6 +22377,7 @@
   ", b: Pick",
   ", base colour texture",
   ", base: DynamicsBase | undefined, generated: Record",
+  ", but it could not be decoded (it will be silent).",
   ", c: Capsule): boolean",
   ", comp: Map",
   ", compensated",
@@ -20907,6 +22412,7 @@
   ", private ids: Id[], readonly mergeKey?: string)",
   ", res: FitResult)",
   ", ripple: boolean): void",
+  ", settings: Settings | Record",
   ", smooth: boolean): Stroke",
   ", soft: SoftSelection): Map",
   ", stride?: number): BufferRef",
@@ -21022,6 +22528,11 @@
   "../shell/Viewport",
   "../simple/SimpleModeBadge",
   "../simple/simpleMode",
+  "../sound/SoundFxSection",
+  "../sound/SoundStyleEditor",
+  "../sound/drawingSound",
+  "../sound/soundStyleOps",
+  "../sound/soundSwitch",
   "../state/editorStore",
   "../tools/tweenPairs.tool",
   "../tween/framesDecor",
@@ -21057,6 +22568,11 @@
   "./PointerKind",
   "./PropertyList",
   "./RangeBar",
+  "./SoundAssetPicker",
+  "./SoundFxSection",
+  "./SoundMappingTable",
+  "./SoundPropRow",
+  "./SoundSection",
   "./WorkPane",
   "./audioState",
   "./autoRelock",
@@ -21092,6 +22608,10 @@
   "./setTransforms",
   "./shapeKeys",
   "./simpleMode",
+  "./soundAssets",
+  "./soundStyleOps",
+  "./soundSwitch",
+  "./strokeSound.worklet.ts?worker&url",
   "./symOps",
   "./timeRuler",
   "./timeView",
@@ -21245,6 +22765,7 @@
   ": ''}; those segments are now plain drawings",
   ": click to use, right-click or Shift+click to remove",
   ": correct it; the tween now runs through it",
+  ": driven by",
   ": each frame shows the layer over a fading, moved copy of the frame before (video feedback).",
   ": re-render",
   ": re-render $",
@@ -21266,6 +22787,8 @@
   "A project keeps at least one layer",
   "A quarter second late",
   "A shape key has no value: move it in time, change its type",
+  "A sound file in this project, played in small grains along each line",
+  "A sound file of yours, played in small grains along each line",
   "AI helper prompt copied. Paste it into your assistant with the help file.",
   "About",
   "About Particle Drawing",
@@ -21311,6 +22834,7 @@
   "Add noise (amplitude)",
   "Add scattered particles on top",
   "Add selection to fill as hole",
+  "Add sound style",
   "Add strokes",
   "Add style",
   "Add style…",
@@ -21378,6 +22902,7 @@
   "Alt+]",
   "Alternate",
   "Amount",
+  "Amount (-1..1; negative inverts). Drag, or click to type",
   "Amount for curve tools",
   "An emitter, wall, domain or setting changed: the old cache is still used until you re-run.",
   "Animate",
@@ -21433,6 +22958,7 @@
   "Audio timeline",
   "Audio tracks and clips: drop sounds, move, trim, split, fade; signal lanes",
   "AudioTrackData[] | void, mergeKey?: string): void",
+  "AudioWorklet unavailable (needs a secure context)",
   "Auto",
   "Auto key",
   "Auto key also keys properties that are not animated yet",
@@ -21549,6 +23075,7 @@
   "Built-in",
   "Built-in (read-only, duplicate to change)",
   "Built-in brushes",
+  "Built-in synth",
   "Bulge",
   "By layer",
   "By order",
@@ -21585,6 +23112,7 @@
   "Channel curves live on arc length and are kept. Restore uses the raw recording.",
   "Channels",
   "Choose folder…",
+  "Choose sound",
   "Clear",
   "Clear Animate On",
   "Clear Look references",
@@ -21654,6 +23182,7 @@
   "Could not copy. Open Help > Ask an AI assistant and copy the prompt from there.",
   "Could not import the model:",
   "Could not import:",
+  "Could not read",
   "Could not start the renderer:",
   "Count",
   "Crane",
@@ -21771,7 +23300,9 @@
   "Disable",
   "Disable drivers",
   "Disable effect",
+  "Disable sound style",
   "Disabled at this frame (click: enable)",
+  "Distance",
   "Distance from point",
   "Dolly",
   "Dolly + look-at",
@@ -21853,8 +23384,10 @@
   "Ease…",
   "Easing",
   "Echo",
+  "Echo and reverb settings…",
   "Echo off",
   "Echo on",
+  "Echo time, reverb size and the master level, shared by all sound styles",
   "Echo x",
   "Edges",
   "Edit",
@@ -21884,6 +23417,7 @@
   "Enable",
   "Enable drivers",
   "Enable effect",
+  "Enable sound style",
   "Enabled",
   "Enabled at this frame (click: disable; keyed = sets a key)",
   "Encoder",
@@ -22061,6 +23595,8 @@
   "Global",
   "Global (whole scene)",
   "Go to this key",
+  "Grain length",
+  "Grains",
   "Green",
   "Grid",
   "Grid size",
@@ -22117,6 +23653,7 @@
   "Hold: keeps this pose until the next key",
   "Hole / contour",
   "Home",
+  "How long a line keeps sounding after it appears",
   "Hue",
   "Hue shift",
   "I",
@@ -22132,6 +23669,7 @@
   "Import SVG paths onto the surface…",
   "Import SVG paths…",
   "Import a sound as a new track (WAV, MP3, OGG); or drop files onto the timeline",
+  "Import a sound file (WAV, MP3, OGG…) for this style. It is kept in the project but not put on the audio timeline.",
   "Import a sound on the Timeline (Audio tab) to use it as a brush input.",
   "Import audio",
   "Import audio (WAV, MP3, OGG)",
@@ -22143,7 +23681,10 @@
   "Import model (glTF, GLB, OBJ)…",
   "Import model…",
   "Import preset…",
+  "Import sound",
+  "Import sound…",
   "Imported",
+  "Imported sound",
   "Import…",
   "In",
   "In / out marks",
@@ -22157,6 +23698,7 @@
   "Include symmetry",
   "Include width/colour curves",
   "Index across members…",
+  "Infinite ∞",
   "Ink",
   "Ink ribbon",
   "Input",
@@ -22225,6 +23767,7 @@
   "Lasso",
   "Last frame / out mark",
   "Last frame / out mark (End)",
+  "Last preset applied:",
   "Last run:",
   "Last step",
   "Last stroke",
@@ -22314,6 +23857,7 @@
   "Manipulator: bigger",
   "Manipulator: next axis space",
   "Manipulator: smaller",
+  "Mapping",
   "Mark as emitter",
   "Mark as fluid emitter",
   "Mark as fluid wall",
@@ -22382,6 +23926,7 @@
   "Multiply",
   "Mute",
   "Mute audio",
+  "My sound",
   "N new strokes stepping from A to B (Ctrl+Alt+B)",
   "NURBS",
   "Name",
@@ -22428,6 +23973,7 @@
   "Next frame",
   "Next frame (Right)",
   "Next library brush",
+  "No Look",
   "No Look: a plain solid fill in the fill colour.",
   "No Looks in this project.",
   "No WebGPU engine (the viewport could not start WebGPU)",
@@ -22564,7 +24110,9 @@
   "Pair strokes whose centres are closest",
   "Pairs (",
   "Palm rejection",
+  "Pan",
   "Pan view",
+  "Pan width",
   "Parent",
   "Parent (last selected is the parent)",
   "Parent to",
@@ -22626,6 +24174,8 @@
   "Pin sharp corners of paired strokes so they do not slide along the line",
   "Pinch",
   "Ping-pong",
+  "Pitch",
+  "Pitch spread",
   "Pivot",
   "Pivot…",
   "Place ✺",
@@ -22639,6 +24189,7 @@
   "Play forward",
   "Play in–out range only",
   "Play only between the in and out marks",
+  "Play the brush Look's sound style while the pen is down (stroke sound)",
   "Playback steps one frame at a time; a jump re-runs the trail from the range start (plus pre-roll).",
   "Playback:",
   "Playblast",
@@ -22657,6 +24208,7 @@
   "Presets",
   "Presets…",
   "Preset…",
+  "Preset… (last:",
   "Press a key (Backspace clears, Esc cancels)",
   "Pressure",
   "Pressure calibration (all brushes)",
@@ -22807,6 +24359,7 @@
   "Replace",
   "Replace the older Look's settings with the library version (its strokes update); one undo step",
   "Replace this key's shape with what the stroke shows now",
+  "Replace this style's settings with a preset (one undo step). The chosen sound file is kept.",
   "Replace wipes every key the previous run made on these strokes.",
   "Replace…",
   "Resample",
@@ -22902,6 +24455,7 @@
   "Scale values",
   "Scale x0.9",
   "Scale x1.1",
+  "Scan (sound)",
   "Scatter",
   "Scene",
   "Scene origin",
@@ -22910,6 +24464,7 @@
   "Screen (same look at any depth)",
   "Search brushes, tags…",
   "Search by name",
+  "Seconds",
   "Seconds on the timeline at the end of the stroke",
   "Seconds on the timeline at the start of the stroke",
   "Seed",
@@ -22979,6 +24534,7 @@
   "Shape keys include the per-line channel curves (width, opacity...), base colour and dot width",
   "Shape timing",
   "Shapes (line, arc, ellipse, rectangle)",
+  "Shared by every sound style in the project. Each style sends to them with its Echo send and Reverb send.",
   "Sharp",
   "Sharp join",
   "Shift",
@@ -23055,6 +24611,16 @@
   "Solo audio",
   "Solo layer",
   "Sort by depth",
+  "Sound",
+  "Sound as long as the line is on screen",
+  "Sound effects",
+  "Sound file",
+  "Sound for a set time, then fade out",
+  "Sound mapping",
+  "Sound on / off for this Look (the style and its settings stay)",
+  "Sound preset \"",
+  "Sound while drawing",
+  "Sounds imported into this project",
   "Source",
   "Source side",
   "Space",
@@ -23081,6 +24647,7 @@
   "Start a new drawing? Unsaved changes are lost (the autosave is replaced).",
   "Start after frame 48",
   "Start frame",
+  "Start from a preset",
   "Start test",
   "Starts a new drawing",
   "Stats",
@@ -23107,6 +24674,12 @@
   "Stroke id",
   "Stroke order",
   "Stroke shape",
+  "Stroke sound (lines make sound)",
+  "Stroke sound is off",
+  "Stroke sound off",
+  "Stroke sound off: lines are silent; sound styles stay in their Looks.",
+  "Stroke sound on",
+  "Stroke sound on: add a Sound style to a Look (Look panel > Add style…).",
   "Stroke unrolled",
   "Stroke's own colour",
   "Stroke, group, layer or Look ids, comma separated",
@@ -23125,6 +24698,7 @@
   "Surface Home Plane",
   "Surface centre",
   "Surfaces",
+  "Sustain",
   "Swap",
   "Swap A/B (X)",
   "Swap buffer curve",
@@ -23209,6 +24783,8 @@
   "Toggle onion skin",
   "Toggle smear",
   "Toggle stroke / point level",
+  "Tone",
+  "Tones made by the app (sine, saw, noise, plucked string)",
   "Tool",
   "Tools…",
   "Top",
@@ -23234,6 +24810,7 @@
   "Turn Tween on and the frames between are filled in, stroke 1 to stroke 1, 2 to 2…",
   "Turn off",
   "Turn on",
+  "Turn stroke sound on for this project (Animate > Stroke sound)",
   "Turn the copies at this frame into real strokes",
   "Turn the tween off (keys and settings stay) — Alt+T",
   "Tween",
@@ -23358,6 +24935,8 @@
   "What happens to the target stroke after Morph to",
   "Where is it stored?",
   "Where the force is attached decides what it touches; local forces move with their owner",
+  "Where the sound comes from",
+  "Which stroke data changes each part of the sound. Amount below 0 inverts.",
   "Whole library as a .zip of .pdbrush files",
   "Whole line",
   "Whole scene",
@@ -23390,6 +24969,7 @@
   "Zoom in",
   "Zoom out",
   "[], incoming: readonly BrushPreset[], policy: CollisionPolicy): ImportPlan",
+  "[], settings: Settings | Record",
   "[`f:$",
   "[`t:$",
   "[audio] could not decode",
@@ -23400,6 +24980,7 @@
   "[brush library] thumbnail failed",
   "[brush library] thumbnails need WebGPU",
   "[data-pd-sel=\"1\"]",
+  "[data-sound-section=\"",
   "[eyedropper] could not read the view",
   "[f.id, `$",
   "[fit worker] failed; fitting on the main thread from now on",
@@ -23410,6 +24991,7 @@
   "[save] preview failed",
   "[sims] could not read",
   "[sims] could not store the cache in browser storage",
+  "[stroke sound] worklet failed to load",
   "[viewport] render failed",
   "[work view] render failed",
   "\\\\s",
@@ -23423,6 +25005,7 @@
   "]+)[\"",
   "]/.test(a) ? `",
   "]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '",
+  "` : `Imported $",
   "` : capturing ? 'Press a key (Backspace clears, Esc cancels)' : `Click to change$",
   "`, `Layer: $",
   "`, `Stroke $",
@@ -23491,16 +25074,19 @@
   "as drawn",
   "as unknown as Record",
   "asDrawn",
+  "asset",
   "assetRef",
   "assets",
   "at frame",
   "at frame $",
   "atlas",
+  "attack",
   "attractShape",
   "au",
   "audio",
   "audio.newTrack",
   "audio.showTab",
+  "audio.strokeSound",
   "audio.tapMarker",
   "audio/wav,audio/mpeg,audio/ogg,.wav,.mp3,.ogg",
   "audioVolume",
@@ -23595,6 +25181,7 @@
   "charcoal",
   "checkbox",
   "clean",
+  "clear",
   "clip",
   "closed",
   "collapse",
@@ -23668,6 +25255,7 @@
   "deleted stroke",
   "denied",
   "density",
+  "density, length, scan",
   "depth",
   "depth.saveImage",
   "depthScatter",
@@ -23722,6 +25310,8 @@
   "easeOut",
   "easing",
   "echo",
+  "echo, reverb, master level",
+  "echoSend",
   "edges",
   "edit",
   "edit.copyStrokes",
@@ -23755,6 +25345,7 @@
   "estimate from the viewport",
   "even",
   "evenodd",
+  "events",
   "existing",
   "exit",
   "export",
@@ -23836,6 +25427,7 @@
   "folderHandle",
   "follow",
   "followPath",
+  "for a time",
   "force",
   "force steps",
   "forceWarp",
@@ -23892,6 +25484,7 @@
   "front",
   "full",
   "function",
+  "fx",
   "g",
   "gain",
   "gizmo",
@@ -23901,6 +25494,9 @@
   "grab",
   "gradient",
   "grain",
+  "grainLength",
+  "grainShape",
+  "grains",
   "granted",
   "gravity",
   "grid",
@@ -24036,6 +25632,7 @@
   "lkppfppzy07f",
   "llms.txt                  (short index)\\n",
   "loadeddata",
+  "loading",
   "local helper",
   "local helper (not running)",
   "localStorage",
@@ -24050,6 +25647,7 @@
   "loopFrames",
   "m",
   "m $",
+  "mapping",
   "markers",
   "marquee",
   "mask[m])",
@@ -24068,6 +25666,7 @@
   "message",
   "message$",
   "meta",
+  "meter",
   "metersPerUnit = 0.01",
   "mfree",
   "middle",
@@ -24112,6 +25711,7 @@
   "mxy",
   "mxz",
   "my",
+  "my sound",
   "myz",
   "mz",
   "n",
@@ -24138,6 +25738,7 @@
   "normals",
   "not found",
   "not found`),",
+  "note",
   "nowrap",
   "null",
   "number",
@@ -24190,7 +25791,9 @@
   "paired)",
   "pairs",
   "pan",
+  "pan, tone, echo, reverb",
   "panTime",
+  "panWidth",
   "panel",
   "param",
   "parent",
@@ -24213,6 +25816,7 @@
   "pd.helperUrl",
   "pd.penHint.dismissed",
   "pd.shapeKeys.v1",
+  "pd.strokeSound.meter",
   "pda",
   "pdb",
   "pdb-btn pdb-primary",
@@ -24229,6 +25833,8 @@
   "pdr-handle pdr-left",
   "pdr-handle pdr-right",
   "pdraw",
+  "pds-map-row pds-map-head",
+  "pds-note pds-note-strong",
   "pen",
   "penPrefs",
   "pencil",
@@ -24245,6 +25851,8 @@
   "pickup",
   "pinch",
   "pingpong",
+  "pitch",
+  "pitchRange",
   "pivot",
   "plane",
   "playhead",
@@ -24301,9 +25909,12 @@
   "px system-ui, sans-serif",
   "px)",
   "quality",
+  "quantize",
   "queued",
   "r",
   "radial",
+  "radio",
+  "radiogroup",
   "radius",
   "random",
   "randomFrequency",
@@ -24318,13 +25929,16 @@
   "readParam",
   "readonly",
   "readwrite",
+  "ready",
   "recent",
   "rectangle",
   "reduce",
   "ref",
   "reference",
   "relative",
+  "release",
   "remove",
+  "removeSample",
   "removed",
   "render",
   "render readback",
@@ -24344,6 +25958,7 @@
   "reset",
   "restore",
   "reveal",
+  "reverbSend",
   "reverse",
   "reversed",
   "rfree",
@@ -24472,7 +26087,10 @@
   "s` : `$",
   "safe",
   "same",
+  "sample",
+  "sampleRange",
   "sampleSpacing",
+  "sampleStart",
   "satJitter",
   "saturation",
   "save",
@@ -24481,6 +26099,8 @@
   "scale",
   "scale with distance (same on screen)",
   "scale=out_color_matrix=bt709:out_range=tv",
+  "scanJitter",
+  "scanRate",
   "scatter",
   "scene",
   "scene.activeSurface",
@@ -24494,6 +26114,7 @@
   "search",
   "seconds",
   "seed",
+  "seek",
   "seeked",
   "segLength",
   "segment",
@@ -24535,6 +26156,7 @@
   "simplify",
   "sims",
   "sine",
+  "size",
   "sizeAcross",
   "sizeJitter",
   "sk",
@@ -24554,6 +26176,8 @@
   "solo",
   "solver,",
   "solver, $",
+  "sound",
+  "soundFx",
   "source",
   "space",
   "speed",
@@ -24610,6 +26234,7 @@
   "strokes: edits apply to all, showing the first.",
   "strokes: edits apply to all, showing the first.` : `Stroke $",
   "strokes` : `$",
+  "style",
   "styles",
   "sub-frames across the shutter",
   "subframes",
@@ -24621,6 +26246,8 @@
   "surface grids",
   "surfaces",
   "suspended",
+  "sustain",
+  "sustainMode",
   "svg",
   "swatches",
   "swell",
@@ -24633,9 +26260,11 @@
   "symmetry axes",
   "symmetry.makeReal",
   "symmetryFrame",
+  "synth",
   "sz",
   "t",
   "tab",
+  "table",
   "tablet not detected as a pen — enable Windows Ink in Wacom settings",
   "tablist",
   "tag",
@@ -24670,6 +26299,7 @@
   "token projection = \"",
   "token visibility = \"invisible\"",
   "token visibility.timeSamples = {",
+  "tone",
   "tool",
   "toolOptions",
   "tools",
@@ -24690,6 +26320,7 @@
   "triangles,",
   "trimEnd",
   "trimStart",
+  "true",
   "tween",
   "tween.addTarget",
   "tween.clearMorph",
@@ -24787,7 +26418,9 @@
   "weighted",
   "wet",
   "wetRadius",
+  "what the line's data changes",
   "wheel",
+  "while on screen",
   "white",
   "whole",
   "width",
@@ -24835,6 +26468,7 @@
   "{project}_{camera}_{pass}.{frame:05}.{ext}",
   "| null",
   "| undefined",
+  "| undefined): StyleRowMode",
   "| undefined)?.enabled ?",
   "| undefined)?.targets))",
   "}.polylines.",

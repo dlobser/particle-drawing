@@ -169,6 +169,7 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
+| Stroke sound (lines make sound) |  |  |  |
 | Animate On… | `Ctrl+Shift+D` | `Ctrl+Shift+D` |  |
 | Tap marker (in time with playback) | `Shift+M` | `Shift+M` |  |
 | Previous frame | `ArrowLeft` | `ArrowLeft` |  |

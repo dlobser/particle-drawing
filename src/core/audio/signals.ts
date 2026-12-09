@@ -134,7 +134,7 @@ export function analyseTrack(doc: PDDocument, track: AudioTrackData): TrackAnaly
     return { frames, raw: { level: z(), low: z(), mid: z(), high: z(), band: z(), beat: z() } };
   };
   if (!clips.length) return empty();
-  const mix = renderAudioMix(doc, { first: 0, last: frames - 1 }, { sampleRate: ANALYSIS_RATE, tracks: [{ ...track, clips }], ignoreMute: true, ignoreVolume: true, channels: 1 });
+  const mix = renderAudioMix(doc, { first: 0, last: frames - 1 }, { sampleRate: ANALYSIS_RATE, tracks: [{ ...track, clips }], ignoreMute: true, ignoreVolume: true, channels: 1, strokeSound: false });
   if (!mix) return empty();
   const x = mix.channels[0];
   const sr = ANALYSIS_RATE;

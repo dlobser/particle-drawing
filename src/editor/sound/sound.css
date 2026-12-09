@@ -1,0 +1,53 @@
+/* Stroke sound UI (editor/sound/): sound style editor in the Look panel, mapping table, effects */
+
+/* style block head: name, on switch, move, remove */
+.pds-style .pd-style-head { justify-content: flex-start; gap: 4px; }
+.pds-style .pd-style-head > span:first-child { flex: 1; }
+.pds-enabled { display: inline-flex; align-items: center; gap: 3px; min-height: 22px; padding: 0 4px; font-weight: 400; font-size: 11px; color: var(--pd-muted); cursor: pointer; }
+
+/* sound style while stroke sound is off: one quiet row */
+.pd-style.pds-off { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 5px; opacity: 0.75; border-style: dashed; }
+.pds-off-name { font-weight: 600; color: var(--pd-muted); }
+.pds-off-note { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--pd-muted); }
+
+/* collapsible groups */
+.pds-editor { margin-top: 2px; }
+.pds-section + .pds-section { border-top: 1px solid var(--pd-border); }
+.pds-section-head { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 28px; padding: 0 2px; background: none; border: 0; color: var(--pd-muted); text-align: left; cursor: pointer; }
+.pds-section-head:hover { color: var(--pd-text); }
+.pds-caret { flex: none; width: 10px; font-size: 10px; }
+.pds-section-title { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.pds-section-summary { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; text-align: right; opacity: 0.8; }
+.pds-section-body { padding-bottom: 4px; }
+
+/* segmented switch (source, sustain) */
+.pds-seg { display: flex; gap: 0; }
+.pds-seg-btn { flex: 1; min-width: 0; min-height: 26px; padding: 2px 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--pd-bg); border: 1px solid var(--pd-border); color: var(--pd-muted); cursor: pointer; }
+.pds-seg-btn:first-child { border-radius: 4px 0 0 4px; }
+.pds-seg-btn:last-child { border-radius: 0 4px 4px 0; }
+.pds-seg-btn + .pds-seg-btn { border-left: 0; }
+.pds-seg-btn:hover { color: var(--pd-text); }
+.pds-seg-btn.pds-seg-on { background: var(--pd-accent-weak); border-color: var(--pd-accent); color: var(--pd-text); }
+.pds-seg-btn.pds-seg-on + .pds-seg-btn { border-left: 0; }
+
+/* sound file picker */
+.pds-asset { display: flex; gap: 4px; align-items: center; }
+.pds-asset .pd-select { flex: 1; min-width: 0; }
+.pds-asset .pd-btn { flex: none; white-space: nowrap; }
+.pd-row.pds-prompt { border-radius: 4px; box-shadow: 0 0 0 1px var(--pd-key); }
+
+.pds-note { margin: 2px 0 4px; font-size: 11px; color: var(--pd-muted); }
+.pds-note-strong { color: var(--pd-key); }
+.pds-link-row { display: flex; justify-content: flex-end; padding-top: 3px; }
+
+/* mapping table: target | input | amount | key */
+.pds-map { display: flex; flex-direction: column; }
+.pds-map-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 64px 24px; align-items: center; gap: 4px; min-height: 28px; }
+.pds-map-head { min-height: 18px; font-size: 10px; color: var(--pd-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.pds-map-target { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pds-map-row.pds-quiet .pds-map-target, .pds-map-row.pds-quiet .pds-map-amount, .pds-map-row.pds-quiet .pd-key { opacity: 0.4; }
+.pds-map-row.pds-quiet .pd-select { color: var(--pd-muted); }
+.pds-map-amount .pd-number { padding: 0 4px; }
+
+/* effects group (once per Look panel) */
+.pds-fx { margin-top: 8px; padding: 0 5px; border: 1px solid var(--pd-border); border-radius: 6px; }

@@ -4,18 +4,28 @@
  * Assign / Use for new strokes / Make unique, and the style stack editor of the Look being edited.
  * Rows are generated from the property registry (owner "style:<type>"); cross-section profiles use
  * the shared CurveEditor through curveRef properties. Commands live in panels/lookOps.ts.
+ * Sound styles (stroke sound, editor/sound/) get their own grouped editor while `settings.strokeSound`
+ * is on, and a single "stroke sound is off" row while it is off (nothing in the Look is hidden or lost).
  */
 import { useEffect, useState } from 'react';
-import { createStyle, mutate, setProperty, type Id, type Look } from '../../core';
+import { createStyle, setProperty, type Command, type Id, type Look, type LookStyle } from '../../core';
+import { createSoundStyle, isSoundStyle, SOUND_STYLE } from '../../core/sound/model';
 import { renderStyles } from '../../engine/styles';
+import { SoundFxSection } from '../sound/SoundFxSection';
+import { SoundOffRow, SoundStyleEditor } from '../sound/SoundStyleEditor';
+import { addStyleChoices, SOUND_STYLE_LABEL, styleRowMode } from '../sound/soundStyleOps';
+import { editProperty } from '../state/edit';
 import { useEditor } from '../state/editorStore';
 import { activeLook, docStore } from '../state/session';
 import { PropertyList } from '../widgets/PropertyList';
 import './look.css';
-import { addLookCommand, assignLookCommand, commonLook, deleteLookCommand, duplicateOf, lookSwatch, lookUsage, makeUniqueCommand, newDefaultLook, strokesOf } from './lookOps';
+import {
+  addLookCommand, addStyleCommand, assignLookCommand, commonLook, deleteLookCommand, duplicateOf, lookSwatch, lookUsage, makeUniqueCommand, moveStyleCommand,
+  newDefaultLook, removeStyleCommand, strokesOf,
+} from './lookOps';
 import { registerPanel } from './registry';
 
-const run = (cmd: ReturnType<typeof assignLookCommand>) => cmd && docStore.execute(cmd);
+const run = (cmd: Command | null) => cmd && docStore.execute(cmd);
 
 /** Assign a Look to the selected strokes, or make it the Look for new strokes when none are selected. */
 export function applyLook(lookId: Id): void {
@@ -231,14 +241,13 @@ function LookPanel() {
             onChange={(e) => {
               const type = e.target.value;
               if (!type) return;
-              const style = createStyle(type);
-              docStore.execute(
-                mutate('Add style', { ids: [look.id] }, () => look.styles.push(style), () => look.styles.splice(look.styles.indexOf(style), 1)),
-              );
+              // sound styles start on the built-in synth (core/sound/model.ts DEFAULT_SOUND_STYLE)
+              const style = type === SOUND_STYLE ? (createSoundStyle() as unknown as LookStyle) : createStyle(type);
+              docStore.execute(addStyleCommand(look.id, style, type === SOUND_STYLE ? 'Add sound style' : 'Add style'));
             }}
           >
             <option value="">Add style…</option>
-            {renderStyles.all().map((s) => (
+            {addStyleChoices(renderStyles.all(), doc.settings).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
               </option>
@@ -249,39 +258,45 @@ function LookPanel() {
       </div>
       {activeLookId === null && !sel.length ? <p className="pd-muted">Using the project default Look.</p> : null}
       <PropertyList target={look.id} owner="look" groups={['Accumulation']} />
-      {look.styles.map((style, i) => (
-        <div key={i} className="pd-style">
-          <div className="pd-style-head">
-            <span>{renderStyles.get(style.type)?.label ?? style.type}</span>
-            {i > 0 ? (
-              <button
-                className="pd-btn pd-small"
-                title="Move up: drawn earlier, under the styles listed after it"
-                onClick={() => {
-                  const swap = () => {
-                    const [a, b] = [look.styles[i - 1], look.styles[i]];
-                    look.styles[i - 1] = b;
-                    look.styles[i] = a;
-                  };
-                  docStore.execute(mutate('Reorder styles', { ids: [look.id] }, swap, swap));
-                }}
-              >
-                ▲
+      {look.styles.map((style, i) => {
+        const mode = styleRowMode(style, doc.settings);
+        if (mode === 'sound-off') return <SoundOffRow key={i} />;
+        return (
+          <div key={i} className={`pd-style ${mode === 'sound' ? 'pds-style' : ''}`}>
+            <div className="pd-style-head">
+              <span>{mode === 'sound' ? SOUND_STYLE_LABEL : renderStyles.get(style.type)?.label ?? style.type}</span>
+              {mode === 'sound' ? (
+                <label className="pds-enabled" title="Sound on / off for this Look (the style and its settings stay)">
+                  <input
+                    type="checkbox"
+                    checked={style.enabled !== false}
+                    onChange={(e) => editProperty(look.id, `styles.${i}.enabled`, e.target.checked, 'commit', e.target.checked ? 'Enable sound style' : 'Disable sound style')}
+                  />
+                  on
+                </label>
+              ) : null}
+              {i > 0 ? (
+                <button
+                  className="pd-btn pd-small"
+                  title="Move up: drawn earlier, under the styles listed after it"
+                  onClick={() => run(moveStyleCommand(docStore.doc, look.id, i, -1))}
+                >
+                  ▲
+                </button>
+              ) : null}
+              <button className="pd-btn pd-small" title="Remove style" onClick={() => run(removeStyleCommand(docStore.doc, look.id, i))}>
+                ✕
               </button>
-            ) : null}
-            <button
-              className="pd-btn pd-small"
-              title="Remove style"
-              onClick={() =>
-                docStore.execute(mutate('Remove style', { ids: [look.id] }, () => look.styles.splice(i, 1), () => look.styles.splice(i, 0, style)))
-              }
-            >
-              ✕
-            </button>
+            </div>
+            {mode === 'sound' ? (
+              <SoundStyleEditor lookId={look.id} index={i} />
+            ) : (
+              <PropertyList target={look.id} owner={`style:${style.type}`} pathPrefix={`styles.${i}.`} />
+            )}
           </div>
-          <PropertyList target={look.id} owner={`style:${style.type}`} pathPrefix={`styles.${i}.`} />
-        </div>
-      ))}
+        );
+      })}
+      {look.styles.some(isSoundStyle) ? <SoundFxSection /> : null}
     </div>
   );
 }

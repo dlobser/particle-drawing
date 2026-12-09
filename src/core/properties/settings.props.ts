@@ -9,4 +9,7 @@ registerProperties([
   { owner: 'settings', path: 'seed', label: 'Project seed', type: 'int', default: 1, min: 0, keyable: true, group: 'Project' },
   { owner: 'settings', path: 'simpleMode', label: 'Simple mode', type: 'boolean', default: false, keyable: false, group: 'Project',
     description: 'Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it.' },
+  // core/sound/model.ts STROKE_SOUND_PATH; the master effects are owner 'soundFx' (strokeSound.props.ts)
+  { owner: 'settings', path: 'strokeSound', label: 'Stroke sound', type: 'boolean', default: false, keyable: false, group: 'Project',
+    description: 'Lines whose Look has a Sound style make sound (granular synthesis driven by the line: position, pressure, speed, width, brightness...). Off: nothing is computed and exports have no stroke sound.' },
 ]);

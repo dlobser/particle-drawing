@@ -4,7 +4,7 @@
 
 Every setting registered in the app, by what it belongs to. The Inspector, Look, Forces, Depth, Quality and other panels build their rows from this list, so the labels here are the labels you see. "Keyable" settings can be animated with keys (the key button next to the field) and driven by drivers or expressions (see [Expressions](expressions.md)). Ranges marked "(slider)" are the slider range only; you can type values outside it. Units: "units" are scene units (the home plane is 1575 units from the default render camera).
 
-Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#props-stroke) · [Curve](#props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#props-layer) · [Look (Look panel)](#props-look) · [Look style: particles (Look panel)](#props-style-particles) · [Look style: ribbon (Look panel)](#props-style-ribbon) · [Look style: line (Look panel)](#props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#props-node) · [Force (Forces panel)](#props-node-force) · [Fluid (Fluid panel)](#props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#props-node-group) · [Camera (Cameras panel, Inspector)](#props-node-camera) · [Surface (Space panel, Inspector)](#props-node-surface) · [Mesh surface (Mesh panel)](#props-meshsurface) · [fill](#props-fill) · [style:fill](#props-style-fill)
+Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#props-stroke) · [Curve](#props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#props-layer) · [Look (Look panel)](#props-look) · [Look style: particles (Look panel)](#props-style-particles) · [Look style: ribbon (Look panel)](#props-style-ribbon) · [Look style: line (Look panel)](#props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#props-node) · [Force (Forces panel)](#props-node-force) · [Fluid (Fluid panel)](#props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#props-node-group) · [Camera (Cameras panel, Inspector)](#props-node-camera) · [Surface (Space panel, Inspector)](#props-node-surface) · [Mesh surface (Mesh panel)](#props-meshsurface) · [fill](#props-fill) · [soundFx](#props-soundfx) · [style:fill](#props-style-fill) · [style:sound](#props-style-sound)
 
 <a id="props-settings"></a>
 
@@ -47,6 +47,7 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Project seed | 1 | 0 …  |  | yes |  |
 | Simple mode | off |  |  |  | Turn off every dynamic feature (forces, fluid, smear, echoes, trails, drivers, tweens, depth effects, accumulation passes, draw-on, moving grain): plain frame-by-frame animation. Nothing is deleted; switching it off restores everything. Renders follow it. |
 | Start frame number | 0 | 0 …  |  |  |  |
+| Stroke sound | off |  |  |  | Lines whose Look has a Sound style make sound (granular synthesis driven by the line: position, pressure, speed, width, brightness...). Off: nothing is computed and exports have no stroke sound. |
 
 ### Project settings: Fog
 
@@ -888,6 +889,36 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Draw | below |  |  |  |  Options: Below its first outline, Above its outlines. |
 | Rule | evenodd |  |  |  |  Options: Even-odd (inner outlines are holes), Non-zero (by direction). |
 
+<a id="props-soundfx"></a>
+
+## soundFx
+
+### soundFx: Stroke sound
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Master level | 0.8 | 0 … 2 |  |  |  |
+| Grains per frame (most) | 2000 | 1 … 4000 |  |  | Budget: at most this many grains start per frame; the quietest are dropped first. |
+
+### soundFx: Echo
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Echo time | 0.35 | 0.01 … 2 | s |  |  |
+| Echo feedback | 0.35 | 0 … 0.95 |  |  |  |
+| Echo tone | 0.6 | 0 … 1 |  |  |  |
+| Ping-pong | on |  |  |  |  |
+| Echo level | 0.7 | 0 … 1.5 |  |  |  |
+
+### soundFx: Reverb
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Reverb size | 0.7 | 0 … 1 |  |  |  |
+| Reverb damping | 0.4 | 0 … 1 |  |  |  |
+| Reverb width | 1 | 0 … 1 |  |  |  |
+| Reverb level | 0.6 | 0 … 1.5 |  |  |  |
+
 <a id="props-style-fill"></a>
 
 ## style:fill
@@ -928,3 +959,77 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Sprite | soft |  |  |  |  Options: Soft, Hard, Square. |
 | Random rotation | on |  |  |  |  |
 | Max dots | 200000 | 100 … 2000000 |  |  |  |
+
+<a id="props-style-sound"></a>
+
+## style:sound
+
+### style:sound: Sound
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Enabled | on |  |  |  |  |
+| Source | synth |  |  |  |  Options: Built-in synth, Sound asset (granulated). |
+| Synth | sine |  |  |  |  Options: Sine, Saw, Noise, Plucked string. |
+| Sound | (empty) |  |  |  | An imported sound (source "Sound asset"). Position along the line scans the read position in the sound. |
+| Level | 0.5 | 0 … 2 |  | yes |  |
+| Base note | 57 | 0 … 127 | MIDI | yes | 57 = A3 (220 Hz). For sounds: the note at which they play unchanged. |
+| Pitch range | 24 | 0 … 96 | st | yes |  |
+| Scale | none |  |  |  |  Options: Free (no scale), Chromatic, Major, Minor, Pentatonic. |
+| Tone | 0.6 | 0 … 1 |  | yes |  |
+| Stereo width | 1 | 0 … 1 |  | yes |  |
+
+### style:sound: Sound envelope
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Attack | 0.05 | 0 … 2 | s | yes |  |
+| Sustain | seconds |  |  |  |  Options: For a time, While on screen. |
+| Sustain time | 2 | 0 … 10 | s | yes |  |
+| Release | 0.6 | 0 … 4 | s | yes |  |
+
+### style:sound: Grains
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Grains per second | 30 | 0 … 120 |  | yes |  |
+| Grain length | 0.12 | 0.005 … 1 | s | yes |  |
+| Grain softness | 0.5 | 0.01 … 0.5 |  | yes |  |
+| Points per line | 16 | 8 … 32 |  |  |  |
+| Scan speed | 0.25 | 0 … 4 | /s | yes | How many times per second the read head runs along the line (0 = grains pick random points). |
+| Scan jitter | 0.05 | 0 … 1 |  | yes |  |
+| Pitch spread | 0.1 | 0 … 12 | st | yes |  |
+| Sound start | 0 | 0 … 1 |  | yes |  |
+| Sound range | 1 | 0 … 1 |  | yes |  |
+
+### style:sound: Sound effects
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Echo send | 0.15 | 0 … 1 |  | yes |  |
+| Reverb send | 0.25 | 0 … 1 |  | yes |  |
+
+### style:sound: Sound mapping
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Pitch (x pitch range) from | y |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Pitch (x pitch range) amount | 1 | -1 … 1 |  | yes |  |
+| Level from | pressure |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Level amount | 0.6 | -1 … 1 |  | yes |  |
+| Level (second input) from | change |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Level (second input) amount | 0.3 | -1 … 1 |  | yes |  |
+| Pan from | x |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Pan amount | 1 | -1 … 1 |  | yes |  |
+| Tone from | brightness |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Tone amount | 0.4 | -1 … 1 |  | yes |  |
+| Distance (quieter, darker, more reverb) from | depth |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Distance (quieter, darker, more reverb) amount | 1 | -1 … 1 |  | yes |  |
+| Random pitch spread from | curvature |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Random pitch spread amount | 0.5 | -1 … 1 |  | yes |  |
+| Grain density from | speed |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Grain density amount | 0.3 | -1 … 1 |  | yes |  |
+| Grain length from | width |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Grain length amount | 0.3 | -1 … 1 |  | yes |  |
+| Sample read position from | arc |  |  |  |  Options: None, Position X (left to right), Position Y (bottom to top), Depth (distance from camera), Pen pressure, Drawing speed, Pen tilt (1 = upright), Width, Brightness, Opacity, Curvature / wobble, Change since last frame, Position along the line, User 1, User 2, User 3, User 4. |
+| Sample read position amount | 1 | -1 … 1 |  | yes |  |

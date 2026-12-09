@@ -70,6 +70,8 @@ import { detailOf, stepDetail, type DetailState, type FastWhen, type FrameSample
 import { toHalf } from './fluid/half';
 import { DEPTH_FORMAT, MeshDrawPass, blockersIn, meshesToDraw } from './meshdraw/meshDraw';
 import { passDepth } from './gpu/records';
+import { lookRenderJson, resolveStrokeLook } from './lookResolve';
+import { isSoundStyle } from '../core/sound/model';
 
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
@@ -483,6 +485,10 @@ class WebGpuEngine implements Engine {
         code: mods.map((m) => m.wgsl!.code).join('\n'),
         apply: mods.map((m) => `p = ${m.wgsl!.fn}(p, ctx);`).join('\n  '),
       },
+      shadersReady: () => {
+        this.invalidate('all');
+        this.onNeedsRedraw?.();
+      },
       lutIndex: (id) => this.luts.lookup(id),
       lutValueIndex: (id) => this.luts.valueLookup(id),
       spriteLayer: (ref) => this.sprites.layer(ref),
@@ -743,35 +749,7 @@ class WebGpuEngine implements Engine {
 
   /** Look resolution: stroke, then its group (and parents), then layer, then the project default; plus per-stroke overrides. */
   private resolveLook(doc: PDDocument, scene: EvaluatedScene, es: EvaluatedStroke): Look | undefined {
-    const s = es.stroke;
-    let look = s.look ? scene.looks.get(s.look) : undefined;
-    // smear strokes (engine/smear) deposit ink only with a Look of their own
-    if (!look && s.kind === 'smear') return undefined;
-    if (!look) {
-      let g = s.group as Id | undefined;
-      for (let guard = 0; g && guard < 64 && !look; guard++) {
-        const node = scene.nodes.get(g);
-        const lid = node?.look as Id | undefined;
-        if (lid) look = scene.looks.get(lid);
-        g = (node?.parent ?? undefined) as Id | undefined;
-      }
-    }
-    if (!look) {
-      const lid = es.layer.look as Id | undefined;
-      if (lid) look = scene.looks.get(lid);
-    }
-    look ??= scene.looks.get(doc.settings.defaultLook);
-    const ov = s.lookOverrides as Record<string, unknown> | undefined;
-    if (look && ov && Object.keys(ov).length) {
-      const copy: Look = { ...look, styles: look.styles.map((st) => ({ ...st })) };
-      for (const [path, v] of Object.entries(ov)) {
-        const m = /^styles\.(\d+)\.(.+)$/.exec(path);
-        if (!m || !copy.styles[+m[1]]) continue;
-        setPath(copy.styles[+m[1]] as Record<string, unknown>, m[2], v);
-      }
-      return copy;
-    }
-    return look;
+    return resolveStrokeLook(doc, scene, es);
   }
 
   private buildContent(doc: PDDocument, scene: EvaluatedScene, vp: ViewProjection, size: FrameSize, camera: CameraState, o: ContentOptions): Content {
@@ -887,6 +865,8 @@ class WebGpuEngine implements Engine {
   private styleUsable(style: LookStyle): boolean {
     if (readParam<boolean>(style, `style:${style.type}`, 'enabled') === false) return false;
     if (this.renderers.has(style.type)) return true;
+    // sound styles (core/sound) are heard, not drawn: no renderer and no warning
+    if (isSoundStyle(style)) return false;
     if (!this.warnedStyles.has(style.type)) {
       this.warnedStyles.add(style.type);
       console.warn(`[engine] no renderer registered for style "${style.type}"`);
@@ -1806,7 +1786,7 @@ class WebGpuEngine implements Engine {
   private lookHash(doc: PDDocument, look: Look): string {
     let h = this.lookHashes.get(look);
     if (h) return h;
-    const json = JSON.stringify(look);
+    const json = lookRenderJson(look);
     const hs = new Hasher().str(json);
     for (const c of doc.curves) if (json.includes(`"${c.id}"`)) hs.str(JSON.stringify(c));
     h = hs.hex();
@@ -2057,18 +2037,6 @@ class WebGpuEngine implements Engine {
       }
     }
   }
-}
-
-/** Set a dotted path on a plain object (Look overrides on a copy). */
-function setPath(obj: Record<string, unknown>, path: string, v: unknown) {
-  const parts = path.split('.');
-  let cur: Record<string, unknown> = obj;
-  for (let i = 0; i < parts.length - 1; i++) {
-    const next = cur[parts[i]];
-    cur[parts[i]] = next && typeof next === 'object' ? { ...(next as Record<string, unknown>) } : {};
-    cur = cur[parts[i]] as Record<string, unknown>;
-  }
-  cur[parts[parts.length - 1]] = v;
 }
 
 /** Cached images cover the canvas plus this fraction on every side (pans re-use them). */

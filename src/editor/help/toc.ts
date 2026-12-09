@@ -30,6 +30,7 @@ export const HELP_TOC: TocSection[] = [
       'tutorials/echoes-and-dashes.md',
       'tutorials/expression-ripple.md',
       'tutorials/audio-driven.md',
+      'tutorials/stroke-sound.md',
       'tutorials/depth-planes-and-blur.md',
       'tutorials/cameras.md',
       'tutorials/look-through-cameras.md',

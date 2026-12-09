@@ -7,7 +7,7 @@
 import { vec4 } from 'gl-matrix';
 import { readParam } from '../../core/properties/resolve';
 import type { LookStyle } from '../../core/types';
-import { GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
+import { BackgroundComputePipeline, GrowableBuffer, PipelineSet, STROKE_REC_WORDS, uploadRecords, writeStrokeRec } from '../gpu/records';
 import { runsByGroup } from '../passes/drawList';
 import { PLOOK_WORDS, estimateFill, flagsWithRefWidth, packParticleLook, planDots, referenceWidth } from './particlePlan';
 import { CORNER_FLOATS, MAX_CORNERS_PER_STROKE, packCorners, planCaps, type Corner } from './particleEnds';
@@ -35,7 +35,7 @@ class ParticleRenderer implements StyleRenderer {
   // compute pre-pass (dotpass/)
   private dots: GrowableBuffer;
   /** Pre-pass variants: without modifier hooks (strokes with param slot 0) and with them. */
-  private dotCompute: { plain: GPUComputePipeline; full: GPUComputePipeline };
+  private dotCompute: { plain: GPUComputePipeline; full: BackgroundComputePipeline };
   private ranges: { plain: GPUBuffer; full: GPUBuffer };
   private fullRange: [number, number] = [0, 0];
   private computeBindFull: GPUBindGroup | null = null;
@@ -85,13 +85,14 @@ class ParticleRenderer implements StyleRenderer {
       entries: [{ binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } }],
     });
     const cLayout = device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.computeLayout] });
-    const cPipe = (variant: 'plain' | 'full') =>
-      device.createComputePipeline({
-        label: `particle dots (${variant})`,
-        layout: cLayout,
-        compute: { module: device.createShaderModule({ label: `particle dots (${variant})`, code: dotComputeShader(gpu.commonWgsl, gpu.modifierWgsl.code, gpu.modifierWgsl.apply, variant) }), entryPoint: 'cs' },
-      });
-    this.dotCompute = { plain: cPipe('plain'), full: cPipe('full') };
+    const cDesc = (variant: 'plain' | 'full'): GPUComputePipelineDescriptor => ({
+      label: `particle dots (${variant})`,
+      layout: cLayout,
+      compute: { module: device.createShaderModule({ label: `particle dots (${variant})`, code: dotComputeShader(gpu.commonWgsl, gpu.modifierWgsl.code, gpu.modifierWgsl.apply, variant) }), entryPoint: 'cs' },
+    });
+    // 'full' carries every modifier and compiles slowly: in the background; until it is ready the
+    // dots that need it keep their 'plain' result (no forces / modifiers for those first seconds)
+    this.dotCompute = { plain: device.createComputePipeline(cDesc('plain')), full: new BackgroundComputePipeline(device, cDesc('full'), () => gpu.shadersReady?.()) };
     const rModule = device.createShaderModule({ label: 'particle dots (draw)', code: dotRenderShader(gpu.commonWgsl) });
     this.dotPipelines = new PipelineSet(device, 'particle dots', device.createPipelineLayout({ bindGroupLayouts: [gpu.frameLayout, this.renderLayout] }), rModule, { topology: 'triangle-strip' });
   }
@@ -228,7 +229,8 @@ class ParticleRenderer implements StyleRenderer {
     };
     run(this.dotCompute.plain, this.computeBind, this.total);
     const [a, b] = this.fullRange;
-    if (b > a) run(this.dotCompute.full, this.computeBindFull, b - a);
+    const full = this.dotCompute.full.pipeline;
+    if (b > a && full) run(full, this.computeBindFull, b - a);
     pass.end();
   }
 
@@ -244,7 +246,10 @@ class ParticleRenderer implements StyleRenderer {
       return;
     }
     if (!this.bindGroup) return;
-    pass.setPipeline(this.pipelines.get(format, run.blend));
+    // vertex path (dot buffer too large): this shader also carries every modifier, so it compiles in the background
+    const pipe = this.pipelines.getWhenReady(format, run.blend, () => this.gpu.shadersReady?.());
+    if (!pipe) return;
+    pass.setPipeline(pipe);
     pass.setBindGroup(0, frameBindGroup);
     pass.setBindGroup(1, this.bindGroup);
     pass.draw(4, run.count, 0, run.first);

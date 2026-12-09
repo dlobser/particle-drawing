@@ -147,6 +147,7 @@ Labelled controls (label: tooltip):
 - **Pressure smoothing**
 - **Predicted tip**: Draw the browser's predicted pen positions ahead of the stroke (replaced by real data)
 - **Fit in a worker**: Pen-up curve and channel fitting in a Web Worker (main thread fallback)
+- **Sound while drawing**: Play the brush Look's sound style while the pen is down (stroke sound)
 - **Save**
 - **Cancel**
 - **Save current as new brush…**
@@ -235,6 +236,11 @@ Labelled controls (label: tooltip):
 *right dock (tabs); workspaces: all.*
 
 The project's Looks as a shelf: click one to use it for new strokes, or to assign it to the selected strokes. New / Duplicate / Assign / Make unique, and the style stack editor (particles, ribbon, line styles) of the Look being edited. See [Looks](../tutorials/looks.md).
+
+Labelled controls (label: tooltip):
+
+- **Source**: Where the sound comes from
+- **Sustain**: How long a line keeps sounding after it appears
 
 <a id="panel-outliner"></a>
 

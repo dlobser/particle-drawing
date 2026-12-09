@@ -49,7 +49,18 @@
         "unitsPerPixelAtHome": { "type": "number" },
         "defaultLook": { "type": "string" },
         "seed": { "type": "number" },
-        "audio": { "type": "array", "items": { "$ref": "#/$defs/audioTrack" } }
+        "audio": { "type": "array", "items": { "$ref": "#/$defs/audioTrack" } },
+        "strokeSound": { "type": "boolean", "description": "Stroke sound on (core/sound): Looks with a style of type 'sound' make sound. Missing = off." },
+        "soundFx": {
+          "type": "object",
+          "description": "Stroke sound master bus (core/sound/model.ts SoundFxSettings); every field optional.",
+          "properties": {
+            "master": { "type": "number", "minimum": 0 },
+            "maxGrains": { "type": "number", "minimum": 1 },
+            "echo": { "type": "object", "properties": { "time": { "type": "number" }, "feedback": { "type": "number" }, "tone": { "type": "number" }, "pingPong": { "type": "boolean" }, "level": { "type": "number" } } },
+            "reverb": { "type": "object", "properties": { "size": { "type": "number" }, "damping": { "type": "number" }, "width": { "type": "number" }, "level": { "type": "number" } } }
+          }
+        }
       }
     },
     "transform": {

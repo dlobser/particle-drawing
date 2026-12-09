@@ -24,6 +24,7 @@ If you are new, do the first three in order.
 - [Echoes and dashes](echoes-and-dashes.md): trails of copies and travelling dashes.
 - [Ripple a width along a line with an expression](expression-ripple.md): the ƒ button in Line Curves, `u` and `time`.
 - [Drive a drawing with sound](audio-driven.md): audio on the timeline, beats, driving a value.
+- [Stroke sound: lines that make sound](stroke-sound.md): a Sound style in a Look; pressure, speed and position shape the sound; echo and reverb.
 
 ## Space, cameras and motion
 - [Depth planes, fog and focus blur](depth-planes-and-blur.md): several planes, depth effects, focus distance units.

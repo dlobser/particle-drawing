@@ -5,6 +5,9 @@
  */
 import type { PDDocument } from '../../core/types';
 import { audioTrackList, clipsOf, decodedAudio, renderAudioMix, setDecodedAudio } from '../../core/audio';
+import { isStrokeSoundOn, soundStylesOf } from '../../core/sound/model';
+// registers the stroke sound mixdown with renderAudioMix (core/sound/mixHook.ts)
+import '../../engine/sound/mixdown';
 
 export interface AudioClip {
   asset: string;
@@ -21,13 +24,17 @@ export interface MixedAudio {
 }
 
 /**
- * Mix the audio tracks for frames [first, last] (inclusive). Null when there is no audio.
+ * Mix the audio tracks for frames [first, last] (inclusive), plus stroke sound when
+ * `settings.strokeSound` is on (engine/sound/mixdown.ts). Null when there is no audio.
  * Decodes any sound not decoded yet, then uses core's offline mixdown (clips, gain, fades, keyed
  * volume, mute / solo: core/audio/mix.ts), the same maths as playback and the audio signals.
  */
 export async function renderAudio(doc: PDDocument, first: number, last: number, sampleRate = 48000): Promise<MixedAudio | null> {
   const used = new Set(audioTrackList(doc).flatMap((t) => clipsOf(t).map((c) => c.asset)));
-  if (!used.size) return null;
+  // stroke sound (settings.strokeSound): its sound assets need decoding too, and it may be the only audio
+  const strokeSound = isStrokeSoundOn(doc.settings);
+  if (strokeSound) for (const look of doc.looks) for (const st of soundStylesOf(look)) if (st.source === 'sample' && st.asset) used.add(st.asset);
+  if (!used.size && !strokeSound) return null;
   if (typeof OfflineAudioContext !== 'undefined') {
     const dec = new OfflineAudioContext(2, 1, sampleRate);
     for (const id of used) {

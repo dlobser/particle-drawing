@@ -1,10 +1,15 @@
 /** Stabiliser and pressure smoothing rows for the brush panel (drawing prefs, see penFilter.ts). */
+import { isStrokeSoundOn } from '../../core/sound/model';
+import { useEditor } from '../state/editorStore';
+import { docStore } from '../state/session';
 import { NumberField } from '../widgets/NumberField';
 import { useDrawing } from './drawingState';
 import { Check, Row, Select } from './ui';
 
 export function PenSettings() {
   const d = useDrawing();
+  useEditor((s) => s.revision); // the stroke sound row follows the project setting
+  const strokeSound = isStrokeSoundOn(docStore.doc.settings);
   return (
     <>
       <div className="pd-group">Stabiliser</div>
@@ -25,6 +30,11 @@ export function PenSettings() {
       <Row label="Fit in a worker" title="Pen-up curve and channel fitting in a Web Worker (main thread fallback)">
         <Check value={d.fitInWorker} onChange={(v) => d.set({ fitInWorker: v })} />
       </Row>
+      {strokeSound ? (
+        <Row label="Sound while drawing" title="Play the brush Look's sound style while the pen is down (stroke sound)">
+          <Check value={d.drawingSound} onChange={(v) => d.set({ drawingSound: v })} />
+        </Row>
+      ) : null}
     </>
   );
 }

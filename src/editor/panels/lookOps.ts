@@ -3,7 +3,7 @@
  * assign a Look to many strokes in one step, new / duplicate / delete Looks (delete reassigns users
  * to the project default), and "make unique" (selected strokes get their own copy of their Look).
  */
-import { addItem, clone, CompositeCommand, createStyle, mutate, newId, removeItems, setProperty, type Command, type Id, type Look, type PDDocument, type Stroke } from '../../core';
+import { addItem, clone, CompositeCommand, createStyle, mutate, newId, removeItems, setProperty, type Command, type Id, type Look, type LookStyle, type PDDocument, type Stroke } from '../../core';
 
 export function strokesOf(doc: PDDocument, ids: Id[]): Stroke[] {
   const set = new Set(ids);
@@ -108,6 +108,41 @@ export function deleteLookCommand(doc: PDDocument, lookId: Id): Command | null {
   kids.push(removeItems([lookId], 'Delete Look'));
   const name = doc.looks.find((l) => l.id === lookId)?.name ?? 'Look';
   return new CompositeCommand(`Delete Look "${name}"`, kids);
+}
+
+// ---------- the style stack of one Look (Look panel) ----------
+
+const lookIn = (doc: PDDocument, lookId: Id): Look => {
+  const look = doc.looks.find((l) => l.id === lookId);
+  if (!look) throw new Error(`No Look ${lookId}`);
+  return look;
+};
+
+/** Append a style to a Look's stack (one undo step). */
+export function addStyleCommand(lookId: Id, style: LookStyle, label = 'Add style'): Command {
+  return mutate(label, { ids: [lookId] }, (doc) => void lookIn(doc, lookId).styles.push(style), (doc) => {
+    const styles = lookIn(doc, lookId).styles;
+    styles.splice(styles.indexOf(style), 1);
+  });
+}
+
+/** Remove the style at `index` (undo puts the same object back in place). Null when there is none. */
+export function removeStyleCommand(doc: PDDocument, lookId: Id, index: number, label = 'Remove style'): Command | null {
+  const style = doc.looks.find((l) => l.id === lookId)?.styles[index];
+  if (!style) return null;
+  return mutate(label, { ids: [lookId] }, (d) => void lookIn(d, lookId).styles.splice(index, 1), (d) => void lookIn(d, lookId).styles.splice(index, 0, style));
+}
+
+/** Swap the style at `index` with its neighbour (`dir` -1 = up / drawn earlier, +1 = down). Null at the ends. */
+export function moveStyleCommand(doc: PDDocument, lookId: Id, index: number, dir: -1 | 1): Command | null {
+  const n = doc.looks.find((l) => l.id === lookId)?.styles.length ?? 0;
+  const j = index + dir;
+  if (index < 0 || index >= n || j < 0 || j >= n) return null;
+  const swap = (d: PDDocument) => {
+    const styles = lookIn(d, lookId).styles;
+    [styles[index], styles[j]] = [styles[j], styles[index]];
+  };
+  return mutate('Reorder styles', { ids: [lookId] }, swap, swap);
 }
 
 /** A small swatch colour for a Look: its first style colour when it has one, else a hue from its id. */

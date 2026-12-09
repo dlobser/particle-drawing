@@ -289,3 +289,31 @@ All three options, sharing one blend / timing core (`core/tween`, `curves/tweenT
   fill particles ignore the Quality density scale; the fill's own transform is ignored; "fill new strokes" is a second
   undo step; Fill tool containment is screen-space, one outline per click; the AA fringe can show a faint seam where
   two fills share an edge. Reference pages (menus / shortcuts / properties) need `npm run help:build`.
+
+## Stroke sound (sound styles) - foundation built 2026-12-08
+- Data model, property definitions, presets (Reed Pluck, Moth Flutter, Dust, Tape Scrub), event generator, live pen
+  generator, worklet-ready DSP (synth sine / saw / noise / plucked string, granulated sound assets, echo, reverb) and the
+  offline mixdown: WAV export and MP4 audio include stroke sound when `settings.strokeSound` is on, also with no audio clips.
+  How: ARCHITECTURE "Stroke sound"; why: DECISIONS 2026-12-08.
+- Unit tests: DSP (all sources finite and bounded, silence after tails, echo timing, block-size independence, late events,
+  voice cap), generator (off, determinism, sustain seconds / infinite + release, budget, mapping, samples), presets, live
+  input, file round trip + schema, mixdown (off = identical, on = sound without clips, signal analysis unchanged).
+- Not built yet: editor UI (no way to add a sound style or switch the setting except the Inspector's "Stroke sound" checkbox),
+  live playback (AudioWorklet), sound while drawing, decoding sound-style assets in the editor (file renders decode them).
+  Not verified by ear in the app. Limits: forces / mesh-bound motion do not move the sound; keyed visibility cuts without a
+  release; echo time changes are not smoothed; help pages and reference not written.
+
+## Stroke sound playback (AudioWorklet), scrubbing, sound while drawing - built 2026-12-08
+- Playback through an AudioWorklet running the same DSP engine as export, in sync with the clips (same start, loop /
+  ping-pong / in-out range / once; heard when clips are: real time, forward), effect tails kept over loop wraps; master
+  effects and document edits follow during playback; sound-style samples decoded in the editor. Scrubbing plays the
+  frame's grains. Sound while drawing with the brush (preference "Sound while drawing" in the Brush panel's pen rows).
+  Look hash for cached images ignores sound styles. How: ARCHITECTURE "Stroke sound playback".
+- Verified in the app (dev server, instrumented, not by ear): worklet loads with no console errors; nothing is created
+  while the setting is off or the drawing preference is off; events posted during playback and scrubbing; worklet peak
+  meter non-zero during playback, scrubbing and drawing; loop wrap re-seeks the engine clock; stop silences. `npm run
+  build` emits the worklet as one self-contained file. Unit tests: scheduler lookahead / range end / resend, clocks,
+  canvas -> frame px, Look hash.
+- Limits: background tabs throttle the animation frame that feeds the lookahead (gaps); the first play / stroke after
+  load may miss its first ~0.1 s while the worklet module loads; drawing sound in a pane looking through another camera
+  maps x / y by the 2D view only; a loop wrap cuts sounding grains (tails ring).
