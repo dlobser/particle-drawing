@@ -11,8 +11,9 @@
   --pd-curve: #8cc4ff;
   --pd-grid: rgba(255, 255, 255, 0.08);
   --pd-key: #f2b33d;
-  /* hairline between menu items: well under the .pd-menu-sep / border contrast */
-  --pd-menu-line: rgba(255, 255, 255, 0.035);
+  /* hairline between menu items, and the stronger line between menu groups (.pd-menu-sep) */
+  --pd-menu-line: rgba(255, 255, 255, 0.075);
+  --pd-menu-sep: rgba(255, 255, 255, 0.22);
   --pd-font: 12px/1.35 system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
 }
@@ -44,14 +45,14 @@ button, input, select { font: inherit; color: inherit; }
 .pd-menu-title:hover, .pd-menu-title.pd-open { background: var(--pd-panel-2); }
 /* long menus scroll inside the window instead of running off the bottom */
 .pd-menu-list { position: absolute; top: 100%; left: 0; z-index: 50; min-width: 240px; max-height: calc(100vh - 42px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 3px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
-.pd-menu-item { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; min-height: 23px; padding: 1px 10px; line-height: 1.25; white-space: nowrap; background: none; border: 0; border-radius: 4px; text-align: left; cursor: pointer; }
+.pd-menu-item { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; min-height: 19px; padding: 0 10px; line-height: 1.15; white-space: nowrap; background: none; border: 0; border-radius: 4px; text-align: left; cursor: pointer; }
 .pd-menu-item:hover:not(:disabled) { background: var(--pd-accent-weak); }
 .pd-menu-item:disabled { opacity: 0.4; cursor: default; }
 .pd-menu-subhost { position: relative; }
 .pd-menu-sub { position: fixed; }
 .pd-menu-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
 .pd-menu-check { display: inline-block; width: 1.1em; margin-left: -0.2em; }
-.pd-menu-sep { height: 1px; margin: 2px 6px; background: var(--pd-border); }
+.pd-menu-sep { height: 1px; margin: 2px 4px; background: var(--pd-menu-sep); }
 /* Hairline dividers between menu items (menu bar dropdowns and submenus, Look, Brush Library, driver and
    viewport menus): none above the first or below the last item, none beside a group separator (the line
    sits on the item's top edge only when the item directly follows another item), and the two lines
@@ -179,7 +180,7 @@ button, input, select { font: inherit; color: inherit; }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme='dark']) {
     --pd-bg: #f3f3f5; --pd-panel: #e7e7ea; --pd-panel-2: #dadade; --pd-border: #c4c5cb; --pd-text: #1d1e22; --pd-muted: #5d5f66;
-    --pd-curve: #1f6fd1; --pd-grid: rgba(0, 0, 0, 0.08); --pd-menu-line: rgba(0, 0, 0, 0.055); color-scheme: light;
+    --pd-curve: #1f6fd1; --pd-grid: rgba(0, 0, 0, 0.08); --pd-menu-line: rgba(0, 0, 0, 0.1); --pd-menu-sep: rgba(0, 0, 0, 0.28); color-scheme: light;
   }
 }
 .pd-simple-badge { background: #3a5f3a; color: #e8f5e8; border-color: #5f8f5f; font-weight: 600; }
