@@ -5,7 +5,7 @@
  */
 import { applyDefaults } from './properties';
 import { newId } from './ids';
-import { FORMAT_NAME, FORMAT_VERSION, type PDDocument } from './types';
+import { FORMAT_NAME, FORMAT_VERSION, type Layer, type PDDocument } from './types';
 import { createDocument } from './defaults';
 
 export interface Migration {
@@ -16,8 +16,16 @@ export interface Migration {
 
 /** Ordered list of migrations. Add one per format version bump. */
 export const MIGRATIONS: Migration[] = [
-  // Example for the next bump:
-  // { from: '1.0', to: '1.1', run: (d) => ({ ...d, version: '1.1' }) },
+  // 1.1 comps (core/comps): a 1.0 file is one comp, open and main; its content stays at the top level.
+  {
+    from: '1.0',
+    to: '1.1',
+    run: (d) => {
+      if (Array.isArray(d.comps) && typeof d.openComp === 'string') return { ...d, version: '1.1' };
+      const id = newId('cmp');
+      return { ...d, version: '1.1', comps: [{ id, name: 'Main' }], openComp: id, mainComp: id };
+    },
+  },
 ];
 
 export class DocumentFormatError extends Error {}
@@ -71,14 +79,7 @@ export function normalizeDocument(d: Record<string, unknown>): PDDocument {
   }
   if (!doc.looks.some((l) => l.id === doc.settings.defaultLook)) doc.settings.defaultLook = doc.looks[0].id;
   if (!doc.layers.length) doc.layers = base.layers;
-  for (const layer of doc.layers) {
-    layer.visible ??= true;
-    layer.drawings ??= [];
-    for (const dr of layer.drawings) {
-      dr.id ??= newId('d');
-      dr.strokes ??= [];
-    }
-  }
+  normalizeLayers(doc.layers);
   for (const s of doc.strokes) {
     s.channels ??= {};
     s.color ??= [0, 0, 0, 1];
@@ -91,5 +92,38 @@ export function normalizeDocument(d: Record<string, unknown>): PDDocument {
   for (const t of doc.tracks) t.keys ??= [];
   if (!Array.isArray(doc.drivers)) doc.drivers = [];
   for (const e of doc.drivers) e.stack ??= [];
+  normalizeComps(doc);
   return doc;
+}
+
+function normalizeLayers(layers: Layer[]): void {
+  for (const layer of layers) {
+    layer.visible ??= true;
+    if (!Array.isArray(layer.drawings)) layer.drawings = [];
+    for (const dr of layer.drawings) {
+      dr.id ??= newId('d');
+      dr.strokes ??= [];
+    }
+    // comp layers (core/comps): clips, never drawings (readers that only know drawings see an empty layer)
+    if (layer.kind === 'comp' && !Array.isArray(layer.clips)) layer.clips = [];
+  }
+}
+
+/** Comps header (open + main comp ids valid) and the stored comps' required arrays. */
+function normalizeComps(doc: PDDocument): void {
+  if (!Array.isArray(doc.comps)) doc.comps = [];
+  doc.comps = doc.comps.filter((c) => c && typeof c === 'object' && typeof c.id === 'string');
+  for (const c of doc.comps) {
+    c.name ??= 'Comp';
+    if (c.id === doc.openComp) continue;
+    for (const k of ['nodes', 'layers', 'strokes', 'tracks', 'drivers', 'fields'] as const) if (!Array.isArray(c[k])) (c as Record<string, unknown>)[k] = [];
+    normalizeLayers(c.layers!);
+    c.settings = { frames: doc.settings.frames, width: doc.settings.width, height: doc.settings.height, background: doc.settings.background, ...(c.settings ?? {}) };
+  }
+  if (!doc.openComp || !doc.comps.some((c) => c.id === doc.openComp)) {
+    const id = typeof doc.openComp === 'string' && doc.openComp ? doc.openComp : newId('cmp');
+    doc.comps.unshift({ id, name: 'Main' });
+    doc.openComp = id;
+  }
+  if (!doc.mainComp || !doc.comps.some((c) => c.id === doc.mainComp)) doc.mainComp = doc.comps[0].id;
 }

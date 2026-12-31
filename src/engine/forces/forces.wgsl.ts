@@ -8,7 +8,9 @@
  *   stroke slot vec4 25-27: head-pass frame at 12 places along the line (age table, forces/age.ts)
  *   force table: MAX_FORCES records of 24 vec4 starting at the base slot (record.ts layout),
  *                strength already multiplied by the particle amount.
- * Kinds that need CPU data (field, follow path, attract to shape) never have a mask bit.
+ *   vector fields: record vec4 19.z = field block slot (0 = none), block and grid layout in fieldGpu.ts
+ *                  (pdFieldAt mirrors fieldBlockPoint there, which is tested against the CPU sampler).
+ * Kinds that need CPU data (follow path, attract to shape) never have a mask bit.
  */
 export const FORCES_WGSL = /* wgsl */ `
 fn pdfv(base: u32, fi: u32, j: u32) -> vec4f {
@@ -63,23 +65,42 @@ fn pdFbm(p: vec3f, seed: u32, octaves: f32, rough: f32) -> f32 {
   }
   return sum / max(norm, 1e-6);
 }
-fn pdPot(p: vec3f, k: u32, seed: u32, oc: f32, ro: f32) -> f32 {
-  if (k == 1u) { return pdFbm(p + vec3f(31.416, 17.123, 9.271), seed, oc, ro); }
-  if (k == 2u) { return pdFbm(p + vec3f(-12.734, 45.311, 23.917), seed, oc, ro); }
-  return pdFbm(p, seed, oc, ro);
+/** Offset of noise potential k (0, 1, 2): the three potentials are one fbm read at three places. */
+fn pdPotOff(k: u32) -> vec3f {
+  if (k == 1u) { return vec3f(31.416, 17.123, 9.271); }
+  if (k == 2u) { return vec3f(-12.734, 45.311, 23.917); }
+  return vec3f(0.0);
 }
-fn pdD(p: vec3f, k: u32, ax: vec3f, seed: u32, oc: f32, ro: f32) -> f32 {
+/**
+ * Noise vector at p: the curl of the three potentials (curl3 in noise.ts) or the potentials themselves
+ * (vecNoise3). COMPILE TIME: the shader compiler pastes a function into every place that calls it, and
+ * pdFbm is large, so both forms run through ONE pdFbm call in a loop (curl = 12 reads: 6 central
+ * differences of potential k along an axis; simplex = 3 reads). Written as 15 separate calls this
+ * function alone took most of the dot shader's ~20 s compile. Keep it to one call site.
+ */
+fn pdNoiseVec(p: vec3f, seed: u32, oc: f32, ro: f32, curl: bool) -> vec3f {
   let e = 0.01;
-  return (pdPot(p + ax * e, k, seed, oc, ro) - pdPot(p - ax * e, k, seed, oc, ro)) / (2.0 * e);
-}
-fn pdCurl3(p: vec3f, seed: u32, oc: f32, ro: f32) -> vec3f {
-  let X = vec3f(1.0, 0.0, 0.0); let Y = vec3f(0.0, 1.0, 0.0); let Z = vec3f(0.0, 0.0, 1.0);
-  return vec3f(pdD(p, 2u, Y, seed, oc, ro) - pdD(p, 1u, Z, seed, oc, ro),
-               pdD(p, 0u, Z, seed, oc, ro) - pdD(p, 2u, X, seed, oc, ro),
-               pdD(p, 1u, X, seed, oc, ro) - pdD(p, 0u, Y, seed, oc, ro));
-}
-fn pdVecNoise3(p: vec3f, seed: u32, oc: f32, ro: f32) -> vec3f {
-  return vec3f(pdPot(p, 0u, seed, oc, ro), pdPot(p, 1u, seed, oc, ro), pdPot(p, 2u, seed, oc, ro));
+  // curl term j = d(potential K[j]) / d(axis A[j]); curl = (t0 - t1, t2 - t3, t4 - t5)
+  var K = array<u32, 6>(2u, 1u, 0u, 2u, 1u, 0u);
+  var A = array<vec3f, 6>(
+    vec3f(0.0, 1.0, 0.0), vec3f(0.0, 0.0, 1.0), vec3f(0.0, 0.0, 1.0),
+    vec3f(1.0, 0.0, 0.0), vec3f(1.0, 0.0, 0.0), vec3f(0.0, 1.0, 0.0));
+  var d = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+  let n = select(3u, 12u, curl);
+  for (var i = 0u; i < n; i++) {
+    var j = i;
+    var sgn = 1.0;
+    var q = p + pdPotOff(min(i, 2u));
+    if (curl) {
+      j = i / 2u;
+      sgn = select(-1.0, 1.0, (i & 1u) == 0u);
+      q = p + A[j] * (e * sgn) + pdPotOff(K[j]);
+    }
+    d[j] += sgn * pdFbm(q, seed, oc, ro);
+  }
+  if (!curl) { return vec3f(d[0], d[1], d[2]); }
+  let s = 2.0 * e;
+  return vec3f(d[0] / s - d[1] / s, d[2] / s - d[3] / s, d[4] / s - d[5] / s);
 }
 
 fn pdSmooth01(x: f32) -> f32 { let t = clamp(x, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
@@ -124,6 +145,39 @@ fn pdTiming(base: u32, fi: u32, kind: u32, age: f32) -> f32 {
 
 fn pdRot(v: vec2f, a: f32) -> vec2f { let c = cos(a); let s = sin(a); return vec2f(v.x * c - v.y * s, v.x * s + v.y * c); }
 
+fn pdFieldF(g: u32, i: u32) -> f32 { return strokeParams[g + i / 128u].v[(i % 128u) / 4u][i % 4u]; }
+fn pdFieldCell(g: u32, cell: u32) -> vec3f {
+  let k = cell * 3u;
+  return vec3f(pdFieldF(g, k), pdFieldF(g, k + 1u), pdFieldF(g, k + 2u));
+}
+/** Bilinear sample of a packed grid at surface-local (x, y); outside = zero (sampleGrid in field.ts). */
+fn pdFieldGrid(g: u32, dim: vec4f, l: vec2f) -> vec3f {
+  if (g == 0u || dim.x < 2.0 || dim.y < 2.0) { return vec3f(0.0); }
+  let pw = u32(dim.x); let ph = u32(dim.y);
+  let gx = (l.x / dim.z + 0.5) * f32(pw - 1u);
+  let gy = (l.y / dim.w + 0.5) * f32(ph - 1u);
+  if (!(gx >= 0.0 && gy >= 0.0 && gx <= f32(pw - 1u) && gy <= f32(ph - 1u))) { return vec3f(0.0); }
+  let i = min(u32(floor(gx)), pw - 2u);
+  let j = min(u32(floor(gy)), ph - 2u);
+  let fx = gx - f32(i); let fy = gy - f32(j);
+  let a = pdFieldCell(g, j * pw + i); let b = pdFieldCell(g, j * pw + i + 1u);
+  let c = pdFieldCell(g, (j + 1u) * pw + i); let d = pdFieldCell(g, (j + 1u) * pw + i + 1u);
+  return mix(mix(a, b, fx), mix(c, d, fx), fy);
+}
+/** World vector of a field block at world p (fieldBlockPoint in fieldGpu.ts; makeFieldSampler in field.ts). */
+fn pdFieldAt(fb: u32, p: vec3f, ts: f32, blend: f32, scroll: vec2f, rotDeg: f32) -> vec3f {
+  let h = strokeParams[fb].v[0];
+  let p4 = vec4f(p, 1.0);
+  let l = vec2f(dot(strokeParams[fb].v[3], p4), dot(strokeParams[fb].v[4], p4)) - scroll * ts;
+  let ang = rotDeg * ts * 0.017453292519943295;
+  let c = cos(ang); let s = sin(ang);
+  let r = vec2f(l.x * c + l.y * s, -l.x * s + l.y * c);
+  var v = pdFieldGrid(u32(h.x), strokeParams[fb].v[1], r);
+  if (h.y > 0.5 && blend > 0.0) { v = mix(v, pdFieldGrid(u32(h.y), strokeParams[fb].v[2], r), clamp(blend, 0.0, 1.0)); }
+  let vr = vec2f(v.x * c - v.y * s, v.x * s + v.y * c);
+  return strokeParams[fb].v[5].xyz * vr.x + strokeParams[fb].v[6].xyz * vr.y + strokeParams[fb].v[7].xyz * v.z;
+}
+
 /** One force's displacement (world). Mirrors evalForce in math.ts. */
 fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tng: vec3f, nor: vec3f) -> vec3f {
   let h0 = pdfv(base, fi, 8u);
@@ -158,6 +212,15 @@ fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tng: vec3f, nor: v
       if (P0.y < 0.5 && mag > r) { mag = r; }
       dl = -qr / r * mag;
     }
+  } else if (kind == 1u) { // vector field: integrate along the packed field
+    let fb = u32(ext.z);
+    if (fb != 0u) {
+      let steps = u32(clamp(round(select(P0.x, 8.0, P0.x == 0.0)), 1.0, 32.0));
+      let hs = S / f32(steps);
+      var x = p;
+      for (var i = 0u; i < steps; i++) { x += pdFieldAt(fb, x, ts, P0.y, P0.zw, P1.x) * hs; }
+      world = x - p; isWorld = true;
+    }
   } else if (kind == 2u || kind == 6u) { // swirl, tornado
     var wz = 1.0;
     var along = length(qr.xy) / max(h0.z, 1e-6);
@@ -185,19 +248,17 @@ fn pdForceOne(base: u32, fi: u32, p: vec3f, t: f32, age: f32, tng: vec3f, nor: v
     let sh = ts * speed * vec3f(0.31, 0.57, 0.83);
     var gate = 1.0;
     if (isDrift) { gate = smoothstep(P0.z, P0.z * 1.5 + 1.0, length(qr)); }
-    if (travel && !isDrift) {
-      let steps = u32(clamp(round(select(8.0, P1.z, P1.z > 0.0)), 1.0, 32.0));
-      let h = S / f32(steps);
-      var x = qr;
-      for (var i = 0u; i < steps; i++) {
-        let q = x * freq + sh;
-        x += select(pdCurl3(q, seed, oc, ro), pdVecNoise3(q, seed, oc, ro), simplex) * h;
-      }
-      dl = x - qr;
-    } else {
-      let q = qr * freq + sh;
-      dl = select(pdCurl3(q, seed, oc, ro), pdVecNoise3(q, seed, oc, ro), simplex) * S * gate;
+    // one pdNoiseVec call for both timings (compile time, see pdNoiseVec): "age as travel" integrates
+    // "steps" times along the flow, every other timing is a single read scaled by S
+    let flow = travel && !isDrift;
+    let steps = select(1u, u32(clamp(round(select(8.0, P1.z, P1.z > 0.0)), 1.0, 32.0)), flow);
+    let h = S / f32(steps);
+    var x = qr;
+    for (var i = 0u; i < steps; i++) {
+      let nv = pdNoiseVec(x * freq + sh, seed, oc, ro, !simplex);
+      if (flow) { x += nv * h; } else { dl = nv * S * gate; }
     }
+    if (flow) { dl = x - qr; }
   } else if (kind == 4u) { // wave
     let shape = u32(round(P1.x));
     var r = length(qr);
@@ -323,23 +384,32 @@ fn pdForces(p: vec3f, c: DotContext) -> vec3f {
   let nor = normalize(M3 * c.normal + vec3f(0.0, 0.0, 1e-9));
   let t = F.time;
   let age = pdForceAge(c.pslot, c.u, t);
-  var total = pdForceSum(base, mask, pw, t, age, tng, nor);
+  // Pass 0 sums the forces at the frame time; pass k > 0 looks at force k - 1: a Freeze re-sums them at
+  // its freeze frame and holds that inside its region, a Recall scales the result down. COMPILE TIME:
+  // one loop round a single pdForceSum call, because the compiler pastes the whole sum (every force
+  // kind, noise included) into each place that calls it; a second call doubled the compile.
+  var total = vec3f(0.0);
   var recall = 0.0;
-  for (var i = 0u; i < 32u; i++) {
-    if ((mask & (1u << i)) == 0u) { continue; }
-    let h0 = pdfv(base, i, 8u);
-    if (pdfv(base, i, 19u).y < 0.5) { continue; }
-    let kind = u32(round(h0.x));
-    if (kind == 14u) {
-      let wz = pdFalloff(base, i, pw) * clamp(h0.y, 0.0, 1.0);
+  for (var k = 0u; k <= 32u; k++) {
+    var tt = t;
+    var aa = age;
+    var wz = 1.0;
+    if (k > 0u) {
+      let i = k - 1u;
+      if ((mask & (1u << i)) == 0u) { continue; }
+      let h0 = pdfv(base, i, 8u);
+      if (pdfv(base, i, 19u).y < 0.5) { continue; }
+      let kind = u32(round(h0.x));
+      if (kind == 13u) { recall = max(recall, clamp(h0.y * pdFalloff(base, i, pw), 0.0, 1.0)); }
+      if (kind != 14u) { continue; }
+      wz = pdFalloff(base, i, pw) * clamp(h0.y, 0.0, 1.0);
       let tf = pdfv(base, i, 11u).x;
-      if (wz > 0.0 && tf < t) {
-        let held = pdForceSum(base, mask, pw, tf, age - (t - tf) / max(F.fps, 1e-6), tng, nor);
-        total = mix(total, held, wz);
-      }
-    } else if (kind == 13u) {
-      recall = max(recall, clamp(h0.y * pdFalloff(base, i, pw), 0.0, 1.0));
+      if (!(wz > 0.0 && tf < t)) { continue; }
+      tt = tf;
+      aa = age - (t - tf) / max(F.fps, 1e-6);
     }
+    let sum = pdForceSum(base, mask, pw, tt, aa, tng, nor);
+    if (k == 0u) { total = sum; } else { total = mix(total, sum, wz); }
   }
   total *= 1.0 - recall;
   return p + pdInv3(M3) * total;

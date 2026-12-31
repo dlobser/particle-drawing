@@ -49,9 +49,11 @@ export function forceHasTimeTerm(f: ForceRecordLike): boolean {
     case 'torus':
     case 'shell':
       return P(f, 1) !== 0 && P(f, 2) !== 0;
+    case 'field':
+      // scroll / rotation read F.time; the grids themselves (painted or per-frame) are hashed data
+      return P(f, 2) !== 0 || P(f, 3) !== 0 || P(f, 4) !== 0;
     case 'burst':
     case 'freeze':
-    case 'field':
       return true;
     default:
       return false;

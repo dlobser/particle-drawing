@@ -2,7 +2,7 @@
  * Editor-level timeline operations: read the current frame, active layer and cell selection, run
  * the pure timeline edits through undoable TimelineCommands. Used by the Frames panel and actions.
  */
-import { mutate, newId, setProperty, SETTINGS_ID, type Drawing, type Id, type Layer, type PDDocument } from '../../core';
+import { isCompLayer, mutate, newId, setProperty, SETTINGS_ID, type Drawing, type Id, type Layer, type PDDocument } from '../../core';
 import { useEditor } from '../state/editorStore';
 import { activeLayerId, docStore } from '../state/session';
 import { useFrames, type CellSelection } from './framesState';
@@ -36,6 +36,25 @@ function editable(l: Layer | undefined): l is Layer {
   return true;
 }
 
+/**
+ * Can drawings be made on this layer? Not when locked, not on a comp layer (it holds clips: core/comps). The
+ * refusal is the status-strip message, as for a locked layer.
+ */
+function drawable(l: Layer | undefined): l is Layer {
+  if (!editable(l)) return false;
+  if (isCompLayer(l)) {
+    note(`"${l.name}" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there`);
+    return false;
+  }
+  return true;
+}
+
+/** Drawing tools call this on pointer down: true (and the message) when the active layer cannot take strokes. */
+export function refuseDrawingHere(): boolean {
+  const l = activeLayer();
+  return !!l && isCompLayer(l) && !drawable(l);
+}
+
 /** Selection, or the drawing at the playhead on the active layer. Layer ids, bottom-to-top. */
 function targets(): CellSelection | null {
   const sel = useFrames.getState().selection;
@@ -52,7 +71,7 @@ function forTargetLayers(label: string, fn: (d: PDDocument, l: Layer, from: numb
   exec(label, (d) => {
     for (const id of t.layerIds) {
       const l = layerIn(d, id);
-      if (l && !l.locked) fn(d, l, t.from, t.to);
+      if (l && !l.locked && !isCompLayer(l)) fn(d, l, t.from, t.to);
     }
   });
 }
@@ -71,7 +90,7 @@ export function setDrawOnTweenHook(fn: typeof drawOnTweenHook) {
 
 export function ensureDrawingForStroke(layerId: Id, f: number): Drawing | null {
   const l = layerIn(doc(), layerId);
-  if (!editable(l)) return null;
+  if (!drawable(l)) return null;
   const hooked = drawOnTweenHook?.(layerId, f);
   if (hooked) return hooked;
   const cur = T.drawingAtFrame(l, f);
@@ -89,7 +108,7 @@ export function ensureDrawingForStroke(layerId: Id, f: number): Drawing | null {
 
 export function newDrawingOp() {
   const l = activeLayer();
-  if (!editable(l)) return;
+  if (!drawable(l)) return;
   let start = frame();
   const autoHold = useFrames.getState().autoHold;
   exec('New drawing', (d) => (start = T.newDrawing(layerIn(d, l.id)!, frame(), d.settings.frames, autoHold).start));
@@ -98,7 +117,7 @@ export function newDrawingOp() {
 
 export function duplicateDrawingOp() {
   const l = activeLayer();
-  if (!editable(l)) return;
+  if (!drawable(l)) return;
   const cur = T.drawingAtFrame(l, frame());
   if (!cur) return;
   let start = frame();
@@ -108,7 +127,7 @@ export function duplicateDrawingOp() {
 
 export function blankFrameOp() {
   const l = activeLayer();
-  if (!editable(l)) return;
+  if (!drawable(l)) return;
   exec('Blank frame', (d) => T.blankFrame(layerIn(d, l.id)!, frame()));
 }
 
@@ -151,7 +170,7 @@ export function moveCellsOp(sel: CellSelection, dt: number) {
   exec('Move cells', (d) => {
     for (const id of sel.layerIds) {
       const l = layerIn(d, id);
-      if (!l || l.locked) continue;
+      if (!l || l.locked || isCompLayer(l)) continue;
       T.moveDrawings(d, l, new Set(T.drawingsInRange(l, sel.from, sel.to).map((x) => x.id)), dt);
     }
   });
@@ -182,7 +201,9 @@ export function pasteCellsOp() {
   if (!clip || !l) return;
   const rows = displayLayers();
   const startRow = rows.indexOf(l);
-  const targetsL = rows.slice(startRow, startRow + clip.layers.length).filter((x) => !x.locked);
+  // cells never go onto comp layers (they hold clips)
+  const targetsL = rows.slice(startRow).filter((x) => !isCompLayer(x)).slice(0, clip.layers.length).filter((x) => !x.locked);
+  if (!targetsL.length) return note('Paste cells onto a drawing layer');
   const at = frame();
   exec('Paste cells', (d) => T.pasteCells(d, targetsL.map((x) => layerIn(d, x.id)!), at, clip));
   useFrames.getState().setSelection({ layerIds: targetsL.map((x) => x.id), from: at, to: at + clip.span - 1 });
@@ -262,6 +283,7 @@ export function mergeDownOp() {
   const i = doc().layers.indexOf(l);
   if (i <= 0) return note('No layer below to merge into');
   const lower = doc().layers[i - 1];
+  if (isCompLayer(l) || isCompLayer(lower)) return note('Comp layers do not merge: their clips are not drawings (precompose the layers instead)');
   exec('Merge layer down', (d) => T.mergeLayers(d, layerIn(d, l.id)!, layerIn(d, lower.id)!));
   useEditor.setState({ activeLayerId: lower.id });
 }

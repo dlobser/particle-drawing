@@ -38,7 +38,7 @@ To stay fast, the viewport draws strokes that are not changing from cached image
 The viewport shows a quick picture: usually one pass, at the view's zoom, often through the work camera. A file render uses the **render camera**, the project size, and all accumulation **passes** and sub-frames (which give soft, grainy, motion-blurred particles). To compare, use [[menu:View > Layout: render camera only]] and reset the view. See [Accumulation rendering](tutorials/accumulation-rendering.md).
 
 ## Where things are on the screen
-- **Menu bar** (top): [[menu:File]], [[menu:Edit]], [[menu:View]], [[menu:Stroke]], [[menu:Animate]], [[menu:Render]], [[menu:Help]], then [[menu:Forces]], [[menu:Scene]] and [[menu:Select]]. The workspace tabs are on the right of the menu bar.
+- **Menu bar** (top): [[menu:File]], [[menu:Edit]], [[menu:Select]], [[menu:View]], [[menu:Stroke]], [[menu:Animate]], [[menu:Forces]], [[menu:Scene]], [[menu:Comp]], [[menu:Render]] and [[menu:Help]]. The workspace tabs are on the right of the menu bar.
 - **Tool strip** (left edge): the tools. Hover a button for its name. See [Tools](reference/tools.md).
 - **Viewport** (centre): one view, or a split of the render camera and the work camera. Each view has a camera picker at its top left.
 - **Docks**: panels sit as tabs in the right dock and the bottom dock (and a left dock). Click a tab to show it, click the active tab again to fold the dock, drag the edge to resize. The `?` button at the end of a tab row opens the reference for the panel showing there. [[key:Tab]] hides and shows all panels. [[menu:View > Reset panel layout (this workspace)]] puts them back.

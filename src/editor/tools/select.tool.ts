@@ -10,6 +10,7 @@ import { sceneNow } from '../edit/view';
 import { combineSelection, normRect, outlineHitsRect, type MarqueeMode } from './marquee';
 import { armDirectDrag, coalesce, directDragArmed, disarmDirectDrag, dropCoalesced, flushCoalesced, maybeStartDirectDrag } from '../gizmo/directDrag';
 import { selectionGizmo } from '../gizmo/selectionGizmo';
+import { selectableId } from '../comps/pick';
 import { useEditor } from '../state/editorStore';
 import { registerTool, type ToolContext } from './registry';
 import { PICK_TOLERANCE_PX } from './transform.tool';
@@ -26,9 +27,13 @@ function marqueeHits(m: NonNullable<typeof marquee>, ctx: ToolContext): Id[] {
   const hits: Id[] = [];
   for (const es of sceneNow().scene.strokes) {
     const o = ctx.engine?.strokeOutline(es.stroke.id);
-    if (o && outlineHitsRect(o, r)) hits.push(es.stroke.id);
+    if (o && outlineHitsRect(o, r)) hits.push(selectableId(es.stroke.id)!);
   }
-  return hits;
+  // clips of the open comp: what they drew in the last frame (engine clipOutlines)
+  for (const ec of sceneNow().scene.clips ?? []) {
+    if (ctx.engine?.clipOutlines(ec.clip.id).some((o) => outlineHitsRect(o, r))) hits.push(ec.clip.id);
+  }
+  return [...new Set(hits)];
 }
 
 registerTool({
@@ -44,7 +49,8 @@ registerTool({
     marquee = null;
     if (e.button !== 0) return;
     const [x, y] = ctx.toCanvasPx(e);
-    const id = ctx.engine?.pickStroke(x, y, PICK_TOLERANCE_PX * (window.devicePixelRatio || 1)) ?? null;
+    // a stroke drawn by a clip selects the clip (comps/pick.ts)
+    const id = selectableId(ctx.engine?.pickStroke(x, y, PICK_TOLERANCE_PX * (window.devicePixelRatio || 1)));
     const st = useEditor.getState();
     const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey;
     if (id && plain && st.selection.includes(id)) clickedSelected = id;

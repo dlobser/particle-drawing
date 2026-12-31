@@ -19,7 +19,10 @@
     "exposed": { "type": "array", "description": "Exposed parameters (Forge number pins): name, target id, property path, optional min/max.", "items": { "type": "object", "required": ["name", "target", "path"], "properties": { "name": { "type": "string" }, "target": { "type": "string" }, "path": { "type": "string" }, "min": { "type": "number" }, "max": { "type": "number" } } } },
     "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
     "fields": { "type": "array" },
-    "buffers": { "type": "array", "items": { "type": "object" } }
+    "buffers": { "type": "array", "items": { "type": "object" } },
+    "comps": { "type": "array", "description": "Every comp (timeline) in user order (format 1.1). The open comp's entry has only id and name: its content is the top level. A closed comp holds its own nodes, layers, strokes, tracks, drivers, fields (and bakes, animateOn, selectionSets, isolation, solo when present) and settings with its timeline keys only (frames, width, height, background, startNumber, rangeIn, rangeOut, markers, audio, cameraCuts, reference).", "items": { "$ref": "#/$defs/comp" } },
+    "openComp": { "$ref": "#/$defs/id", "description": "Comp whose content is the top level." },
+    "mainComp": { "$ref": "#/$defs/id", "description": "Comp a main-comp render / Forge uses." }
   },
   "$defs": {
     "id": { "type": "string", "minLength": 1 },
@@ -100,7 +103,47 @@
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string" },
         "visible": { "type": "boolean" },
-        "drawings": { "type": "array", "items": { "$ref": "#/$defs/drawing" } }
+        "drawings": { "type": "array", "items": { "$ref": "#/$defs/drawing" } },
+        "kind": { "type": "string", "description": "'comp' for a comp layer: it holds clips and no drawings." },
+        "clips": { "type": "array", "items": { "$ref": "#/$defs/clip" } }
+      }
+    },
+    "clip": {
+      "type": "object",
+      "description": "A comp placed on a comp layer. start/length in parent frames; srcIn, freezeFrame, remapTime in the inner comp's frames.",
+      "required": ["id", "comp", "start", "length"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "comp": { "$ref": "#/$defs/id" },
+        "start": { "type": "number" },
+        "length": { "type": "number", "minimum": 1 },
+        "srcIn": { "type": "number" },
+        "speed": { "type": "number" },
+        "reverse": { "type": "boolean" },
+        "loop": { "enum": ["none", "hold", "loop", "pingpong"] },
+        "freeze": { "type": "boolean" },
+        "freezeFrame": { "type": "number" },
+        "remap": { "type": "boolean" },
+        "remapTime": { "type": "number" },
+        "anchor": { "$ref": "#/$defs/vec3" },
+        "opacity": { "type": "number" },
+        "mode": { "enum": ["scene", "render"] },
+        "parent": { "type": ["string", "null"] }
+      }
+    },
+    "comp": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "settings": { "type": "object" },
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+        "layers": { "type": "array", "items": { "$ref": "#/$defs/layer" } },
+        "strokes": { "type": "array", "items": { "$ref": "#/$defs/stroke" } },
+        "tracks": { "type": "array", "items": { "$ref": "#/$defs/track" } },
+        "drivers": { "type": "array", "items": { "$ref": "#/$defs/driverEntry" } },
+        "fields": { "type": "array" }
       }
     },
     "curve1d": {

@@ -9,6 +9,8 @@ export interface Touched {
   ids: Id[];
   /** True when objects were added or removed (id lookup must be rebuilt). */
   structural?: boolean;
+  /** True when the whole content was swapped (switching the open comp): listeners treat it like a new document. */
+  reset?: boolean;
 }
 
 export interface Command {
@@ -37,11 +39,13 @@ export class CompositeCommand implements Command {
   touched(): Touched {
     const ids = new Set<Id>();
     let structural = false;
+    let reset = false;
     for (const c of this.children) {
       const t = c.touched();
       t.ids.forEach((id) => ids.add(id));
       structural ||= !!t.structural;
+      reset ||= !!t.reset;
     }
-    return { ids: [...ids], structural };
+    return reset ? { ids: [...ids], structural, reset } : { ids: [...ids], structural };
   }
 }

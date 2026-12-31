@@ -48,7 +48,7 @@ class ParticleRenderer implements StyleRenderer {
 
   constructor(private gpu: GpuShared) {
     const { device } = gpu;
-    this.records = new GrowableBuffer(device, 'particle records', 112 * 256);
+    this.records = new GrowableBuffer(device, 'particle records', 128 * 256);
     this.params = new GrowableBuffer(device, 'particle looks', PLOOK_WORDS * 4 * 32);
     this.corners = new GrowableBuffer(device, 'particle corners', CORNER_FLOATS * 4 * 64);
     this.layout = device.createBindGroupLayout({

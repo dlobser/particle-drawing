@@ -2,7 +2,7 @@
  * Row model for the dope sheet and curve view: summary, then per object (selected or pinned):
  * property group -> property -> component (vector tracks). Rows know every track beneath them.
  */
-import { findById, locate, resolveProperty, SETTINGS_ID, type Id, type PDDocument, type Track } from '../../core';
+import { findById, findComp, locate, resolveProperty, SETTINGS_ID, type Id, type PDDocument, type Track } from '../../core';
 
 export type RowKind = 'summary' | 'layer' | 'object' | 'group' | 'prop' | 'comp' | 'effects' | 'effect';
 
@@ -36,6 +36,8 @@ export function objectLabel(doc: PDDocument, id: Id): string {
   if (!hit) return id;
   const o = hit.object as { name?: string; id: string };
   if (hit.collection === 'strokes') return `Stroke ${doc.strokes.indexOf(o as never) + 1}`;
+  // a comp clip: named after the comp it shows
+  if (hit.collection === 'clips') return `Clip: ${o.name || findComp(doc, (o as { comp?: Id }).comp ?? '')?.name || id}`;
   return o.name ? String(o.name) : `${hit.collection.replace(/s$/, '')} ${id}`;
 }
 

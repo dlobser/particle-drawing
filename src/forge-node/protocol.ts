@@ -85,6 +85,8 @@ export class PatchBuilder {
       const loc = locate(doc, id);
       if (!loc) (msg.removed ??= []).push(id);
       else if (loc.collection === 'settings') msg.settings = structuredClone(doc.settings);
+      // a clip (core/comps) travels inside its comp layer
+      else if (loc.collection === 'clips') (msg.objects ??= []).push({ collection: 'layers', object: structuredClone(loc.layer) as unknown as Record<string, unknown> });
       else (msg.objects ??= []).push({ collection: loc.collection, object: structuredClone(loc.object) });
     }
     const keys = new Set([...Object.keys(doc).filter((k) => !SKIP_TOP.has(k)), ...this.topJson.keys()]);

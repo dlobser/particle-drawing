@@ -4,6 +4,8 @@ import { docStore, getEngine } from '../state/session';
 import { PerfHud } from './PerfHud';
 import { PointerKind } from './PointerKind';
 import { SimpleModeBadge } from '../simple/SimpleModeBadge';
+import { CompBadge } from '../comps/CompBadge';
+import { tip } from './tip';
 
 export function StatusStrip() {
   const st = useEditor((s) => s.status);
@@ -15,10 +17,11 @@ export function StatusStrip() {
   const frames = docStore.doc.settings.frames;
   return (
     <div className="pd-status">
-      <button className="pd-btn pd-small" onClick={() => useEditor.setState({ playing: !playing })} title="Play / pause">
+      <button className="pd-btn pd-small" onClick={() => useEditor.setState({ playing: !playing })} title={tip('Play / pause', 'action:view.play')}>
         {playing ? 'Pause' : 'Play'}
       </button>
       <SimpleModeBadge />
+      <CompBadge />
       <span>
         Frame{' '}
         <input

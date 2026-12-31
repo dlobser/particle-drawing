@@ -18,3 +18,4 @@ export * from './properties';
 export * from './effects/activity';
 export * from './nodes';
 export * from './commands/keys';
+export * from './comps';

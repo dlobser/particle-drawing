@@ -35,7 +35,7 @@ fn capVertex(rec: StrokeRec, P: LineParams, k: u32, c: vec2f) -> VOut {
   if (px < 1.0 && px > 0.0) { alpha *= px; halfW = halfW / px; }
   let along = c.x * 0.5 + 0.5;
   let outward = select(-1.0, 1.0, k == 1u);
-  let p = a.pos + a.tangent * (outward * along * halfW) + a.side * (c.y * halfW);
+  let p = a.pos + a.tangent * (outward * along * halfW * pdEven(rec.model, a.tangent)) + a.side * (c.y * halfW * pdEven(rec.model, a.side));
   o.pos = F.proj * (F.view * (rec.model * vec4f(p, 1.0)));
   o.color = vec4f(a.color.rgb * alpha, alpha);
   o.u = u;
@@ -70,7 +70,7 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOut 
   let w = max((F.proj * centre).w, 1e-4);
   let px = 2.0 * halfW * F.pxScale / w;
   if (px < 1.0 && px > 0.0) { alpha *= px; halfW = halfW / px; }
-  let p = pos + side * halfW * c.y;
+  let p = pos + side * (halfW * c.y * pdEven(rec.model, side));
   o.pos = F.proj * (F.view * (rec.model * vec4f(p, 1.0)));
   let rgb = mix(a.color.rgb, b.color.rgb, t);
   o.color = vec4f(rgb * alpha, alpha);

@@ -82,7 +82,15 @@ export function withExposedOverrides(doc: PDDocument, values: Readonly<Record<st
       obj = clone(loc.object);
       copies.set(e.target, obj);
       if (loc.collection === 'settings') out.settings = obj as unknown as PDDocument['settings'];
-      else {
+      else if (loc.collection === 'clips') {
+        // a clip (core/comps): copy its comp layer with the clip replaced
+        const li = doc.layers.indexOf(loc.layer!);
+        const layers = out.layers === doc.layers ? [...doc.layers] : out.layers;
+        const layer = layers[li] === loc.layer ? { ...loc.layer!, clips: [...((loc.layer!.clips as unknown[]) ?? [])] } : layers[li];
+        (layer.clips as unknown[])[loc.index] = obj;
+        layers[li] = layer;
+        out.layers = layers;
+      } else {
         const arr = (out[loc.collection] === doc[loc.collection] ? [...(doc[loc.collection] as unknown[])] : (out[loc.collection] as unknown[]));
         arr[loc.index] = obj;
         (out as Record<string, unknown>)[loc.collection] = arr;

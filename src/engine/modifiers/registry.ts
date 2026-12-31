@@ -39,6 +39,24 @@ export interface StrokeModifier {
    * the displaced surface-local position. DotContext is declared in shaders/common.wgsl.ts.
    */
   wgsl?: { code: string; fn: string };
+  /**
+   * Where the modifier runs for a clip instance stroke (engine/comps: a stroke of another comp shown by a
+   * 'scene' clip). 'source' (default): on the inner stroke in its own comp (its view, scene and time).
+   * 'view': only in the scene being drawn (camera-dependent: depth effects), not in the inner comp.
+   * 'both': in the inner comp and again in every comp around it (forces: the inner comp's forces, then the
+   * parent's). Unset for depthfx / forces: see INSTANCE_SCOPES.
+   */
+  instanceScope?: InstanceScope;
+}
+
+export type InstanceScope = 'source' | 'view' | 'both';
+
+/** Scopes of built-in modifiers and parameter extensions that do not declare one (by id). */
+const INSTANCE_SCOPES: Record<string, InstanceScope> = { depthfx: 'view', forces: 'both' };
+
+/** Instance scope of a modifier or parameter extension (see StrokeModifier.instanceScope). */
+export function instanceScopeOf(m: { id: string; instanceScope?: InstanceScope }): InstanceScope {
+  return m.instanceScope ?? INSTANCE_SCOPES[m.id] ?? 'source';
 }
 
 export const modifiers = createRegistry<StrokeModifier>('stroke modifier');

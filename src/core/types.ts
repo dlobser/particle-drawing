@@ -13,7 +13,8 @@ export type Vec3 = [number, number, number];
 export type RGBA = [number, number, number, number];
 
 export const FORMAT_NAME = 'particle-drawing';
-export const FORMAT_VERSION = '1.0';
+/** 1.1: comps (`doc.comps`, `doc.openComp`, `doc.mainComp`; core/comps). 1.0 files load as one comp. */
+export const FORMAT_VERSION = '1.1';
 
 /** Reserved target id for project settings in commands and tracks. */
 export const SETTINGS_ID = 'settings';
@@ -86,6 +87,70 @@ export interface Layer {
   locked?: boolean;
   opacity?: number;
   drawings: Drawing[];
+  [extra: string]: unknown;
+}
+
+/** What a clip shows outside its inner comp's frames (core/comps/time.ts). */
+export type ClipLoop = 'none' | 'hold' | 'loop' | 'pingpong';
+/** 'scene': the inner strokes live in the parent's 3D scene. 'render': the inner comp is rendered through its own camera to an image. */
+export type ClipMode = 'scene' | 'render';
+
+/**
+ * One placement of a comp in another comp's timeline (core/comps). Lives in `layer.clips` of a comp layer.
+ * Times are parent frames except `srcIn`, `freezeFrame` and `remapTime` (inner comp frames).
+ */
+export interface Clip {
+  id: Id;
+  /** Comp shown (id in doc.comps). */
+  comp: Id;
+  name?: string;
+  /** First parent frame the clip is shown. */
+  start: number;
+  /** Parent frames it is shown (start <= f < start + length). */
+  length: number;
+  /** Lowest inner frame of the source window [srcIn, srcIn + length x |speed|). */
+  srcIn: number;
+  /** Inner frames per parent frame. Negative = reversed (same as `reverse`; the two flip each other). */
+  speed: number;
+  reverse?: boolean;
+  loop: ClipLoop;
+  /** Hold `freezeFrame` (inner frame) for the whole clip. */
+  freeze?: boolean;
+  freezeFrame?: number;
+  /** Time remap: the inner time is the (keyable) `remapTime`, evaluated at the parent time. */
+  remap?: boolean;
+  remapTime?: number;
+  /** Placement in the parent: matrix = T x R x S x translate(-anchor) (engine/comps/clips.ts). */
+  transform: Transform;
+  anchor: Vec3;
+  opacity: number;
+  mode: ClipMode;
+  visible?: boolean;
+  /** Optional node of the parent comp the clip hangs under (its world matrix multiplies the clip's). */
+  parent?: Id | null;
+  [extra: string]: unknown;
+}
+
+/** A layer holding clips instead of drawings (`kind: 'comp'`, `drawings` always empty). */
+export interface CompLayer extends Layer {
+  kind: 'comp';
+  clips: Clip[];
+}
+
+/**
+ * A comp (timeline). The open comp's content is the document's top-level fields; every other comp keeps
+ * its content here (keys COMP_CONTENT_KEYS + `settings` holding only COMP_SETTINGS_KEYS). See core/comps/model.ts.
+ */
+export interface Comp {
+  id: Id;
+  name: string;
+  settings?: Partial<Settings>;
+  nodes?: SceneNode[];
+  layers?: Layer[];
+  strokes?: Stroke[];
+  tracks?: Track[];
+  drivers?: DriverEntry[];
+  fields?: unknown[];
   [extra: string]: unknown;
 }
 
@@ -197,6 +262,12 @@ export interface PDDocument {
   assets: Asset[];
   fields: unknown[];
   buffers: unknown[];
+  /** Every comp in user order (1.1). The open one carries only id/name: its content is this document's top level. */
+  comps?: Comp[];
+  /** Comp whose content is at the top level (the one open in the editor). */
+  openComp?: Id;
+  /** Comp a "render main comp" / Forge uses (default: the first comp). */
+  mainComp?: Id;
   [extra: string]: unknown;
 }
 

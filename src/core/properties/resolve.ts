@@ -25,6 +25,8 @@ export function resolveProperty(doc: PDDocument, target: Id, path: string): Reso
       return { owner: 'stroke', localPath: path, container: obj, def: getProperty('stroke', path) };
     case 'layers':
       return { owner: 'layer', localPath: path, container: obj, def: getProperty('layer', path) };
+    case 'clips':
+      return { owner: 'clip', localPath: path, container: obj, def: getProperty('clip', path) };
     case 'curves':
       return { owner: 'curve', localPath: path, container: obj, def: getProperty('curve', path) };
     case 'nodes': {

@@ -202,7 +202,7 @@ class FillRenderer implements StyleRenderer {
 
   constructor(private gpu: GpuShared) {
     const { device } = gpu;
-    this.records = new GrowableBuffer(device, 'fill records', 112 * 64);
+    this.records = new GrowableBuffer(device, 'fill records', 128 * 64);
     this.params = new GrowableBuffer(device, 'fill params', PARAM_WORDS * 4 * 16);
     this.dotBuf = new GrowableBuffer(device, 'fill dots', 16 * 1024);
     const VF = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;

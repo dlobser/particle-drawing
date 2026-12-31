@@ -2,7 +2,8 @@
  * Eyedropper (I): click or drag to set the ink colour from the rendered view. Ctrl+click (or the
  * "Stroke colour" option) takes the picked stroke's stored base colour instead.
  */
-import { findById, type RGBA, type Stroke } from '../../core';
+import type { RGBA } from '../../core';
+import { pickedStroke } from '../comps/pick';
 import { addRecent, inkColor, setInk } from '../drawing/colorOps';
 import { useDrawing } from '../drawing/drawingState';
 import { sampleRenderedPixel } from '../drawing/sampleView';
@@ -19,8 +20,9 @@ async function sample(e: PointerEvent, ctx: ToolContext, final: boolean) {
   const fromStroke = e.ctrlKey || e.metaKey || useDrawing.getState().eyedropperSource === 'stroke';
   let c: RGBA | null = null;
   if (fromStroke) {
-    const id = engine.pickStroke(x, y, 8);
-    const s = id ? findById<Stroke>(ctx.store.doc, id) : undefined;
+    // a clip's drawing picks as the clip: read the source stroke of the instance hit (render clips: none)
+    const hit = engine.pickAt(x, y, 8);
+    const s = pickedStroke(hit?.kind === 'clip' ? hit.strokeId : hit?.id, ctx.store.doc);
     if (s) c = [...s.color] as RGBA;
     else useEditor.setState({ message: 'Eyedropper: no stroke here' });
   } else c = await sampleRenderedPixel(engine, x, y);

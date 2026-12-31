@@ -24,7 +24,6 @@ Symptom, cause, fix. These come from real problems met while building and using 
 - **Dragging on empty canvas selects nothing.** — Only [[tool:Select stroke]] and [[tool:Edit strokes and points]] draw a selection box. Move, Rotate and Scale do not. Press [[key:V]] or [[key:T]].
 - **R rotates the canvas instead of scaling.** — In [[ws:Draw]], [[key:R@painter]] is [[tool:Rotate view]]. Pick [[tool:Scale]] in the tool strip, or work in [[ws:Edit]], where [[key:R@maya]] is Scale. While the Edit tool is active, W / E / R / Y change its manipulator instead of switching tools.
 - **The Edit panel says "Use the Edit tool (A)" but A frames everything.** — The label is out of date: the Edit tool is on [[key:T]] in both keymaps; [[key:A]] is [[menu:View > Frame all]]. (App label bug.)
-- **The Timeline tooltip says Alt+Left flips drawings, but it does not in Draw.** — In [[ws:Draw]] the flip is [[key:ArrowUp@painter]] / [[key:ArrowDown@painter]]; Alt+Left / Alt+Right are the Maya keys used in the other workspaces. (Tooltip bug.)
 - **Clicking a Look changed my strokes.** — Strokes were selected, so the click assigned the Look to them. Press [[key:Escape]] to deselect first; then the click sets the Look for new strokes.
 
 ## Motion and effects

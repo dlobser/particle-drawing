@@ -10,7 +10,7 @@ import {
 import type { Vec3 } from '../../curves/vec3';
 import { useEditor } from '../state/editorStore';
 import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
-import { ensureDrawingForStroke } from '../frames/ops';
+import { ensureDrawingForStroke, refuseDrawingHere } from '../frames/ops';
 import { hookLiveColor, runBrushHooks } from '../drawing/brushHooks';
 import { submitFit } from '../drawing/fitClient';
 import type { FitResult } from '../drawing/fitJob';
@@ -168,7 +168,7 @@ registerTool({
   order: 10,
   onPointerDown(e, ctx) {
     if (isPenEraser(e)) return eraserDown(e, ctx); // pen eraser end erases (drawing/eraserSession.ts)
-    if (e.button !== 0) return;
+    if (e.button !== 0 || refuseDrawingHere()) return; // a comp layer takes no strokes
     const surfaceId = activeSurfaceId();
     if (!surfaceId) return;
     const [px, py] = ctx.toCanvasPx(e);
@@ -180,7 +180,7 @@ registerTool({
     const home = activeDrawing();
     active = { pointerId: e.pointerId, samples: [], ev: new DynamicsEvaluator(brush, seed), seed, surfaceId, lastPx: null, brush, perPx: scales.perCanvasPx, recent: [], unitScale: scales.width, sound: false };
     active.sound = drawingSoundBegin(e.timeStamp, fv, brush, look, seed);
-    runBrushHooks((h) => h.begin?.({ brush, surfaceId, seed }));
+    runBrushHooks((h) => h.begin?.({ brush, surfaceId, seed, unitScale: scales.width }));
     penFilter.begin();
     ctx.engine?.live.begin({
       surfaceId,

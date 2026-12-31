@@ -144,17 +144,6 @@
      "submenu": false
     },
     {
-     "id": "mesh.import",
-     "label": "Import model (glTF, GLB, OBJ)…",
-     "menu": "File",
-     "group": "import",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "file.export.polylines-csv",
      "label": "Export Baked polylines CSV (all frames)…",
      "menu": "File",
@@ -170,6 +159,17 @@
      "label": "Export USD BasisCurves (.usda)…",
      "menu": "File",
      "group": "export",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "mesh.import",
+     "label": "Import model (glTF, GLB, OBJ)…",
+     "menu": "File",
+     "group": "import",
      "keys": {
       "painter": "",
       "maya": ""
@@ -304,6 +304,110 @@
       "draw",
       "edit"
      ],
+     "submenu": false
+    }
+   ]
+  },
+  {
+   "name": "Select",
+   "items": [
+    {
+     "id": "points.toggleLevel",
+     "label": "Toggle stroke / point level",
+     "menu": "Select",
+     "group": "level",
+     "keys": {
+      "painter": "F8",
+      "maya": "F8"
+     },
+     "submenu": false
+    },
+    {
+     "id": "points.selectAll",
+     "label": "Select all points",
+     "menu": "Select",
+     "group": "points",
+     "keys": {
+      "painter": "Ctrl+Shift+A",
+      "maya": "Ctrl+Shift+A"
+     },
+     "submenu": false
+    },
+    {
+     "id": "points.grow",
+     "label": "Grow point selection",
+     "menu": "Select",
+     "group": "points",
+     "keys": {
+      "painter": "Ctrl+=",
+      "maya": "Ctrl+="
+     },
+     "submenu": false
+    },
+    {
+     "id": "points.shrink",
+     "label": "Shrink point selection",
+     "menu": "Select",
+     "group": "points",
+     "keys": {
+      "painter": "Ctrl+-",
+      "maya": "Ctrl+-"
+     },
+     "submenu": false
+    },
+    {
+     "id": "points.invert",
+     "label": "Invert point selection",
+     "menu": "Select",
+     "group": "points",
+     "keys": {
+      "painter": "Ctrl+I",
+      "maya": "Ctrl+I"
+     },
+     "submenu": false
+    },
+    {
+     "id": "points.nth",
+     "label": "Select every 2nd point",
+     "menu": "Select",
+     "group": "points",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "points.soft",
+     "label": "Soft selection on / off",
+     "menu": "Select",
+     "group": "soft",
+     "keys": {
+      "painter": "Shift+B",
+      "maya": "Shift+B"
+     },
+     "submenu": false
+    },
+    {
+     "id": "outliner.group",
+     "label": "Group selection",
+     "menu": "Select",
+     "group": "organise",
+     "keys": {
+      "painter": "Ctrl+Shift+G",
+      "maya": "Ctrl+Shift+G"
+     },
+     "submenu": false
+    },
+    {
+     "id": "outliner.isolate",
+     "label": "Isolate selection / show all",
+     "menu": "Select",
+     "group": "organise",
+     "keys": {
+      "painter": "Shift+I",
+      "maya": "Shift+I"
+     },
      "submenu": false
     }
    ]
@@ -609,32 +713,10 @@
      "submenu": false
     },
     {
-     "id": "view.quick.front",
-     "label": "Work camera: front",
-     "menu": "View",
-     "group": "w-quick",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "view.helpers.forces",
      "label": "Show forces, fields and fluid",
      "menu": "View",
      "group": "overlays",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "view.quick.back",
-     "label": "Work camera: back",
-     "menu": "View",
-     "group": "w-quick",
      "keys": {
       "painter": "",
       "maya": ""
@@ -653,17 +735,6 @@
      "submenu": false
     },
     {
-     "id": "view.quick.left",
-     "label": "Work camera: left",
-     "menu": "View",
-     "group": "w-quick",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "view.helpers.surfaces",
      "label": "Show surface grids",
      "menu": "View",
@@ -675,8 +746,30 @@
      "submenu": false
     },
     {
-     "id": "view.quick.right",
-     "label": "Work camera: right",
+     "id": "view.helpers.cameras",
+     "label": "Show cameras and locators",
+     "menu": "View",
+     "group": "overlays",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "keys.motionPaths",
+     "label": "Toggle motion paths",
+     "menu": "View",
+     "group": "overlays",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "view.quick.front",
+     "label": "Work camera: front",
      "menu": "View",
      "group": "w-quick",
      "keys": {
@@ -686,10 +779,32 @@
      "submenu": false
     },
     {
-     "id": "view.helpers.cameras",
-     "label": "Show cameras and locators",
+     "id": "view.quick.back",
+     "label": "Work camera: back",
      "menu": "View",
-     "group": "overlays",
+     "group": "w-quick",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "view.quick.left",
+     "label": "Work camera: left",
+     "menu": "View",
+     "group": "w-quick",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "view.quick.right",
+     "label": "Work camera: right",
+     "menu": "View",
+     "group": "w-quick",
      "keys": {
       "painter": "",
       "maya": ""
@@ -741,17 +856,6 @@
      "submenu": false
     },
     {
-     "id": "keys.motionPaths",
-     "label": "Toggle motion paths",
-     "menu": "View",
-     "group": "overlays",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "view.camLock",
      "label": "Lock / unlock render camera",
      "menu": "View",
@@ -774,17 +878,6 @@
      "submenu": false
     },
     {
-     "id": "guides.grid",
-     "label": "Guides: grid",
-     "menu": "View",
-     "group": "guides",
-     "keys": {
-      "painter": "Ctrl+'",
-      "maya": "Ctrl+'"
-     },
-     "submenu": false
-    },
-    {
      "id": "gizmo.bigger",
      "label": "Manipulator: bigger",
      "menu": "View",
@@ -796,17 +889,6 @@
      "submenu": false
     },
     {
-     "id": "guides.safe",
-     "label": "Guides: action / title safe",
-     "menu": "View",
-     "group": "guides",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "gizmo.smaller",
      "label": "Manipulator: smaller",
      "menu": "View",
@@ -814,6 +896,28 @@
      "keys": {
       "painter": "Ctrl+Shift+-",
       "maya": "Ctrl+Shift+-"
+     },
+     "submenu": false
+    },
+    {
+     "id": "guides.grid",
+     "label": "Guides: grid",
+     "menu": "View",
+     "group": "guides",
+     "keys": {
+      "painter": "Ctrl+'",
+      "maya": "Ctrl+'"
+     },
+     "submenu": false
+    },
+    {
+     "id": "guides.safe",
+     "label": "Guides: action / title safe",
+     "menu": "View",
+     "group": "guides",
+     "keys": {
+      "painter": "",
+      "maya": ""
      },
      "submenu": false
     },
@@ -855,6 +959,26 @@
      "submenu": false
     },
     {
+     "id": "stroke.applyLook",
+     "label": "Apply active Look to selection",
+     "menu": "Stroke",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "stroke.applyColour",
+     "label": "Apply ink colour to selection",
+     "menu": "Stroke",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
      "id": "smear.tool",
      "label": "Smear tool",
      "menu": "Stroke",
@@ -877,30 +1001,10 @@
      "submenu": false
     },
     {
-     "id": "stroke.applyLook",
-     "label": "Apply active Look to selection",
-     "menu": "Stroke",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "smear.animate",
      "label": "Animate smear head (24 frames)",
      "menu": "Stroke",
      "group": "smear",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "stroke.applyColour",
-     "label": "Apply ink colour to selection",
-     "menu": "Stroke",
      "keys": {
       "painter": "",
       "maya": ""
@@ -1139,127 +1243,6 @@
      "submenu": false
     },
     {
-     "id": "shapeKeys.keyStroke",
-     "label": "Key shape",
-     "menu": "Stroke",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "shapeKeys.removeStroke",
-     "label": "Remove shape keys",
-     "menu": "Stroke",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fill.selection",
-     "label": "Fill selection",
-     "menu": "Stroke",
-     "group": "fill",
-     "keys": {
-      "painter": "Ctrl+Shift+F",
-      "maya": "Ctrl+Shift+F"
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.morphTo",
-     "label": "Morph to…",
-     "menu": "Stroke",
-     "group": "tween",
-     "keys": {
-      "painter": "Ctrl+Alt+M",
-      "maya": "Ctrl+Alt+M"
-     },
-     "submenu": false
-    },
-    {
-     "id": "fill.addHole",
-     "label": "Add selection to fill as hole",
-     "menu": "Stroke",
-     "group": "fill",
-     "keys": {
-      "painter": "Alt+H",
-      "maya": "Alt+H"
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.addTarget",
-     "label": "Add morph target",
-     "menu": "Stroke",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fill.removeFrom",
-     "label": "Remove from fill",
-     "menu": "Stroke",
-     "group": "fill",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.clearMorph",
-     "label": "Clear morph",
-     "menu": "Stroke",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fill.remove",
-     "label": "Remove fill",
-     "menu": "Stroke",
-     "group": "fill",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.blend",
-     "label": "Blend strokes…",
-     "menu": "Stroke",
-     "group": "tween",
-     "keys": {
-      "painter": "Ctrl+Alt+B",
-      "maya": "Ctrl+Alt+B"
-     },
-     "submenu": false
-    },
-    {
-     "id": "fill.tool",
-     "label": "Fill tool",
-     "menu": "Stroke",
-     "group": "fill",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "color.swap",
      "label": "Swap colours A/B",
      "menu": "Stroke",
@@ -1305,6 +1288,127 @@
      "submenu": false
     },
     {
+     "id": "shapeKeys.keyStroke",
+     "label": "Key shape",
+     "menu": "Stroke",
+     "group": "tween",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "shapeKeys.removeStroke",
+     "label": "Remove shape keys",
+     "menu": "Stroke",
+     "group": "tween",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "tween.morphTo",
+     "label": "Morph to…",
+     "menu": "Stroke",
+     "group": "tween",
+     "keys": {
+      "painter": "Ctrl+Alt+M",
+      "maya": "Ctrl+Alt+M"
+     },
+     "submenu": false
+    },
+    {
+     "id": "tween.addTarget",
+     "label": "Add morph target",
+     "menu": "Stroke",
+     "group": "tween",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "tween.clearMorph",
+     "label": "Clear morph",
+     "menu": "Stroke",
+     "group": "tween",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "tween.blend",
+     "label": "Blend strokes…",
+     "menu": "Stroke",
+     "group": "tween",
+     "keys": {
+      "painter": "Ctrl+Alt+B",
+      "maya": "Ctrl+Alt+B"
+     },
+     "submenu": false
+    },
+    {
+     "id": "fill.selection",
+     "label": "Fill selection",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "Ctrl+Shift+F",
+      "maya": "Ctrl+Shift+F"
+     },
+     "submenu": false
+    },
+    {
+     "id": "fill.addHole",
+     "label": "Add selection to fill as hole",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "Alt+H",
+      "maya": "Alt+H"
+     },
+     "submenu": false
+    },
+    {
+     "id": "fill.removeFrom",
+     "label": "Remove from fill",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fill.remove",
+     "label": "Remove fill",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fill.tool",
+     "label": "Fill tool",
+     "menu": "Stroke",
+     "group": "fill",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
      "id": "brush.sizeDown",
      "label": "Smaller brush",
      "menu": "Stroke",
@@ -1339,17 +1443,6 @@
       "draw",
       "edit"
      ],
-     "submenu": false
-    },
-    {
-     "id": "mesh.rebind",
-     "label": "Rebind selected strokes to mesh at this frame",
-     "menu": "Stroke",
-     "group": "surface",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
      "submenu": false
     },
     {
@@ -1396,45 +1489,23 @@
       "edit"
      ],
      "submenu": false
+    },
+    {
+     "id": "mesh.rebind",
+     "label": "Rebind selected strokes to mesh at this frame",
+     "menu": "Stroke",
+     "group": "surface",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
     }
    ]
   },
   {
    "name": "Animate",
    "items": [
-    {
-     "id": "audio.strokeSound",
-     "label": "Stroke sound (lines make sound)",
-     "menu": "Animate",
-     "group": "z-audio",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "animateOn.open",
-     "label": "Animate On…",
-     "menu": "Animate",
-     "group": "drawon",
-     "keys": {
-      "painter": "Ctrl+Shift+D",
-      "maya": "Ctrl+Shift+D"
-     },
-     "submenu": false
-    },
-    {
-     "id": "audio.tapMarker",
-     "label": "Tap marker (in time with playback)",
-     "menu": "Animate",
-     "group": "z-audio",
-     "keys": {
-      "painter": "Shift+M",
-      "maya": "Shift+M"
-     },
-     "submenu": false
-    },
     {
      "id": "frames.prevFrame",
      "label": "Previous frame",
@@ -1443,43 +1514,6 @@
      "keys": {
       "painter": "ArrowLeft",
       "maya": "ArrowLeft"
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.toggle",
-     "label": "Tween between drawings",
-     "menu": "Animate",
-     "group": "tween",
-     "keys": {
-      "painter": "Alt+T",
-      "maya": "Alt+T"
-     },
-     "workspaces": [
-      "draw",
-      "animate"
-     ],
-     "submenu": false
-    },
-    {
-     "id": "animateOn.clear",
-     "label": "Clear Animate On",
-     "menu": "Animate",
-     "group": "drawon",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "audio.split",
-     "label": "Split audio clips at playhead",
-     "menu": "Animate",
-     "group": "z-audio",
-     "keys": {
-      "painter": "",
-      "maya": ""
      },
      "submenu": false
     },
@@ -1495,28 +1529,6 @@
      "submenu": false
     },
     {
-     "id": "tween.keyType",
-     "label": "Tween key type",
-     "menu": "Animate",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": true
-    },
-    {
-     "id": "audio.newTrack",
-     "label": "New audio track",
-     "menu": "Animate",
-     "group": "z-audio",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "frames.prevDrawing",
      "label": "Previous drawing",
      "menu": "Animate",
@@ -1524,33 +1536,6 @@
      "keys": {
       "painter": "ArrowUp",
       "maya": "Alt+ArrowLeft"
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.cycleKey",
-     "label": "Cycle tween / shape key type",
-     "menu": "Animate",
-     "group": "tween",
-     "keys": {
-      "painter": "Alt+K",
-      "maya": "Alt+K"
-     },
-     "workspaces": [
-      "draw",
-      "animate",
-      "edit"
-     ],
-     "submenu": false
-    },
-    {
-     "id": "audio.showTab",
-     "label": "Audio timeline",
-     "menu": "Animate",
-     "group": "z-audio",
-     "keys": {
-      "painter": "",
-      "maya": ""
      },
      "submenu": false
     },
@@ -1566,17 +1551,6 @@
      "submenu": false
     },
     {
-     "id": "tween.makeKey",
-     "label": "Make key from in-between",
-     "menu": "Animate",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "frames.first",
      "label": "First frame / in mark",
      "menu": "Animate",
@@ -1584,17 +1558,6 @@
      "keys": {
       "painter": "Home",
       "maya": "Home"
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.bake",
-     "label": "Bake in-betweens to drawings",
-     "menu": "Animate",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
      },
      "submenu": false
     },
@@ -1610,28 +1573,6 @@
      "submenu": false
     },
     {
-     "id": "tween.bake2",
-     "label": "Bake in-betweens on twos",
-     "menu": "Animate",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.remove",
-     "label": "Remove tween",
-     "menu": "Animate",
-     "group": "tween",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "frames.play",
      "label": "Play forward",
      "menu": "Animate",
@@ -1640,21 +1581,6 @@
       "painter": "",
       "maya": ""
      },
-     "submenu": false
-    },
-    {
-     "id": "keys.transform",
-     "label": "Key transform",
-     "menu": "Animate",
-     "group": "keys",
-     "keys": {
-      "painter": "S",
-      "maya": "S"
-     },
-     "workspaces": [
-      "animate",
-      "edit"
-     ],
      "submenu": false
     },
     {
@@ -1669,21 +1595,6 @@
      "submenu": false
     },
     {
-     "id": "keys.position",
-     "label": "Key position",
-     "menu": "Animate",
-     "group": "keys",
-     "keys": {
-      "painter": "Shift+W",
-      "maya": "Shift+W"
-     },
-     "workspaces": [
-      "animate",
-      "edit"
-     ],
-     "submenu": false
-    },
-    {
      "id": "frames.loopMode",
      "label": "Cycle loop / ping-pong / once",
      "menu": "Animate",
@@ -1692,21 +1603,6 @@
       "painter": "",
       "maya": ""
      },
-     "submenu": false
-    },
-    {
-     "id": "keys.rotation",
-     "label": "Key rotation",
-     "menu": "Animate",
-     "group": "keys",
-     "keys": {
-      "painter": "Shift+E",
-      "maya": "Shift+E"
-     },
-     "workspaces": [
-      "animate",
-      "edit"
-     ],
      "submenu": false
     },
     {
@@ -1721,36 +1617,10 @@
      "submenu": false
     },
     {
-     "id": "keys.scale",
-     "label": "Key scale",
-     "menu": "Animate",
-     "group": "keys",
-     "keys": {
-      "painter": "Shift+R",
-      "maya": "Shift+R"
-     },
-     "workspaces": [
-      "animate",
-      "edit"
-     ],
-     "submenu": false
-    },
-    {
      "id": "frames.realtime",
      "label": "Real-time playback (drop frames)",
      "menu": "Animate",
      "group": "b-play",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "keys.autoKey",
-     "label": "Toggle auto key",
-     "menu": "Animate",
-     "group": "keys",
      "keys": {
       "painter": "",
       "maya": ""
@@ -1769,21 +1639,6 @@
      "submenu": false
     },
     {
-     "id": "shapeKeys.key",
-     "label": "Key shape",
-     "menu": "Animate",
-     "group": "keys",
-     "keys": {
-      "painter": "Alt+S",
-      "maya": "Alt+S"
-     },
-     "workspaces": [
-      "animate",
-      "edit"
-     ],
-     "submenu": false
-    },
-    {
      "id": "frames.setOut",
      "label": "Set out mark",
      "menu": "Animate",
@@ -1791,17 +1646,6 @@
      "keys": {
       "painter": "Alt+O",
       "maya": "Alt+O"
-     },
-     "submenu": false
-    },
-    {
-     "id": "shapeKeys.removeAll",
-     "label": "Remove shape keys",
-     "menu": "Animate",
-     "group": "keys",
-     "keys": {
-      "painter": "",
-      "maya": ""
      },
      "submenu": false
     },
@@ -2112,17 +1956,54 @@
       "maya": ""
      },
      "submenu": false
-    }
-   ]
-  },
-  {
-   "name": "Render",
-   "items": [
+    },
     {
-     "id": "render.workspace",
-     "label": "Render settings…",
-     "menu": "Render",
-     "group": "render",
+     "id": "tween.toggle",
+     "label": "Tween between drawings",
+     "menu": "Animate",
+     "group": "tween",
+     "keys": {
+      "painter": "Alt+T",
+      "maya": "Alt+T"
+     },
+     "workspaces": [
+      "draw",
+      "animate"
+     ],
+     "submenu": false
+    },
+    {
+     "id": "tween.keyType",
+     "label": "Tween key type",
+     "menu": "Animate",
+     "group": "tween",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": true
+    },
+    {
+     "id": "tween.cycleKey",
+     "label": "Cycle tween / shape key type",
+     "menu": "Animate",
+     "group": "tween",
+     "keys": {
+      "painter": "Alt+K",
+      "maya": "Alt+K"
+     },
+     "workspaces": [
+      "draw",
+      "animate",
+      "edit"
+     ],
+     "submenu": false
+    },
+    {
+     "id": "tween.makeKey",
+     "label": "Make key from in-between",
+     "menu": "Animate",
+     "group": "tween",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2130,10 +2011,10 @@
      "submenu": false
     },
     {
-     "id": "render.sequence",
-     "label": "Render sequence",
-     "menu": "Render",
-     "group": "render",
+     "id": "tween.bake",
+     "label": "Bake in-betweens to drawings",
+     "menu": "Animate",
+     "group": "tween",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2141,10 +2022,10 @@
      "submenu": false
     },
     {
-     "id": "render.still",
-     "label": "Render current frame",
-     "menu": "Render",
-     "group": "render",
+     "id": "tween.bake2",
+     "label": "Bake in-betweens on twos",
+     "menu": "Animate",
+     "group": "tween",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2152,10 +2033,10 @@
      "submenu": false
     },
     {
-     "id": "render.playblast",
-     "label": "Playblast (quick MP4)",
-     "menu": "Render",
-     "group": "render",
+     "id": "tween.remove",
+     "label": "Remove tween",
+     "menu": "Animate",
+     "group": "tween",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2163,10 +2044,70 @@
      "submenu": false
     },
     {
-     "id": "render.svg",
-     "label": "Export SVG of this frame",
-     "menu": "Render",
-     "group": "export",
+     "id": "keys.transform",
+     "label": "Key transform",
+     "menu": "Animate",
+     "group": "keys",
+     "keys": {
+      "painter": "S",
+      "maya": "S"
+     },
+     "workspaces": [
+      "animate",
+      "edit"
+     ],
+     "submenu": false
+    },
+    {
+     "id": "keys.position",
+     "label": "Key position",
+     "menu": "Animate",
+     "group": "keys",
+     "keys": {
+      "painter": "Shift+W",
+      "maya": "Shift+W"
+     },
+     "workspaces": [
+      "animate",
+      "edit"
+     ],
+     "submenu": false
+    },
+    {
+     "id": "keys.rotation",
+     "label": "Key rotation",
+     "menu": "Animate",
+     "group": "keys",
+     "keys": {
+      "painter": "Shift+E",
+      "maya": "Shift+E"
+     },
+     "workspaces": [
+      "animate",
+      "edit"
+     ],
+     "submenu": false
+    },
+    {
+     "id": "keys.scale",
+     "label": "Key scale",
+     "menu": "Animate",
+     "group": "keys",
+     "keys": {
+      "painter": "Shift+R",
+      "maya": "Shift+R"
+     },
+     "workspaces": [
+      "animate",
+      "edit"
+     ],
+     "submenu": false
+    },
+    {
+     "id": "keys.autoKey",
+     "label": "Toggle auto key",
+     "menu": "Animate",
+     "group": "keys",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2174,10 +2115,25 @@
      "submenu": false
     },
     {
-     "id": "render.svgImport",
-     "label": "Import SVG paths onto the surface…",
-     "menu": "Render",
-     "group": "export",
+     "id": "shapeKeys.key",
+     "label": "Key shape",
+     "menu": "Animate",
+     "group": "keys",
+     "keys": {
+      "painter": "Alt+S",
+      "maya": "Alt+S"
+     },
+     "workspaces": [
+      "animate",
+      "edit"
+     ],
+     "submenu": false
+    },
+    {
+     "id": "shapeKeys.removeAll",
+     "label": "Remove shape keys",
+     "menu": "Animate",
+     "group": "keys",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2185,10 +2141,21 @@
      "submenu": false
     },
     {
-     "id": "render.polylines",
-     "label": "Export baked polylines (JSON, all frames)",
-     "menu": "Render",
-     "group": "export",
+     "id": "animateOn.open",
+     "label": "Animate On…",
+     "menu": "Animate",
+     "group": "drawon",
+     "keys": {
+      "painter": "Ctrl+Shift+D",
+      "maya": "Ctrl+Shift+D"
+     },
+     "submenu": false
+    },
+    {
+     "id": "animateOn.clear",
+     "label": "Clear Animate On",
+     "menu": "Animate",
+     "group": "drawon",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2196,180 +2163,32 @@
      "submenu": false
     },
     {
-     "id": "render.usd",
-     "label": "Export USD (.usda)",
-     "menu": "Render",
-     "group": "export",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "bake.selection",
-     "label": "Bake selection to image",
-     "menu": "Render",
-     "group": "bake",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "render.lookPreset",
-     "label": "Export Look preset",
-     "menu": "Render",
-     "group": "presets",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "bake.drawing",
-     "label": "Bake drawing to image",
-     "menu": "Render",
-     "group": "bake",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "render.brushPreset",
-     "label": "Export brush preset",
-     "menu": "Render",
-     "group": "presets",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "bake.layer",
-     "label": "Bake layer to image",
-     "menu": "Render",
-     "group": "bake",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "render.importPreset",
-     "label": "Import preset…",
-     "menu": "Render",
-     "group": "presets",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "bake.surface",
-     "label": "Bake drawing to surface card",
-     "menu": "Render",
-     "group": "bake",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "bake.rerender",
-     "label": "Re-render bakes",
-     "menu": "Render",
-     "group": "bake",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "bake.unbake",
-     "label": "Unbake all",
-     "menu": "Render",
-     "group": "bake",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "depth.toggle",
-     "label": "Depth effects on / off",
-     "menu": "Render",
-     "group": "depth",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "depth.dof",
-     "label": "Particle focus on / off",
-     "menu": "Render",
-     "group": "depth",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "depth.saveImage",
-     "label": "Save depth image (PNG)",
-     "menu": "Render",
-     "group": "depth",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "audio.mixdown",
-     "label": "Mix audio to WAV",
-     "menu": "Render",
+     "id": "audio.strokeSound",
+     "label": "Stroke sound (lines make sound)",
+     "menu": "Animate",
      "group": "z-audio",
      "keys": {
       "painter": "",
       "maya": ""
      },
      "submenu": false
-    }
-   ]
-  },
-  {
-   "name": "Help",
-   "items": [
+    },
     {
-     "id": "help.open",
-     "label": "Help",
-     "menu": "Help",
-     "group": "docs",
+     "id": "audio.tapMarker",
+     "label": "Tap marker (in time with playback)",
+     "menu": "Animate",
+     "group": "z-audio",
      "keys": {
-      "painter": "F1",
-      "maya": "F1"
+      "painter": "Shift+M",
+      "maya": "Shift+M"
      },
      "submenu": false
     },
     {
-     "id": "help.download",
-     "label": "Download all help (one file for an AI assistant)",
-     "menu": "Help",
-     "group": "docs",
+     "id": "audio.split",
+     "label": "Split audio clips at playhead",
+     "menu": "Animate",
+     "group": "z-audio",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2377,10 +2196,10 @@
      "submenu": false
     },
     {
-     "id": "help.copy",
-     "label": "Copy all help to clipboard",
-     "menu": "Help",
-     "group": "docs",
+     "id": "audio.newTrack",
+     "label": "New audio track",
+     "menu": "Animate",
+     "group": "z-audio",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2388,61 +2207,10 @@
      "submenu": false
     },
     {
-     "id": "help.copyPrompt",
-     "label": "Copy AI helper prompt",
-     "menu": "Help",
-     "group": "docs",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "help.folder",
-     "label": "Open help folder location",
-     "menu": "Help",
-     "group": "docs",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "help.demo",
-     "label": "Add demo strokes",
-     "menu": "Help",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "help.shortcuts",
-     "label": "Navigation help",
-     "menu": "Help",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "tween.sampleBall",
-     "label": "Bouncing ball tween",
-     "menu": "Help",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "help.about",
-     "label": "About Particle Drawing",
-     "menu": "Help",
+     "id": "audio.showTab",
+     "label": "Audio timeline",
+     "menu": "Animate",
+     "group": "z-audio",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2466,76 +2234,10 @@
      "submenu": false
     },
     {
-     "id": "echo.add",
-     "label": "Add echo to selected strokes",
-     "menu": "Forces",
-     "group": "echo",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fluid.addPlane",
-     "label": "Add fluid to plane",
-     "menu": "Forces",
-     "group": "fluid",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "forces.add.field",
      "label": "Add Vector field",
      "menu": "Forces",
      "group": "add",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "forces.newField",
-     "label": "New vector field",
-     "menu": "Forces",
-     "group": "fields",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "forces.tool",
-     "label": "Force tool",
-     "menu": "Forces",
-     "group": "tools",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "echo.bake",
-     "label": "Bake echoes to strokes",
-     "menu": "Forces",
-     "group": "echo",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fluid.addSelection",
-     "label": "Add fluid around selection",
-     "menu": "Forces",
-     "group": "fluid",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2554,43 +2256,10 @@
      "submenu": false
     },
     {
-     "id": "forces.fieldPaint",
-     "label": "Paint vector field",
-     "menu": "Forces",
-     "group": "tools",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fluid.markEmitter",
-     "label": "Mark as fluid emitter",
-     "menu": "Forces",
-     "group": "fluid",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "forces.add.noise",
      "label": "Add Noise",
      "menu": "Forces",
      "group": "add",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fluid.markWall",
-     "label": "Mark as fluid wall",
-     "menu": "Forces",
-     "group": "fluid",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2609,32 +2278,10 @@
      "submenu": false
     },
     {
-     "id": "fluid.unmark",
-     "label": "Clear fluid marking",
-     "menu": "Forces",
-     "group": "fluid",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "forces.add.cymatics",
      "label": "Add Cymatics plate",
      "menu": "Forces",
      "group": "add",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fluid.run",
-     "label": "Run fluid sim",
-     "menu": "Forces",
-     "group": "fluid",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2653,32 +2300,10 @@
      "submenu": false
     },
     {
-     "id": "fluid.cancel",
-     "label": "Cancel fluid sim",
-     "menu": "Forces",
-     "group": "fluid",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
      "id": "forces.add.torus",
      "label": "Add Torus",
      "menu": "Forces",
      "group": "more",
-     "keys": {
-      "painter": "",
-      "maya": ""
-     },
-     "submenu": false
-    },
-    {
-     "id": "fluid.clear",
-     "label": "Clear fluid sim",
-     "menu": "Forces",
-     "group": "fluid",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2838,72 +2463,12 @@
       "maya": ""
      },
      "submenu": false
-    }
-   ]
-  },
-  {
-   "name": "Select",
-   "items": [
-    {
-     "id": "points.toggleLevel",
-     "label": "Toggle stroke / point level",
-     "menu": "Select",
-     "group": "level",
-     "keys": {
-      "painter": "F8",
-      "maya": "F8"
-     },
-     "submenu": false
     },
     {
-     "id": "points.selectAll",
-     "label": "Select all points",
-     "menu": "Select",
-     "group": "points",
-     "keys": {
-      "painter": "Ctrl+Shift+A",
-      "maya": "Ctrl+Shift+A"
-     },
-     "submenu": false
-    },
-    {
-     "id": "points.grow",
-     "label": "Grow point selection",
-     "menu": "Select",
-     "group": "points",
-     "keys": {
-      "painter": "Ctrl+=",
-      "maya": "Ctrl+="
-     },
-     "submenu": false
-    },
-    {
-     "id": "points.shrink",
-     "label": "Shrink point selection",
-     "menu": "Select",
-     "group": "points",
-     "keys": {
-      "painter": "Ctrl+-",
-      "maya": "Ctrl+-"
-     },
-     "submenu": false
-    },
-    {
-     "id": "points.invert",
-     "label": "Invert point selection",
-     "menu": "Select",
-     "group": "points",
-     "keys": {
-      "painter": "Ctrl+I",
-      "maya": "Ctrl+I"
-     },
-     "submenu": false
-    },
-    {
-     "id": "points.nth",
-     "label": "Select every 2nd point",
-     "menu": "Select",
-     "group": "points",
+     "id": "forces.tool",
+     "label": "Force tool",
+     "menu": "Forces",
+     "group": "tools",
      "keys": {
       "painter": "",
       "maya": ""
@@ -2911,35 +2476,134 @@
      "submenu": false
     },
     {
-     "id": "points.soft",
-     "label": "Soft selection on / off",
-     "menu": "Select",
-     "group": "soft",
+     "id": "forces.fieldPaint",
+     "label": "Paint vector field",
+     "menu": "Forces",
+     "group": "tools",
      "keys": {
-      "painter": "Shift+B",
-      "maya": "Shift+B"
+      "painter": "",
+      "maya": ""
      },
      "submenu": false
     },
     {
-     "id": "outliner.group",
-     "label": "Group selection",
-     "menu": "Select",
-     "group": "organise",
+     "id": "forces.newField",
+     "label": "New vector field",
+     "menu": "Forces",
+     "group": "fields",
      "keys": {
-      "painter": "Ctrl+Shift+G",
-      "maya": "Ctrl+Shift+G"
+      "painter": "",
+      "maya": ""
      },
      "submenu": false
     },
     {
-     "id": "outliner.isolate",
-     "label": "Isolate selection / show all",
-     "menu": "Select",
-     "group": "organise",
+     "id": "echo.add",
+     "label": "Add echo to selected strokes",
+     "menu": "Forces",
+     "group": "echo",
      "keys": {
-      "painter": "Shift+I",
-      "maya": "Shift+I"
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "echo.bake",
+     "label": "Bake echoes to strokes",
+     "menu": "Forces",
+     "group": "echo",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.addPlane",
+     "label": "Add fluid to plane",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.addSelection",
+     "label": "Add fluid around selection",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.markEmitter",
+     "label": "Mark as fluid emitter",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.markWall",
+     "label": "Mark as fluid wall",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.unmark",
+     "label": "Clear fluid marking",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.run",
+     "label": "Run fluid sim",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.cancel",
+     "label": "Cancel fluid sim",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "fluid.clear",
+     "label": "Clear fluid sim",
+     "menu": "Forces",
+     "group": "fluid",
+     "keys": {
+      "painter": "",
+      "maya": ""
      },
      "submenu": false
     }
@@ -3129,6 +2793,490 @@
      "label": "Bake rig to keys (render camera)",
      "menu": "Scene",
      "group": "s-rig",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    }
+   ]
+  },
+  {
+   "name": "Comp",
+   "items": [
+    {
+     "id": "comps.new",
+     "label": "New comp",
+     "menu": "Comp",
+     "group": "a-comp",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.duplicate",
+     "label": "Duplicate comp",
+     "menu": "Comp",
+     "group": "a-comp",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.setMain",
+     "label": "Set open comp as main",
+     "menu": "Comp",
+     "group": "a-comp",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.openClip",
+     "label": "Open selected clip's comp",
+     "menu": "Comp",
+     "group": "b-nav",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.openPicked",
+     "label": "Open comp picked in the Comps panel",
+     "menu": "Comp",
+     "group": "b-nav",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.back",
+     "label": "Back to parent comp",
+     "menu": "Comp",
+     "group": "b-nav",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.addToTimeline",
+     "label": "Add picked comp to timeline",
+     "menu": "Comp",
+     "group": "c-place",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.precompose",
+     "label": "Precompose selected layers…",
+     "menu": "Comp",
+     "group": "c-place",
+     "keys": {
+      "painter": "Ctrl+Shift+C",
+      "maya": "Ctrl+Shift+C"
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.splitClips",
+     "label": "Split clips at playhead",
+     "menu": "Comp",
+     "group": "d-clip",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.duplicateClips",
+     "label": "Duplicate clips",
+     "menu": "Comp",
+     "group": "d-clip",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.copyClips",
+     "label": "Copy clips",
+     "menu": "Comp",
+     "group": "d-clip",
+     "keys": {
+      "painter": "Ctrl+C",
+      "maya": "Ctrl+C"
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.cutClips",
+     "label": "Cut clips",
+     "menu": "Comp",
+     "group": "d-clip",
+     "keys": {
+      "painter": "Ctrl+X",
+      "maya": "Ctrl+X"
+     },
+     "submenu": false
+    },
+    {
+     "id": "comps.pasteClips",
+     "label": "Paste clips at playhead",
+     "menu": "Comp",
+     "group": "d-clip",
+     "keys": {
+      "painter": "Ctrl+V",
+      "maya": "Ctrl+V"
+     },
+     "submenu": false
+    }
+   ]
+  },
+  {
+   "name": "Render",
+   "items": [
+    {
+     "id": "render.workspace",
+     "label": "Render settings…",
+     "menu": "Render",
+     "group": "render",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.sequence",
+     "label": "Render sequence",
+     "menu": "Render",
+     "group": "render",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.still",
+     "label": "Render current frame",
+     "menu": "Render",
+     "group": "render",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.playblast",
+     "label": "Playblast (quick MP4)",
+     "menu": "Render",
+     "group": "render",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.svg",
+     "label": "Export SVG of this frame",
+     "menu": "Render",
+     "group": "export",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.svgImport",
+     "label": "Import SVG paths onto the surface…",
+     "menu": "Render",
+     "group": "export",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.polylines",
+     "label": "Export baked polylines (JSON, all frames)",
+     "menu": "Render",
+     "group": "export",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.usd",
+     "label": "Export USD (.usda)",
+     "menu": "Render",
+     "group": "export",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "bake.selection",
+     "label": "Bake selection to image",
+     "menu": "Render",
+     "group": "bake",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "bake.drawing",
+     "label": "Bake drawing to image",
+     "menu": "Render",
+     "group": "bake",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "bake.layer",
+     "label": "Bake layer to image",
+     "menu": "Render",
+     "group": "bake",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "bake.surface",
+     "label": "Bake drawing to surface card",
+     "menu": "Render",
+     "group": "bake",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "bake.rerender",
+     "label": "Re-render bakes",
+     "menu": "Render",
+     "group": "bake",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "bake.unbake",
+     "label": "Unbake all",
+     "menu": "Render",
+     "group": "bake",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.lookPreset",
+     "label": "Export Look preset",
+     "menu": "Render",
+     "group": "presets",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.brushPreset",
+     "label": "Export brush preset",
+     "menu": "Render",
+     "group": "presets",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "render.importPreset",
+     "label": "Import preset…",
+     "menu": "Render",
+     "group": "presets",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "depth.toggle",
+     "label": "Depth effects on / off",
+     "menu": "Render",
+     "group": "depth",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "depth.dof",
+     "label": "Particle focus on / off",
+     "menu": "Render",
+     "group": "depth",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "depth.saveImage",
+     "label": "Save depth image (PNG)",
+     "menu": "Render",
+     "group": "depth",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "audio.mixdown",
+     "label": "Mix audio to WAV",
+     "menu": "Render",
+     "group": "z-audio",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    }
+   ]
+  },
+  {
+   "name": "Help",
+   "items": [
+    {
+     "id": "help.open",
+     "label": "Help",
+     "menu": "Help",
+     "group": "docs",
+     "keys": {
+      "painter": "F1",
+      "maya": "F1"
+     },
+     "submenu": false
+    },
+    {
+     "id": "help.download",
+     "label": "Download all help (one file for an AI assistant)",
+     "menu": "Help",
+     "group": "docs",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "help.copy",
+     "label": "Copy all help to clipboard",
+     "menu": "Help",
+     "group": "docs",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "help.copyPrompt",
+     "label": "Copy AI helper prompt",
+     "menu": "Help",
+     "group": "docs",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "help.folder",
+     "label": "Open help folder location",
+     "menu": "Help",
+     "group": "docs",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "help.demo",
+     "label": "Add demo strokes",
+     "menu": "Help",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "help.shortcuts",
+     "label": "Navigation help",
+     "menu": "Help",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "tween.sampleBall",
+     "label": "Bouncing ball tween",
+     "menu": "Help",
+     "keys": {
+      "painter": "",
+      "maya": ""
+     },
+     "submenu": false
+    },
+    {
+     "id": "help.about",
+     "label": "About Particle Drawing",
+     "menu": "Help",
      "keys": {
       "painter": "",
       "maya": ""
@@ -3517,6 +3665,10 @@
      "label": "Import preset…"
     },
     {
+     "label": "Comp",
+     "tooltip": "Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)"
+    },
+    {
      "label": "Frames"
     },
     {
@@ -3597,6 +3749,8 @@
     }
    ],
    "strings": [
+    "\" (its own size, frames and camera), not the comp open in the viewport.",
+    "\" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there",
     "\" is locked",
     "\" loaded",
     "#2196f3",
@@ -3636,6 +3790,7 @@
     "/frame ·",
     "/frame · $",
     "1",
+    "1 ? (",
     "1 ? ` ($",
     "100%",
     "1px solid var(--pd-border)",
@@ -3679,6 +3834,8 @@
     "Clear finished",
     "Clear in/out",
     "Codec",
+    "Comp",
+    "Comp layers do not merge: their clips are not drawings (precompose the layers instead)",
     "Current frame",
     "Custom",
     "Defaults",
@@ -3736,6 +3893,7 @@
     "Layer \"",
     "Local helper: frames are written to <project>/renders/<name>/, video with ffmpeg",
     "Look for the helper again",
+    "Main comp (",
     "Max",
     "Merge layer down",
     "Motion blur",
@@ -3758,6 +3916,7 @@
     "No surface or layer to import onto",
     "Not saved yet (autosave keeps a browser copy).",
     "On",
+    "Open comp (",
     "Out mark follows the end",
     "Output",
     "Output folder / job name ('' = project name)",
@@ -3766,6 +3925,7 @@
     "Partial",
     "Passes",
     "Paste cells",
+    "Paste cells onto a drawing layer",
     "Pause",
     "Per layer",
     "Percent",
@@ -3787,6 +3947,7 @@
     "Render current frame",
     "Render only the current frame",
     "Render only the current frame with these settings (a quick check)",
+    "Renders \"",
     "Renders at N× and averages down (anti-aliasing)",
     "Reorder layers",
     "Resolution",
@@ -3814,6 +3975,7 @@
     "Supersampling",
     "Template",
     "The active layer is locked",
+    "The comp this job renders was deleted",
     "The project has no fields",
     "This browser cannot write to folders.",
     "This browser saves by download.",
@@ -3823,6 +3985,7 @@
     "Video",
     "Video only",
     "WebP",
+    "Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)",
     "Width / height",
     "Zip",
     "Zip: frames are collected and downloaded as one .zip at the end",
@@ -3886,6 +4049,7 @@
     "looks",
     "m",
     "m $",
+    "main",
     "markers",
     "max",
     "maxTex ? ` — tiled (GPU limit $",
@@ -3901,6 +4065,7 @@
     "object",
     "off",
     "on",
+    "open",
     "path(s) from",
     "paused",
     "per frame ·",
@@ -3944,6 +4109,7 @@
     "zip",
     "zip download",
     "zustand",
+    "{comps.find((c) => c.id === renderComp)?.name}",
     "}.polylines.",
     "· Final quality ×",
     "· density ×",
@@ -3986,6 +4152,10 @@
      "label": "Import preset…"
     },
     {
+     "label": "Comp",
+     "tooltip": "Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)"
+    },
+    {
      "label": "Frames"
     },
     {
@@ -4066,6 +4236,8 @@
     }
    ],
    "strings": [
+    "\" (its own size, frames and camera), not the comp open in the viewport.",
+    "\" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there",
     "\" is locked",
     "\" loaded",
     "#2196f3",
@@ -4105,6 +4277,7 @@
     "/frame ·",
     "/frame · $",
     "1",
+    "1 ? (",
     "1 ? ` ($",
     "100%",
     "1px solid var(--pd-border)",
@@ -4148,6 +4321,8 @@
     "Clear finished",
     "Clear in/out",
     "Codec",
+    "Comp",
+    "Comp layers do not merge: their clips are not drawings (precompose the layers instead)",
     "Current frame",
     "Custom",
     "Defaults",
@@ -4205,6 +4380,7 @@
     "Layer \"",
     "Local helper: frames are written to <project>/renders/<name>/, video with ffmpeg",
     "Look for the helper again",
+    "Main comp (",
     "Max",
     "Merge layer down",
     "Motion blur",
@@ -4227,6 +4403,7 @@
     "No surface or layer to import onto",
     "Not saved yet (autosave keeps a browser copy).",
     "On",
+    "Open comp (",
     "Out mark follows the end",
     "Output",
     "Output folder / job name ('' = project name)",
@@ -4235,6 +4412,7 @@
     "Partial",
     "Passes",
     "Paste cells",
+    "Paste cells onto a drawing layer",
     "Pause",
     "Per layer",
     "Percent",
@@ -4256,6 +4434,7 @@
     "Render current frame",
     "Render only the current frame",
     "Render only the current frame with these settings (a quick check)",
+    "Renders \"",
     "Renders at N× and averages down (anti-aliasing)",
     "Reorder layers",
     "Resolution",
@@ -4283,6 +4462,7 @@
     "Supersampling",
     "Template",
     "The active layer is locked",
+    "The comp this job renders was deleted",
     "The project has no fields",
     "This browser cannot write to folders.",
     "This browser saves by download.",
@@ -4292,6 +4472,7 @@
     "Video",
     "Video only",
     "WebP",
+    "Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)",
     "Width / height",
     "Zip",
     "Zip: frames are collected and downloaded as one .zip at the end",
@@ -4355,6 +4536,7 @@
     "looks",
     "m",
     "m $",
+    "main",
     "markers",
     "max",
     "maxTex ? ` — tiled (GPU limit $",
@@ -4370,6 +4552,7 @@
     "object",
     "off",
     "on",
+    "open",
     "path(s) from",
     "paused",
     "per frame ·",
@@ -4413,6 +4596,7 @@
     "zip",
     "zip download",
     "zustand",
+    "{comps.find((c) => c.id === renderComp)?.name}",
     "}.polylines.",
     "· Final quality ×",
     "· density ×",
@@ -4957,6 +5141,9 @@
    "sources": [
     "src/editor/panels/frames.panel.tsx",
     "src/editor/frames/TimelinePanel.tsx",
+    "src/editor/comps/CompBar.tsx",
+    "src/editor/comps/ops.ts",
+    "src/editor/comps/state.ts",
     "src/editor/audio/AudioTimeline.tsx",
     "src/editor/keys/keying.ts",
     "src/editor/keys/KeyButton.tsx",
@@ -4969,6 +5156,7 @@
     "src/editor/audio/audioState.ts",
     "src/editor/audio/ops.ts",
     "src/editor/audio/setup.ts",
+    "src/editor/shell/tip.ts",
     "src/editor/keys/CurveView.tsx",
     "src/editor/keys/curveData.ts",
     "src/editor/keys/keyActions.ts",
@@ -4984,6 +5172,12 @@
     "src/editor/frames/timeline.ts",
     "src/editor/frames/EffectsLanes.tsx",
     "src/editor/frames/extensions.ts",
+    "src/editor/comps/ClipMenu.tsx",
+    "src/editor/comps/clipLanes.ts",
+    "src/editor/comps/CompsList.tsx",
+    "src/editor/comps/lanes.ts",
+    "src/editor/comps/clipDrag.ts",
+    "src/editor/frames/clipContext.ts",
     "src/editor/frames/RangeBar.tsx"
    ],
    "controls": [
@@ -5000,8 +5194,7 @@
      "tooltip": "Delete the selected clips (Delete)"
     },
     {
-     "label": "Tap ◆",
-     "tooltip": "Drop a marker at the playhead (Shift+M): tap in time with playback"
+     "label": "Tap ◆"
     },
     {
      "label": "Delete",
@@ -5012,16 +5205,13 @@
      "tooltip": "Frame all (Home)"
     },
     {
-     "label": "New",
-     "tooltip": "New drawing (Alt+N)"
+     "label": "New"
     },
     {
-     "label": "Dup",
-     "tooltip": "Duplicate drawing (Alt+D)"
+     "label": "Dup"
     },
     {
-     "label": "Blank",
-     "tooltip": "Blank frame (Alt+B)"
+     "label": "Blank"
     },
     {
      "label": "Dup",
@@ -5032,14 +5222,62 @@
      "tooltip": "Merge layer down"
     },
     {
+     "label": "Paste clips here"
+    },
+    {
+     "label": "Open comp"
+    },
+    {
+     "label": "Copy"
+    },
+    {
+     "label": "Cut"
+    },
+    {
+     "label": "Paste at playhead"
+    },
+    {
+     "label": "Reverse"
+    },
+    {
+     "label": "Speed…"
+    },
+    {
+     "label": "Time remap",
+     "tooltip": "Key the comp frame shown at each frame (Comp time in the Inspector)"
+    },
+    {
+     "label": "In this scene",
+     "tooltip": "The comp's strokes join this comp's 3D scene and camera"
+    },
+    {
+     "label": "Rendered separately",
+     "tooltip": "The comp is rendered through its own camera and placed here as a picture"
+    },
+    {
      "label": "Fit",
      "tooltip": "Show the whole project (double-click the bar does the same)"
     }
    ],
    "strings": [
+    "\" (double-click the clip to open it)",
+    "\" already contains \"",
+    "\" already contains \"$",
+    "\" at frame",
+    "\" at frame $",
+    "\" here",
+    "\" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there",
     "\" is locked",
+    "\" is not placed anywhere yet.",
+    "\" is the comp you are in: a comp cannot hold itself",
+    "\" is used by",
+    "\" is used by $",
+    "\": it contains it.",
+    "\": placing it here would loop forever",
     "#000",
+    "#101114",
     "#111",
+    "#16181c",
     "#1d1d20",
     "#1d1f23",
     "#202227",
@@ -5092,13 +5330,19 @@
     "#ff9f5a",
     "#ffd060",
     "#fff",
+    "#ffffff",
     "') as Partial",
     "(all)",
     "(dir",
+    "(drag a comp from the Comps panel onto it; double-click a clip to open its comp)",
     "(frame",
     "(frame $",
+    "(in",
+    "(in $",
     "), [signal]:",
     "). Right-click: drivers",
+    ").\\nDelete the comp and those clips? Undo brings them back.",
+    ").comp ?? '')?.name || id}",
     ").join(',')}",
     "): Float32Array",
     "): GraphCurve[]",
@@ -5115,16 +5359,24 @@
     "+Layer",
     ", `Clip $",
     ", `hold:$",
+    ", `srcIn:$",
     ", comp: Map",
     ", dt: number): void",
     ", f: (s:",
     ", label: string): void",
     ", label: string, phase?: 'start' | 'change' | 'end' | 'commit'): void",
     ", opt:",
+    ", playhead: number): number[]",
     ", ripple: boolean): void",
+    ", x: number, hit: ClipHit): ClipDrag",
     "../../core/tween/shapeKeys",
     "../../curves/tweenTiming",
     "../audio/AudioTimeline",
+    "../comps/ClipMenu",
+    "../comps/CompBar",
+    "../comps/CompsList",
+    "../comps/clipDrag",
+    "../comps/clipLanes",
     "../drivers/DriverMenu",
     "../frames/TimelinePanel",
     "../frames/framesState",
@@ -5136,10 +5388,13 @@
     "../state/editorStore",
     "../viewport3d/sceneCache",
     "../widgets/NumberField",
+    "../widgets/PropertyList",
     "./EffectsLanes",
     "./FramesPanel",
+    "./PrecomposeDialog",
     "./RangeBar",
     "./audioState",
+    "./clipContext",
     "./curveData",
     "./effectsLanes.css",
     "./framesState",
@@ -5152,10 +5407,13 @@
     "./timeZoom",
     "./timelineCommand",
     "0",
+    "0 4px",
     "0 ? i - 1 : undefined, v1: i, v2: i + 1, v3: i + 2",
     "0 ? keys[i - 1].t : undefined, t1: k1.t, t2: k2.t, t3: i + 2",
     "0)",
     "1",
+    "1 ? ` ($",
+    "1 ? `$",
     "100%",
     "10px system-ui, sans-serif",
     "1e-6)",
@@ -5164,19 +5422,28 @@
     "1s",
     "2))",
     "2d",
+    "2px 0 6px",
     "2s",
     "3s",
     "40)",
+    "4px 0",
+    "6)",
     "60)",
     "A",
+    "A new empty comp with the open comp's size and length",
     "A project keeps at least one layer",
     "A shape key has no value: move it in time, change its type",
     "Add",
+    "Add \"",
     "Add a key at the playhead on every shown curve",
     "Add a marker here (double-click the ruler too). Shift-click: remove marker here",
+    "Add comp here",
+    "Add comp to timeline",
     "Add marker",
     "Add noise",
     "Add noise (amplitude)",
+    "Add to timeline",
+    "Added \"",
     "Adds to the held drawing",
     "After last drawing",
     "After the last key",
@@ -5185,6 +5452,7 @@
     "All",
     "All layers",
     "Amount for curve tools",
+    "Animate On setups stay here (re-run Animate On inside the comp).",
     "Animated, between keys: click to key the current value",
     "Animation curves of the selected keys / properties",
     "ArrowLeft",
@@ -5199,6 +5467,7 @@
     "Auto key also keys properties that are not animated yet",
     "Auto key: changing an animated property sets a key",
     "Back steps (on / opacity %, double-click resets)",
+    "Back to the parent comp, at the frame where this clip shows",
     "Backspace",
     "Bake every frame",
     "Bake keys",
@@ -5211,9 +5480,10 @@
     "Behind",
     "Blank",
     "Blank frame",
-    "Blank frame (Alt+B)",
     "Blend:",
     "Buffer: snapshot the shown curves",
+    "Can't add it:",
+    "Can't show it:",
     "Change hold",
     "Changed but not keyed: click to key, or change frame to discard",
     "Clear in/out",
@@ -5221,14 +5491,30 @@
     "Click: select all keys on this row",
     "Click: select this effect (Inspector, its keys)",
     "Clip",
+    "Clip comp",
+    "Clip in the scene",
+    "Clip loop",
+    "Clip source in",
+    "Clip speed",
+    "Clip speed in % (100 = normal, 200 = twice as fast, 50 = half; a negative value plays it the other way)",
+    "Clip:",
     "Colour tag (click to change)",
+    "Comp layer:",
+    "Comp layers do not merge: their clips are not drawings (precompose the layers instead)",
+    "Comps",
     "Copy",
     "Copy (Ctrl+C)",
+    "Copy the picked comp (everything inside gets new ids)",
+    "Ctrl+C",
+    "Ctrl+D",
+    "Ctrl+V",
+    "Ctrl+X",
     "Current frame. Click: frames / seconds+frames / timecode",
     "Current layer",
     "Curve tools (amount from the field on the right)",
     "Curves",
     "Custom",
+    "Cut",
     "Del",
     "Delete",
     "Delete audio track",
@@ -5238,26 +5524,29 @@
     "Delete keys",
     "Delete keys (Delete)",
     "Delete layer",
+    "Delete the picked comp (asks first when clips use it)",
     "Delete the selected clips (Delete)",
     "Delete track",
     "Disable effect",
     "Disabled at this frame (click: enable)",
     "Dope sheet",
+    "Drag a comp onto the timeline to place it. Double-click a clip there to open its comp.",
     "Drag this onto a property label to drive it from the signal",
     "Drag to change, click to type, double-click to reset",
     "Drag: move the end of the visible range (zoom)",
     "Drag: move the start of the visible range (zoom)",
+    "Draw it",
     "Draw on a held frame",
     "Draw on an empty frame",
     "Drawing",
     "Drawings (skip holds)",
-    "Drop a marker at the playhead (Shift+M): tap in time with playback",
+    "Drop a marker at the playhead: tap in time with playback",
     "Drop sound files here or use ♪+. Click a clip to edit it.",
     "Drop sound files: onto a track to add clips, below the tracks for a new track",
     "Dup",
+    "Duplicate",
     "Duplicate clip",
     "Duplicate drawing",
-    "Duplicate drawing (Alt+D)",
     "Duplicate keys",
     "Duplicate layer",
     "Duplicate the selected clips (Ctrl+D)",
@@ -5281,16 +5570,17 @@
     "Fade out",
     "Falloff (all steps)",
     "Fewer ahead",
-    "Fewer back (Alt+-)",
+    "Fewer back",
     "Files",
     "Filter properties",
-    "First frame / in mark (Home)",
+    "First frame / in mark",
     "First step",
     "Fit",
     "Fit persistent layers",
     "Flat",
     "Fluid",
     "Force",
+    "Forces attached to these layers or their strokes stay here.",
     "Forces, fluids and feedback trails: where each one is active",
     "Frame all (A)",
     "Frame all (Home)",
@@ -5298,32 +5588,37 @@
     "Frame rate",
     "Frames",
     "Frames per object",
+    "Freeze frame",
+    "Freeze frame here",
     "Gain",
     "Ghosts",
     "Hide objects that have no keys",
     "Hold",
     "Hold longer",
-    "Hold longer (Alt+Shift+Right)",
     "Hold shorter",
-    "Hold shorter (Alt+Shift+Left)",
+    "Hold the comp frame shown at the playhead for the whole clip",
+    "Hold the last frame",
     "Home",
     "Import a sound as a new track (WAV, MP3, OGG); or drop files onto the timeline",
     "Import audio",
     "Import audio (WAV, MP3, OGG)",
     "In front",
     "In mark",
+    "In this scene",
     "Insert key",
     "In–Out",
+    "It can't go into \"",
     "Keep the selected objects in the dope sheet",
     "Key",
     "Key all",
     "Key on this frame (Shift-click removes it)",
     "Key shown curves",
+    "Key the comp frame shown at each frame (Comp time in the Inspector)",
     "Key volume",
     "Keyed",
     "Keys of the selection (and pinned objects)",
     "L",
-    "Last frame / out mark (End)",
+    "Last frame / out mark",
     "Last step",
     "Layer",
     "Layer \"",
@@ -5336,6 +5631,7 @@
     "Layers",
     "Layers with onion on",
     "Layers, drawings, holds, onion skin, audio",
+    "Length of this comp's timeline",
     "Linear",
     "Lock",
     "Lock layer",
@@ -5343,35 +5639,40 @@
     "Loop",
     "Loop mode",
     "M",
+    "Main comp: what \"render main comp\" and Forge use",
     "Marker note",
     "Merge",
     "Merge layer down",
     "More ahead",
-    "More back (Alt+=)",
+    "More back",
     "Move cells",
+    "Move clip",
     "Move effect range",
     "Move keys",
+    "Move the selected layers into a new comp",
     "Multiply",
     "Mute",
     "Mute audio",
     "New",
     "New audio track",
     "New drawing",
-    "New drawing (Alt+N)",
     "New drawing, 1 frame (TVPaint)",
     "New drawing, held to the next",
     "New empty audio track",
     "New layer",
     "New persistent layer",
     "New persistent layer (one drawing for the whole project, for keyed strokes)",
-    "Next drawing (Alt+Right)",
-    "Next frame (Right)",
+    "Next drawing",
+    "Next frame",
     "No forces, fluids or trails",
     "No layer below to merge into",
+    "No room for the clip there",
+    "No such clip",
     "Norm",
     "Normal",
     "Normalised view: every curve scaled to 0..1",
     "Not animated: click to set a key",
+    "Nothing",
     "Nudge keys",
     "Offset (amount)",
     "Offset the selected keys of each object by N frames, in selection order",
@@ -5384,17 +5685,26 @@
     "Onion",
     "Onion skin",
     "Onion skin on this layer (scope: layers with onion on)",
-    "Onion skin on/off (O)",
+    "Onion skin on/off",
     "Onion skin settings",
     "Only keyed",
     "Only selected",
     "Opacity % (empty = from the falloff curve)",
+    "Open",
+    "Open another comp first",
+    "Open comp",
+    "Open comp:",
     "Out mark",
     "Out mark follows the end",
+    "Past the end of the comp",
     "Paste",
     "Paste and replace range",
+    "Paste at playhead",
     "Paste at playhead (Ctrl+V)",
     "Paste cells",
+    "Paste cells onto a drawing layer",
+    "Paste clips",
+    "Paste clips here",
     "Paste keys",
     "Paste keys (replace)",
     "Paste keys reversed",
@@ -5402,29 +5712,40 @@
     "Paste reversed",
     "Paste…",
     "Persistent layer: one drawing for the whole project",
+    "Pick a comp in the Comps panel first",
     "Pin",
     "Ping-pong",
+    "Place the picked comp in the open comp at the playhead (or drag it onto the timeline)",
     "Plain line",
-    "Play / pause (Alt+P)",
-    "Play backwards (Alt+Shift+P)",
+    "Play / pause",
+    "Play backwards",
+    "Play clip forwards",
     "Play only between the in and out marks",
     "Playhead",
     "Position",
-    "Previous drawing (Alt+Left)",
-    "Previous frame (Left)",
+    "Precomposed into \"",
+    "Precompose…",
+    "Previous drawing",
+    "Previous frame",
     "Project",
     "Properties",
+    "Put the playhead inside a clip to split it",
     "RT",
     "Real time (drops frames, plays sound). Off: every frame",
     "Release (frames)",
     "Remove audio layer",
     "Remove key",
     "Remove marker",
+    "Rename",
     "Rename audio track",
     "Rename layer",
+    "Render clip separately",
+    "Rendered separately",
     "Reorder layers",
     "Retime x",
+    "Reverse",
     "Reverse cells",
+    "Reverse clip",
     "Ripple",
     "Ripple: moving or scaling keys pushes later keys along",
     "Rotation",
@@ -5437,13 +5758,16 @@
     "Scope",
     "Screen",
     "Select or pin objects",
+    "Selection sets are not carried over.",
+    "Set as main",
+    "Set as main comp",
     "Set in mark",
-    "Set in mark here (Alt+I)",
+    "Set in mark here",
     "Set key",
     "Set key frame",
     "Set key value",
     "Set out mark",
-    "Set out mark here (Alt+O)",
+    "Set out mark here",
     "Shape",
     "Shape key type (mixed)",
     "Shape key type:",
@@ -5453,6 +5777,7 @@
     "Show the whole project (double-click the bar does the same)",
     "Simplify",
     "Simplify (tolerance)",
+    "Skipped",
     "Smooth",
     "Snap",
     "Snap clip edges to frames, markers, other clips and the playhead",
@@ -5460,9 +5785,13 @@
     "Snapshot",
     "Solo",
     "Solo audio",
+    "Some fills and their outlines end up in different comps.",
     "Speed",
+    "Speed must be a number other than 0",
     "Speed overlay (slope)",
+    "Speed…",
     "Split",
+    "Split at playhead",
     "Split at the playhead (S)",
     "Split clip",
     "Stagger",
@@ -5472,6 +5801,7 @@
     "Step by",
     "Steps ahead",
     "Steps back",
+    "Stretch clip",
     "Stroke",
     "Style",
     "Summary",
@@ -5482,7 +5812,15 @@
     "Tangents:",
     "Tangent…",
     "Tap ◆",
+    "The comp is rendered through its own camera and placed here as a picture",
+    "The comp's strokes join this comp's 3D scene and camera",
+    "The layers are not next to each other: the layers between them will end up above or below the new comp.",
+    "This comp cannot be deleted",
     "Threshold (0..1)",
+    "Time",
+    "Time remap",
+    "Time remap off",
+    "Time remap on",
     "Timeline",
     "Tint amount",
     "Tint back / ahead",
@@ -5492,8 +5830,11 @@
     "Track volume (keyable: the ◇ button keys it)",
     "Trails",
     "Trails off",
+    "Trim clip",
     "Trim effect",
     "Type of the selected shape keys (Smooth, Linear, Flat, Hold, Custom), as in the Edit panel's Shape keys section",
+    "Unfreeze",
+    "Unfreeze clip",
     "Unpin",
     "Unpin all",
     "V",
@@ -5505,12 +5846,30 @@
     "W",
     "X",
     "Y",
+    "You opened this comp from a clip: go back to where that clip shows",
     "Z",
     "[audio] could not decode",
     "[audio] import failed",
+    "\\nDouble-click: open · drag onto the timeline: add it as a clip",
+    "` | `tool:$",
     "`, kind: 'effects', depth: 1, label: `Effects reaching this stroke ($",
     "`, owner: 'layer', prefix: 'feedback.', attached: `Layer $",
     "a",
+    "action:audio.tapMarker",
+    "action:frames.blankFrame",
+    "action:frames.duplicateDrawing",
+    "action:frames.holdLonger",
+    "action:frames.holdShorter",
+    "action:frames.newDrawing",
+    "action:frames.nextDrawing",
+    "action:frames.nextFrame",
+    "action:frames.onionLess",
+    "action:frames.onionMore",
+    "action:frames.playBack",
+    "action:frames.prevDrawing",
+    "action:frames.prevFrame",
+    "action:frames.setIn",
+    "action:frames.setOut",
     "activeEnd",
     "activeStart",
     "add",
@@ -5527,12 +5886,14 @@
     "auto",
     "autoClamped",
     "b",
+    "backspace",
     "bake",
     "band",
     "beat",
     "before",
     "behind",
     "blend",
+    "body",
     "boolean",
     "both",
     "bottom",
@@ -5540,11 +5901,19 @@
     "box",
     "broken",
     "c",
+    "c.start + dt",
     "case 'bounce':",
+    "cell",
+    "cells",
     "change",
     "changed",
     "checkbox",
     "clip",
+    "clip$",
+    "clip(s) that would put a comp inside itself",
+    "clips",
+    "clips)",
+    "clp",
     "color",
     "colorTag",
     "column",
@@ -5557,6 +5926,7 @@
     "d",
     "decoding…",
     "default",
+    "delete",
     "disabled",
     "dopesheet",
     "draw",
@@ -5573,7 +5943,9 @@
     "enabled",
     "end",
     "ended at frame",
+    "escape",
     "f",
+    "f ·",
     "fade",
     "fadeIn",
     "fadeOut",
@@ -5587,8 +5959,11 @@
     "fluid",
     "force",
     "fps",
+    "fps is shared by every comp.",
     "frames",
     "free",
+    "freeze",
+    "freezeFrame",
     "from",
     "front",
     "gain",
@@ -5600,11 +5975,14 @@
     "hidden",
     "hold",
     "in",
+    "in this comp.",
+    "index)",
     "input",
     "is not an audio file",
     "k",
     "key",
     "keyW)",
+    "keydown",
     "keys",
     "kind",
     "ky",
@@ -5612,8 +5990,10 @@
     "lane",
     "layer",
     "left",
+    "length",
     "line",
     "linear",
+    "listbox",
     "lock",
     "locked",
     "loop",
@@ -5626,6 +6006,7 @@
     "mute",
     "name",
     "new",
+    "newLayer",
     "nextOn",
     "nextOpacity",
     "no strokes reached",
@@ -5645,6 +6026,7 @@
     "one",
     "onion",
     "opacity",
+    "option",
     "out",
     "overshoot",
     "pan",
@@ -5660,6 +6042,7 @@
     "pdr-handle pdr-right",
     "persistent (animate with keys)",
     "pingpong",
+    "pointerdown",
     "post",
     "postBehavior",
     "pre",
@@ -5674,9 +6057,14 @@
     "rangeOut",
     "react",
     "relative",
+    "remap",
+    "remapTime",
     "remove",
+    "render",
     "rendered",
     "replace",
+    "rev",
+    "reverse",
     "reversed",
     "rgba(0,0,0,0.18)",
     "rgba(0,0,0,0.25)",
@@ -5723,6 +6111,7 @@
     "s $",
     "sample",
     "scale",
+    "scene",
     "screen",
     "scrollRows",
     "scrub",
@@ -5738,12 +6127,15 @@
     "solo",
     "sound",
     "space",
+    "srcIn",
+    "srcIn:",
     "start",
     "starts at frame",
     "stepped",
     "steps",
     "strength",
     "strength 0",
+    "stretch",
     "stroke",
     "strokes",
     "summary",
@@ -5768,6 +6160,7 @@
     "unified",
     "unweighted",
     "v",
+    "var(--pd-text)",
     "vec3",
     "visible",
     "void)",
@@ -5779,6 +6172,7 @@
     "weighted",
     "wheel",
     "worst)",
+    "wrap",
     "x",
     "xform",
     "zoomValue",
@@ -5787,6 +6181,7 @@
     "| null",
     "| undefined",
     "ƒ",
+    "‹ Back",
     "−",
     "−1",
     "≋",
@@ -6147,7 +6542,8 @@
     "src/editor/drawing/HueTriangle.tsx",
     "src/editor/drawing/ui.tsx",
     "src/editor/widgets/NumberField.tsx",
-    "src/editor/widgets/mathExpr.ts"
+    "src/editor/widgets/mathExpr.ts",
+    "src/editor/shell/tip.ts"
    ],
    "controls": [
     {
@@ -6195,7 +6591,7 @@
     "Blue",
     "Colour",
     "Colour A (ink)",
-    "Colour B: click or X to swap",
+    "Colour B: click to swap",
     "Drag to change, click to type, double-click to reset",
     "Enter",
     "Escape",
@@ -6213,9 +6609,10 @@
     "Remove swatch",
     "Saturation",
     "Set the ink colour on every selected stroke (one undo step). Ctrl+Alt+C",
-    "Swap A/B (X)",
+    "Swap colours A/B",
     "Swatches (saved in the project)",
     "Value",
+    "` | `tool:$",
     "arc",
     "bgra",
     "block",
@@ -6780,18 +7177,32 @@
     "src/editor/viewport3d/sceneCache.ts",
     "src/editor/viewport3d/view3dStore.ts",
     "src/editor/viewport3d/lookThrough.ts",
+    "src/editor/comps/ops.ts",
+    "src/editor/frames/framesState.ts",
+    "src/editor/keys/keying.ts",
+    "src/editor/comps/lanes.ts",
+    "src/editor/comps/state.ts",
     "src/editor/outliner/commands.ts",
     "src/editor/edit/commands.ts",
-    "src/editor/outliner/model.ts"
+    "src/editor/outliner/model.ts",
+    "src/editor/shell/tip.ts"
    ],
    "controls": [
     {
-     "label": "Isolate",
-     "tooltip": "Isolate selection (hide everything else); click again to show all"
+     "label": "Isolate"
     }
    ],
    "strings": [
     "!!s), indexOf, `d:$",
+    "\" (double-click the clip to open it)",
+    "\" already contains \"",
+    "\" already contains \"$",
+    "\" at frame",
+    "\" at frame $",
+    "\" is the comp you are in: a comp cannot hold itself",
+    "\" is used by",
+    "\" is used by $",
+    "\": placing it here would loop forever",
     "#111",
     "#39b8d4",
     "#3f7ff0",
@@ -6806,27 +7217,36 @@
     "('group',",
     "(b: B, k: number): B",
     "(id: Id, kind: K, value: ConstraintSet[K] | undefined): void",
+    "(in",
+    "(in $",
     "(p:",
+    ").\\nDelete the comp and those clips? Undo brings them back.",
     "): Id",
     "): M4",
     "): PaneId[]",
     "): boolean",
+    "): number",
     "): void",
+    ", `srcIn:$",
     ", label?: string): Id",
+    ", playhead: number): number[]",
     ", prefix: string)",
     "../../engine/fluid/gpuSolver",
     "../../engine/frameCamera",
+    "../frames/framesState",
     "../keys/keyStore",
     "../outliner/Outliner",
     "../state/editorStore",
     "../viewport3d/lookThrough",
     "../viewport3d/sceneCommands",
     "../widgets/NumberField",
+    "./keyStore",
     "./mathExpr",
     "./paneControl",
     "./sceneCache",
     "./sceneCommands",
     "./view3dStore",
+    "0",
     "0 0 12px",
     "0 0 16px",
     "0 0 18px",
@@ -6840,10 +7260,13 @@
     ":g:$",
     ":s:$",
     "Add",
+    "Add comp to timeline",
     "Add constraint",
     "Add fluid",
     "Add strokes",
+    "Added \"",
     "All drawings",
+    "Animate On setups stay here (re-run Animate On inside the comp).",
     "Arm",
     "Bake rig",
     "Boom",
@@ -6852,13 +7275,22 @@
     "Camera",
     "Camera cut",
     "Cameras",
+    "Can't add it:",
+    "Can't show it:",
     "Change surface to",
     "Change surface type",
     "Clear fluid marking",
     "Clear sim",
+    "Clip comp",
+    "Clip in the scene",
+    "Clip loop",
+    "Clip source in",
+    "Clip speed",
+    "Clip speed in % (100 = normal, 200 = twice as fast, 50 = half; a negative value plays it the other way)",
     "Colour",
     "Colour tag",
     "Colour tag (click to cycle)",
+    "Comp clip · double-click: open its comp · Ctrl+double-click: rename",
     "Constraint",
     "Crane",
     "Cylinder",
@@ -6871,6 +7303,7 @@
     "Double-click: look through this camera · Ctrl+double-click: rename",
     "Drag to change, click to type, double-click to reset",
     "Drawing @",
+    "Duplicate clip",
     "Enter",
     "Escape",
     "Export fluid as field",
@@ -6879,7 +7312,9 @@
     "Fluid emitter",
     "Fluid wall",
     "Forces",
+    "Forces attached to these layers or their strokes stay here.",
     "Freeze",
+    "Freeze frame",
     "Freeze transforms",
     "Group",
     "Group the selection (strokes and groups)",
@@ -6891,6 +7326,7 @@
     "Isolate",
     "Isolate selection",
     "Isolate selection (hide everything else); click again to show all",
+    "Key",
     "Layers",
     "Lock",
     "Look at",
@@ -6905,17 +7341,26 @@
     "New",
     "New camera",
     "New group",
+    "No room for the clip there",
+    "No such clip",
     "Orbit",
     "Outliner",
     "Page",
     "Parent",
+    "Paste clips",
     "Plane",
+    "Play clip forwards",
+    "Precomposed into \"",
     "Project onto surface",
+    "Put the playhead inside a clip to split it",
     "Remove camera cut",
     "Remove constraint",
+    "Remove key",
     "Remove transform tracks",
     "Rename",
+    "Render clip separately",
     "Reset transform",
+    "Reverse clip",
     "Rig",
     "Run sim",
     "S",
@@ -6924,23 +7369,34 @@
     "Select",
     "Select a camera first (outliner or viewport)",
     "Selection sets",
+    "Selection sets are not carried over.",
     "Set",
     "Set 1",
+    "Set key",
     "Show",
     "Show all (end isolate)",
     "Show layer",
     "Similar:",
+    "Skipped",
     "Solo",
     "Solo layer",
+    "Some fills and their outlines end up in different comps.",
+    "Speed must be a number other than 0",
     "Sphere",
+    "Split clip",
     "Stroke",
     "Surfaces",
     "Symmetry frames",
     "T): T",
     "Take selected strokes out of their group",
     "Target",
+    "The layers are not next to each other: the layers between them will end up above or below the new comp.",
+    "This comp cannot be deleted",
+    "Time remap off",
+    "Time remap on",
     "Track camera",
     "Tumble camera",
+    "Unfreeze clip",
     "Ungroup",
     "Unlock",
     "Unparent",
@@ -6950,17 +7406,28 @@
     "Work camera",
     "[data-pd-sel=\"1\"]",
     "[fluid] sim failed",
+    "` | `tool:$",
+    "`, kind: 'clip', id: c.id, label: `$",
     "`, kind: 'drawing', label: `Drawing @ $",
+    "add",
     "all",
     "animate",
+    "animated",
     "as Partial",
     "auto",
+    "body",
+    "boolean",
+    "c.start + dt",
     "camera",
     "cameraCuts",
     "cameraId",
     "center",
     "change",
+    "changed",
     "checkbox",
+    "clip",
+    "clip$",
+    "clip(s) that would put a comp inside itself",
     "color",
     "column",
     "commit",
@@ -6977,6 +7444,8 @@
     "emit",
     "emitter",
     "end",
+    "f",
+    "f)",
     "findById",
     "fixed",
     "fld",
@@ -6991,28 +7460,43 @@
     "follow",
     "force",
     "frame",
+    "frames",
+    "freeze",
+    "freezeFrame",
     "group",
     "handheld",
     "hidden",
+    "hold",
     "hsl(",
+    "in this comp.",
+    "index)",
     "isolation",
     "keep",
+    "key",
     "kind",
+    "ky",
     "lastStroke",
     "layer",
     "layout",
+    "length",
     "locked",
     "look",
+    "loop",
     "maximised",
+    "mode",
     "move",
     "name",
     "nearest",
+    "newLayer",
     "node",
     "nodes",
     "none",
     "normal",
     "normals",
     "nowrap",
+    "number",
+    "oklab",
+    "once",
     "open",
     "orbit",
     "origin",
@@ -7021,36 +7505,55 @@
     "pan",
     "parent",
     "perspective",
+    "pingpong",
     "plane",
     "pointer",
     "raw",
     "react",
+    "remap",
+    "remapTime",
     "render",
+    "rendered",
+    "replace",
+    "rev",
+    "reverse",
     "rgba(255,170,40,0.25)",
     "rgba(58,142,230,0.35)",
     "rig",
     "right",
     "role",
     "row",
+    "s",
+    "s $",
+    "scene",
     "screen",
+    "seconds",
     "selectionSets",
     "sequence",
     "shape",
     "shot",
     "solo",
+    "space",
     "sphere",
     "split",
+    "srcIn",
+    "srcIn:",
     "start",
     "stroke",
     "surface",
     "symmetryFrame",
     "tag",
+    "timecode",
+    "toggle",
+    "tr",
     "transform",
     "transparent",
     "var(--pd-muted)",
+    "vec3",
     "vectorField",
     "view",
     "visible",
+    "void): void",
     "wall",
     "work",
     "world",
@@ -7092,7 +7595,8 @@
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/AssetRefField.tsx",
-    "src/editor/simple/simpleMode.ts"
+    "src/editor/simple/simpleMode.ts",
+    "src/editor/shell/tip.ts"
    ],
    "controls": [
     {
@@ -7117,6 +7621,7 @@
    "strings": [
     "!!s), indexOf, `d:$",
     "\" changes every fill that uses it.",
+    "\" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there",
     "\" is locked",
     "#9cf",
     "#c9a0ff",
@@ -7199,7 +7704,7 @@
     "Add marker",
     "Add scattered particles on top",
     "Add swatch",
-    "Add the selected strokes to the selected fill (or the fill of a selected outline) - Alt+H",
+    "Add the selected strokes to the selected fill (or the fill of a selected outline)",
     "Add to fill: nothing new to add",
     "Add to fill: select one fill (or one of its outlines) and the strokes to add",
     "Alpha",
@@ -7216,6 +7721,7 @@
     "Changed but not keyed: click to key, or change frame to discard",
     "Clear in/out",
     "Colours differ across the selection: pick one to set all",
+    "Comp layers do not merge: their clips are not drawings (precompose the layers instead)",
     "Copied",
     "Copy",
     "Copy curve",
@@ -7301,13 +7807,14 @@
     "No outlines: the fill draws nothing.",
     "Not animated: click to set a key",
     "On",
-    "One fill from every selected stroke (inner outlines become holes) - Ctrl+Shift+F",
+    "One fill from every selected stroke (inner outlines become holes)",
     "Out mark follows the end",
     "Outline",
     "Outlines",
     "Own Look",
     "Paste",
     "Paste cells",
+    "Paste cells onto a drawing layer",
     "Paste curve",
     "Paste stroke",
     "Preset…",
@@ -7352,10 +7859,13 @@
     "Track[] | void): void",
     "Unexpose from Forge",
     "Write the driven value as keys over the in/out range (or the whole project), then remove the drivers",
+    "` | `tool:$",
+    "`, kind: 'clip', id: c.id, label: `$",
     "`, kind: 'drawing', label: `Drawing @ $",
     "a",
     "above",
     "absolute",
+    "action:fill.addHole",
     "add",
     "animate",
     "animated",
@@ -7373,6 +7883,7 @@
     "change",
     "changed",
     "checkbox",
+    "clip",
     "color",
     "commit",
     "crv",
@@ -7394,6 +7905,7 @@
     "enum",
     "even",
     "expression",
+    "f)",
     "file",
     "fill",
     "fills",
@@ -7741,26 +8253,64 @@
    "file": "src/editor/panels/inspector.panel.tsx",
    "sources": [
     "src/editor/panels/inspector.panel.tsx",
-    "src/editor/widgets/MultiPropertyList.tsx",
-    "src/editor/drivers/fieldSupport.tsx",
-    "src/editor/drivers/ops.ts",
-    "src/editor/keys/keying.ts",
-    "src/editor/keys/keyStore.ts",
-    "src/editor/keys/ops.ts",
-    "src/editor/widgets/AssetRefField.tsx",
-    "src/editor/widgets/ColorField.tsx",
+    "src/editor/comps/ClipInspector.tsx",
     "src/editor/widgets/NumberField.tsx",
-    "src/editor/widgets/CurveEditor.tsx",
-    "src/editor/widgets/CurveRefEditor.tsx",
     "src/editor/widgets/mathExpr.ts",
-    "src/editor/widgets/multiEdit.ts",
-    "src/editor/drawing/color.ts",
     "src/editor/widgets/PropertyList.tsx",
     "src/editor/keys/KeyButton.tsx",
-    "src/editor/simple/simpleMode.ts"
+    "src/editor/drivers/fieldSupport.tsx",
+    "src/editor/keys/keying.ts",
+    "src/editor/keys/keyStore.ts",
+    "src/editor/widgets/ColorField.tsx",
+    "src/editor/widgets/CurveEditor.tsx",
+    "src/editor/widgets/CurveRefEditor.tsx",
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
+    "src/editor/comps/ops.ts",
+    "src/editor/frames/framesState.ts",
+    "src/editor/comps/lanes.ts",
+    "src/editor/comps/state.ts",
+    "src/editor/widgets/MultiPropertyList.tsx",
+    "src/editor/widgets/multiEdit.ts",
+    "src/editor/drawing/color.ts",
+    "src/editor/keys/ops.ts"
    ],
-   "controls": [],
+   "controls": [
+    {
+     "label": "Comp",
+     "tooltip": "The comp this clip shows (comps that contain this one are not offered: that would loop)"
+    },
+    {
+     "label": "Start",
+     "tooltip": "First frame of the clip here (it never lands on another clip)"
+    },
+    {
+     "label": "Length",
+     "tooltip": "Frames it plays here (trims the end; the content does not move)"
+    },
+    {
+     "label": "Source in",
+     "tooltip": "First frame of the comp it plays (the lowest one when reversed)"
+    },
+    {
+     "label": "Speed",
+     "tooltip": "100% = normal. Changing it keeps the same part of the comp: the clip gets shorter or longer. Alt-drag the clip's end in the timeline to stretch it."
+    },
+    {
+     "label": "Time remap",
+     "tooltip": "Key which comp frame shows at each frame (two keys keep the current timing to start with)"
+    }
+   ],
    "strings": [
+    "\" (double-click the clip to open it)",
+    "\" already contains \"",
+    "\" already contains \"$",
+    "\" at frame",
+    "\" at frame $",
+    "\" is the comp you are in: a comp cannot hold itself",
+    "\" is used by",
+    "\" is used by $",
+    "\": placing it here would loop forever",
     "#9cf",
     "#c9a0ff",
     "#f90",
@@ -7768,26 +8318,26 @@
     "([0-9a-f]",
     "(frame",
     "(frame $",
+    "(in",
+    "(in $",
     "(mixed)",
     "(mixed: editing sets all)",
     "(using the base value)",
     "). Right-click: drivers",
-    ").track)",
-    "): Id",
+    ").\\nDelete the comp and those clips? Undo brings them back.",
     "): string[]",
-    "): void",
     ")[k], (b as Record",
     "+",
-    ", after:",
-    ", dest:",
+    ", `srcIn:$",
     ", format: string): RGBA",
-    ", opt:",
-    ", private ids: Id[], readonly mergeKey?: string)",
+    ", playhead: number): number[]",
     ". Drag onto another property to link it to this one",
     ". Shift-click: remove their keys on this frame (one undo step)",
     "../../core/simpleMode",
+    "../comps/ClipInspector",
     "../drivers/DriverMenu",
     "../drivers/fieldSupport",
+    "../frames/framesState",
     "../keys/KeyButton",
     "../keys/keyStore",
     "../simple/simpleMode",
@@ -7812,48 +8362,72 @@
     "100%",
     "1e-9)",
     "2d",
-    "Add",
+    "2px 0 4px",
+    "Add comp to timeline",
+    "Added \"",
     "Alpha",
+    "Animate On setups stay here (re-run Animate On inside the comp).",
     "Animated, between keys: click to key the current value",
     "Auto",
-    "Bake drivers to keys",
+    "Can't add it:",
+    "Can't show it:",
     "Change",
     "Changed but not keyed: click to key, or change frame to discard",
     "Click: key all",
     "Click: key all $",
+    "Clip",
+    "Clip comp",
+    "Clip in the scene",
+    "Clip loop",
+    "Clip of",
+    "Clip source in",
+    "Clip speed",
+    "Clip speed in % (100 = normal, 200 = twice as fast, 50 = half; a negative value plays it the other way)",
     "Colours differ across the selection: pick one to set all",
+    "Comp",
     "Copy",
     "Copy curve",
     "Create curve (even)",
-    "Disable drivers",
     "Drag onto another property to make it follow this one (Link driver)",
     "Drag to change, click to type, double-click to reset",
+    "Duplicate clip",
     "Edit curve",
-    "Edit driver",
-    "Enable drivers",
     "Enter",
     "Escape",
+    "First frame of the clip here (it never lands on another clip)",
+    "First frame of the comp it plays (the lowest one when reversed)",
+    "Forces attached to these layers or their strokes stay here.",
+    "Frames it plays here (trims the end; the content does not move)",
+    "Freeze frame",
     "Inspector",
     "Key",
     "Key Group reveal Head 0 to 1 to draw every stroke of the group on in sequence.",
     "Key on this frame (Shift-click removes it)",
+    "Key which comp frame shows at each frame (two keys keep the current timing to start with)",
+    "Length",
     "Load PNG…",
     "Load sprite",
     "Mixed: click to set all",
     "New curve",
+    "No room for the clip there",
+    "No such clip",
     "Not animated: click to set a key",
+    "Open comp",
+    "Open the comp at the frame this clip shows now (double-click the clip in the timeline does the same)",
     "Paste",
+    "Paste clips",
     "Paste curve",
+    "Play clip forwards",
+    "Precomposed into \"",
     "Preset…",
     "Profile",
-    "Remove driver",
-    "Remove drivers",
-    "Remove expression",
+    "Put the playhead inside a clip to split it",
     "Remove key",
-    "Reorder drivers",
+    "Render clip separately",
+    "Reverse clip",
+    "Selection sets are not carried over.",
     "Set",
     "Set all",
-    "Set expression",
     "Set key",
     "SetMany: values and entries differ in length",
     "Shift hue only",
@@ -7861,10 +8435,24 @@
     "Simple mode off: every feature is back.",
     "Simple mode on",
     "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
+    "Skipped",
     "Smooth automatic tangents",
+    "Some fills and their outlines end up in different comps.",
+    "Source in",
+    "Speed",
+    "Speed must be a number other than 0",
+    "Split clip",
+    "Start",
     "Stroke",
-    "Track[] | void): void",
+    "The comp this clip shows (comps that contain this one are not offered: that would loop)",
+    "The layers are not next to each other: the layers between them will end up above or below the new comp.",
+    "This comp cannot be deleted",
+    "Time",
+    "Time remap",
+    "Time remap off",
+    "Time remap on",
     "Transform",
+    "Unfreeze clip",
     "a",
     "absolute",
     "add",
@@ -7878,17 +8466,22 @@
     "auto",
     "bgra",
     "block",
+    "body",
     "boolean",
     "both",
     "bounce",
     "broken",
     "brush",
+    "c.start + dt",
     "camera",
     "case 'bounce':",
     "center",
     "change",
     "changed",
     "checkbox",
+    "clip",
+    "clip$",
+    "clip(s) that would put a comp inside itself",
     "color",
     "commit",
     "crv",
@@ -7896,67 +8489,96 @@
     "curveRef",
     "curves",
     "driven →",
-    "driver",
-    "drvs",
     "easeIn",
     "easeInOut",
     "easeOut",
     "elastic",
     "end",
     "enum",
-    "expression",
+    "f",
     "file",
     "flat",
     "flex",
+    "force",
+    "frames",
     "free",
+    "freeze",
+    "freezeFrame",
     "function",
     "group",
+    "hidden",
+    "hold",
     "hue",
     "image/png,image/webp,image/jpeg",
     "in",
+    "in this comp.",
+    "index)",
     "input",
     "inspector",
     "int",
     "interp",
     "key",
+    "key the comp frame",
     "keys",
     "ky",
     "layers",
+    "length",
     "linear",
     "link",
     "looks",
+    "loop",
     "mixed",
+    "mode",
+    "newLayer",
     "node",
     "nodes",
     "none",
+    "not on screen at this frame",
+    "now",
     "number",
     "object",
     "objects",
     "objects selected.",
     "oklab",
+    "once",
     "out",
     "overshoot",
+    "pingpong",
     "pointer",
     "px",
     "px $",
     "raw samples, channels:",
     "react",
     "relative",
+    "remap",
+    "remapTime",
     "remove",
+    "render",
+    "rendered",
     "repeating-linear-gradient(135deg,",
     "replace",
+    "rev",
+    "reverse",
     "rgba(255,255,255,0.08)",
     "right",
+    "s",
+    "s $",
+    "scene",
+    "seconds",
     "set",
     "settings",
     "shape",
+    "shows its frame",
     "space",
+    "speed",
+    "srcIn",
+    "srcIn:",
     "start",
     "stepped",
     "steps",
     "stroke",
     "strokes",
-    "surface",
+    "timecode",
     "toggle",
     "tr",
     "tracks",
@@ -7966,8 +8588,10 @@
     "unknown, phase: EditPhase)",
     "unweighted",
     "vec3",
+    "visible",
     "void): Command",
     "void): number | ReturnType",
+    "void): void",
     "weighted",
     "worst)",
     "zustand",
@@ -8187,6 +8811,7 @@
     "center",
     "change",
     "checkbox",
+    "clp",
     "color",
     "commit",
     "copy",
@@ -8321,7 +8946,8 @@
     "src/editor/widgets/NumberField.tsx",
     "src/editor/widgets/mathExpr.ts",
     "src/editor/widgets/CurveEditor.tsx",
-    "src/editor/shapekeys/ShapeKeysSection.tsx"
+    "src/editor/shapekeys/ShapeKeysSection.tsx",
+    "src/editor/shell/tip.ts"
    ],
    "controls": [
     {
@@ -8530,6 +9156,7 @@
     "Frame",
     "Go to this key",
     "Grow",
+    "Grow point selection",
     "Handles",
     "In space",
     "Include width/colour curves",
@@ -8537,6 +9164,7 @@
     "Insert point",
     "Interpolation through this key (both sides; Alt+K cycles)",
     "Invert",
+    "Invert point selection",
     "Iterations",
     "Join",
     "Join strokes",
@@ -8581,6 +9209,7 @@
     "Segment",
     "Select a point to cut at (point level).",
     "Select a stroke to key its shape.",
+    "Select all points",
     "Select strokes to resample.",
     "Select two or more strokes to join.",
     "Set",
@@ -8590,12 +9219,13 @@
     "Shape timing",
     "Show",
     "Shrink",
+    "Shrink point selection",
     "Smooth",
     "Smooth NURBS",
     "Smooth automatic tangents",
     "Soft selection (Shift+B)",
     "Spacing",
-    "Store the selected strokes' shape at this frame (Alt+S)",
+    "Store the selected strokes' shape at this frame",
     "Strength",
     "Strokes",
     "Symmetric",
@@ -8607,6 +9237,10 @@
     "Universal (Y)",
     "Update shape key",
     "Use the Edit tool (A)",
+    "` | `tool:$",
+    "action:points.selectAll",
+    "action:shapeKeys.key",
+    "action:stroke.insertPoint",
     "adaptive",
     "add",
     "along",
@@ -8789,12 +9423,14 @@
     "(none)",
     "(up vector)",
     "(using the base value)",
+    ") : first ? (",
     "). Right-click: drivers",
     ").track)",
     "): Id",
     "): M4",
     "): PaneId[]",
     "): boolean",
+    "): number",
     "): string[]",
     "): void",
     "+",
@@ -8863,6 +9499,7 @@
     "Change surface to",
     "Change surface type",
     "Changed but not keyed: click to key, or change frame to discard",
+    "Clip transform",
     "Colours differ across the selection: pick one to set all",
     "Constraint",
     "Constraints",
@@ -8997,6 +9634,7 @@
     "change",
     "changed",
     "checkbox",
+    "clip",
     "color",
     "column",
     "commit",
@@ -9550,6 +10188,7 @@
     "): M4",
     "): PaneId[]",
     "): boolean",
+    "): number",
     "): void",
     "+",
     "+ Cylinder",
@@ -9911,6 +10550,7 @@
     "): M4",
     "): PaneId[]",
     "): boolean",
+    "): number",
     "): void",
     "+",
     "+ Bookmark",
@@ -10205,6 +10845,351 @@
     "👁 Look",
     "🔒 Locked",
     "🔓 Unlocked (click to lock)"
+   ]
+  },
+  {
+   "id": "comps",
+   "title": "Comps",
+   "area": "right",
+   "file": "src/editor/panels/comps.panel.tsx",
+   "sources": [
+    "src/editor/panels/comps.panel.tsx",
+    "src/editor/comps/CompsList.tsx",
+    "src/editor/frames/ops.ts",
+    "src/editor/frames/framesState.ts",
+    "src/editor/frames/timeline.ts",
+    "src/editor/frames/timelineCommand.ts",
+    "src/editor/widgets/NumberField.tsx",
+    "src/editor/widgets/mathExpr.ts",
+    "src/editor/widgets/PropertyList.tsx",
+    "src/editor/keys/KeyButton.tsx",
+    "src/editor/drivers/fieldSupport.tsx",
+    "src/editor/keys/keying.ts",
+    "src/editor/keys/keyStore.ts",
+    "src/editor/widgets/ColorField.tsx",
+    "src/editor/widgets/CurveEditor.tsx",
+    "src/editor/widgets/CurveRefEditor.tsx",
+    "src/editor/widgets/AssetRefField.tsx",
+    "src/editor/simple/simpleMode.ts",
+    "src/editor/comps/PrecomposeDialog.tsx",
+    "src/editor/comps/ops.ts",
+    "src/editor/comps/state.ts",
+    "src/editor/shell/tip.ts"
+   ],
+   "controls": [
+    {
+     "label": "Cancel"
+    },
+    {
+     "label": "Precompose"
+    }
+   ],
+   "strings": [
+    "\" (double-click the clip to open it)",
+    "\" already contains \"",
+    "\" already contains \"$",
+    "\" at frame",
+    "\" at frame $",
+    "\" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there",
+    "\" is locked",
+    "\" is not placed anywhere yet.",
+    "\" is the comp you are in: a comp cannot hold itself",
+    "\" is used by",
+    "\" is used by $",
+    "\": it contains it.",
+    "\": placing it here would loop forever",
+    "#9cf",
+    "#c9a0ff",
+    "#f0b030",
+    "#f90",
+    "#fff",
+    "(dir",
+    "(frame",
+    "(frame $",
+    "(in",
+    "(in $",
+    "(using the base value)",
+    "). Right-click: drivers",
+    ").\\nDelete the comp and those clips? Undo brings them back.",
+    "+",
+    ", `hold:$",
+    ", `srcIn:$",
+    ", data: Record",
+    ", dt: number): void",
+    ", ripple: boolean): void",
+    ". Drag onto another property to link it to this one",
+    "../../core/simpleMode",
+    "../comps/CompsList",
+    "../drivers/DriverMenu",
+    "../drivers/fieldSupport",
+    "../frames/framesState",
+    "../keys/KeyButton",
+    "../keys/keyStore",
+    "../simple/simpleMode",
+    "../state/editorStore",
+    "../widgets/NumberField",
+    "../widgets/PropertyList",
+    "./AssetRefField",
+    "./ColorField",
+    "./CurveEditor",
+    "./CurveRefEditor",
+    "./NumberField",
+    "./PrecomposeDialog",
+    "./framesState",
+    "./keyStore",
+    "./mathExpr",
+    "./timelineCommand",
+    "0",
+    "100%",
+    "2d",
+    "2px 0 6px",
+    "4px 0",
+    "6px 0 0",
+    "A new empty comp with the open comp's size and length",
+    "A project keeps at least one layer",
+    "Add comp to timeline",
+    "Add marker",
+    "Add to timeline",
+    "Added \"",
+    "Alpha",
+    "Animate On setups stay here (re-run Animate On inside the comp).",
+    "Animated, between keys: click to key the current value",
+    "Auto",
+    "Blank frame",
+    "Can't add it:",
+    "Can't show it:",
+    "Cancel",
+    "Change",
+    "Change hold",
+    "Changed but not keyed: click to key, or change frame to discard",
+    "Clear in/out",
+    "Clip comp",
+    "Clip in the scene",
+    "Clip loop",
+    "Clip source in",
+    "Clip speed",
+    "Clip speed in % (100 = normal, 200 = twice as fast, 50 = half; a negative value plays it the other way)",
+    "Colours differ across the selection: pick one to set all",
+    "Comp layers do not merge: their clips are not drawings (precompose the layers instead)",
+    "Comps",
+    "Copy",
+    "Copy curve",
+    "Copy the picked comp (everything inside gets new ids)",
+    "Create curve (even)",
+    "Delete",
+    "Delete cells",
+    "Delete cells (ripple)",
+    "Delete layer",
+    "Delete the picked comp (asks first when clips use it)",
+    "Drag a comp onto the timeline to place it. Double-click a clip there to open its comp.",
+    "Drag onto another property to make it follow this one (Link driver)",
+    "Drag to change, click to type, double-click to reset",
+    "Draw it",
+    "Duplicate",
+    "Duplicate clip",
+    "Duplicate drawing",
+    "Duplicate layer",
+    "Edit curve",
+    "Enter",
+    "Escape",
+    "Fit persistent layers",
+    "Forces attached to these layers or their strokes stay here.",
+    "Frame count",
+    "Frame rate",
+    "Frames",
+    "Freeze frame",
+    "Hold longer",
+    "Hold shorter",
+    "In this scene (strokes join this camera and 3D scene)",
+    "It can't go into \"",
+    "Key",
+    "Key on this frame (Shift-click removes it)",
+    "Keyed",
+    "L",
+    "Layer",
+    "Layer \"",
+    "Length of this comp's timeline",
+    "Load PNG…",
+    "Load sprite",
+    "Main comp: what \"render main comp\" and Forge use",
+    "Merge layer down",
+    "Move cells",
+    "Move the selected layers into a new comp",
+    "Name",
+    "New",
+    "New curve",
+    "New drawing",
+    "New layer",
+    "New persistent layer",
+    "No layer below to merge into",
+    "No room for the clip there",
+    "No such clip",
+    "Not animated: click to set a key",
+    "On",
+    "Open",
+    "Open another comp first",
+    "Open comp:",
+    "Out mark follows the end",
+    "Paste",
+    "Paste cells",
+    "Paste cells onto a drawing layer",
+    "Paste clips",
+    "Paste curve",
+    "Place the picked comp in the open comp at the playhead (or drag it onto the timeline)",
+    "Play clip forwards",
+    "Precomp",
+    "Precompose",
+    "Precomposed into \"",
+    "Precompose…",
+    "Preset…",
+    "Profile",
+    "Project",
+    "Put the playhead inside a clip to split it",
+    "Remove key",
+    "Remove marker",
+    "Rename",
+    "Render clip separately",
+    "Rendered separately (through its own camera, as a picture)",
+    "Reorder layers",
+    "Retime x",
+    "Reverse cells",
+    "Reverse clip",
+    "Select layers to precompose (in the timeline or the outliner)",
+    "Selection sets are not carried over.",
+    "Set as main",
+    "Set as main comp",
+    "Set in mark",
+    "Set key",
+    "Set out mark",
+    "Simple mode off",
+    "Simple mode off: every feature is back.",
+    "Simple mode on",
+    "Simple mode: dynamic features off (forces, effects, tweens...). Alt+M to switch back.",
+    "Skipped",
+    "Smooth automatic tangents",
+    "Some fills and their outlines end up in different comps.",
+    "Speed must be a number other than 0",
+    "Split clip",
+    "The layers are not next to each other: the layers between them will end up above or below the new comp.",
+    "This comp cannot be deleted",
+    "Time remap off",
+    "Time remap on",
+    "Unfreeze clip",
+    "\\nDouble-click: open · drag onto the timeline: add it as a clip",
+    "` | `tool:$",
+    "a",
+    "absolute",
+    "add",
+    "animated",
+    "assetRef",
+    "assets",
+    "audio",
+    "block",
+    "boolean",
+    "brush",
+    "center",
+    "change",
+    "changed",
+    "checkbox",
+    "clip",
+    "clip$",
+    "clip(s) that would put a comp inside itself",
+    "clp",
+    "color",
+    "commit",
+    "comp",
+    "comps",
+    "copy",
+    "crv",
+    "curve",
+    "curveRef",
+    "curves",
+    "d",
+    "div",
+    "drawing(s)",
+    "driven →",
+    "empty",
+    "end",
+    "enum",
+    "f",
+    "f ·",
+    "file",
+    "force",
+    "fps",
+    "fps is shared by every comp.",
+    "frames",
+    "freeze",
+    "freezeFrame",
+    "held",
+    "image/png,image/webp,image/jpeg",
+    "in this comp.",
+    "index)",
+    "input",
+    "int",
+    "interp",
+    "k",
+    "key",
+    "keys",
+    "ky",
+    "layers",
+    "length",
+    "link",
+    "listbox",
+    "looks",
+    "loop",
+    "markers",
+    "mode",
+    "new",
+    "newLayer",
+    "nodes",
+    "none",
+    "number",
+    "oklab",
+    "once",
+    "option",
+    "pingpong",
+    "pointer",
+    "post",
+    "pre",
+    "px",
+    "px $",
+    "rangeIn",
+    "rangeOut",
+    "react",
+    "relative",
+    "remapTime",
+    "remove",
+    "render",
+    "repeating-linear-gradient(135deg,",
+    "replace",
+    "reverse",
+    "rgba(255,255,255,0.08)",
+    "right",
+    "s",
+    "s $",
+    "scene",
+    "seconds",
+    "settings",
+    "space",
+    "srcIn",
+    "srcIn:",
+    "start",
+    "strokes",
+    "timecode",
+    "toggle",
+    "tr",
+    "tracks",
+    "transform",
+    "vec3",
+    "visible",
+    "void)",
+    "void): void",
+    "void, mergeKey?: string)",
+    "void, mergeKey?: string): TimelineCommand",
+    "wrap",
+    "zustand",
+    "| undefined",
+    "ƒ"
    ]
   },
   {
@@ -10727,6 +11712,7 @@
     "src/editor/tween/model.ts",
     "src/editor/tween/pairsTool.ts",
     "src/editor/tween/strokeOps.tsx",
+    "src/editor/comps/pick.ts",
     "src/editor/widgets/CurveEditor.tsx",
     "src/editor/widgets/NumberField.tsx",
     "src/editor/widgets/mathExpr.ts",
@@ -10734,7 +11720,8 @@
     "src/editor/edit/ui.tsx",
     "src/editor/keys/keyStore.ts",
     "src/editor/shapekeys/shapeKeys.ts",
-    "src/editor/edit/editState.ts"
+    "src/editor/edit/editState.ts",
+    "src/editor/shell/tip.ts"
    ],
    "controls": [
     {
@@ -10753,6 +11740,7 @@
     }
    ],
    "strings": [
+    "\" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there",
     "\" is locked",
     "#111",
     "#24262b",
@@ -10833,7 +11821,7 @@
     "Add morph target",
     "Add morph target: select the morphing stroke first",
     "Alt+K cycles. Custom speeds: Tween panel.",
-    "Animate > Tween between drawings (Alt+T); selected cells = only that range",
+    "Animate > Tween between drawings; selected cells = only that range",
     "Arc off",
     "As drawn",
     "At point level with some points selected, Key shape pins only those points; the others follow the neighbouring keys",
@@ -10867,6 +11855,7 @@
     "Clear shape timing",
     "Clear timing",
     "Click the arc pivot in the viewport",
+    "Comp layers do not merge: their clips are not drawings (precompose the layers instead)",
     "Copy",
     "Copy curve",
     "Corners",
@@ -10947,7 +11936,7 @@
     "Morph: need a stroke and at least one target stroke",
     "Move along circular arcs about a pivot (swings, rotations)",
     "Move cells",
-    "N new strokes stepping from A to B (Ctrl+Alt+B)",
+    "N new strokes stepping from A to B",
     "Nearest",
     "New drawing",
     "New layer",
@@ -10971,6 +11960,7 @@
     "Pairs (",
     "Paste",
     "Paste cells",
+    "Paste cells onto a drawing layer",
     "Paste curve",
     "Pick the arc pivot again",
     "Pin sharp corners of paired strokes so they do not slide along the line",
@@ -10997,7 +11987,7 @@
     "Segment off",
     "Segment on",
     "Segment timing",
-    "Select A then B (or only A, then click B): A morphs into B with a keyable Morph value (Ctrl+Alt+M)",
+    "Select A then B (or only A, then click B): A morphs into B with a keyable Morph value",
     "Select a stroke to key its shape.",
     "Selected strokes",
     "Set in mark",
@@ -11007,13 +11997,13 @@
     "Shape keys",
     "Shape keys include the per-line channel curves (width, opacity...), base colour and dot width",
     "Shape timing",
-    "Show both keys overlaid with numbered strokes; click a stroke, then its partner (Alt+Y)",
+    "Show both keys overlaid with numbered strokes; click a stroke, then its partner",
     "Smooth automatic tangents",
     "Smooth: eases through the key (top of a bounce)",
     "Spacing",
     "Spacing (step -> position)",
     "Stepping",
-    "Store the selected strokes' shape at this frame (Alt+S)",
+    "Store the selected strokes' shape at this frame",
     "Strokes with different Looks",
     "Strokes without a partner in the other key",
     "Switch at 50%",
@@ -11022,7 +12012,7 @@
     "Track | null)",
     "Try: bouncing ball",
     "Turn Tween on and the frames between are filled in, stroke 1 to stroke 1, 2 to 2…",
-    "Turn the tween off (keys and settings stay) — Alt+T",
+    "Turn the tween off (keys and settings stay)",
     "Tween",
     "Tween Looks",
     "Tween between drawings",
@@ -11046,6 +12036,9 @@
     "Unpair: both strokes use the missing-partner mode",
     "Update shape key",
     "What happens to the target stroke after Morph to",
+    "` | `tool:$",
+    "action:shapeKeys.key",
+    "action:tween.morphTo",
     "add",
     "animate",
     "as drawn",
@@ -11062,6 +12055,7 @@
     "change",
     "changed, not keyed (Key shape to keep it; changing frame discards it)",
     "checkbox",
+    "clp",
     "color",
     "commit",
     "copy",
@@ -11195,6 +12189,7 @@
     "yes",
     "zustand",
     "| null",
+    "~c",
     "· frame",
     "⇄ Pairs view",
     "⌒ Arc",
@@ -13640,6 +14635,15 @@
  ],
  "properties": [
   {
+   "owner": "clip",
+   "path": "name",
+   "label": "Name",
+   "type": "string",
+   "default": "",
+   "keyable": false,
+   "group": "Clip"
+  },
+  {
    "owner": "curve",
    "path": "name",
    "label": "Name",
@@ -14059,6 +15063,15 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "visible",
+   "label": "Visible",
+   "type": "boolean",
+   "default": true,
+   "keyable": true,
+   "group": "Clip"
+  },
+  {
    "owner": "fill",
    "path": "rule",
    "label": "Rule",
@@ -14436,6 +15449,26 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "mode",
+   "label": "Mode",
+   "type": "enum",
+   "default": "scene",
+   "keyable": false,
+   "options": [
+    {
+     "value": "scene",
+     "label": "In this scene"
+    },
+    {
+     "value": "render",
+     "label": "Rendered separately"
+    }
+   ],
+   "group": "Clip",
+   "description": "In this scene: the comp's strokes are drawn in this comp's 3D scene, through this camera. Rendered separately: the comp is rendered through its own camera and placed here as a picture."
+  },
+  {
    "owner": "layer",
    "path": "colorTag",
    "label": "Colour tag",
@@ -14795,6 +15828,18 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "opacity",
+   "label": "Opacity",
+   "type": "number",
+   "default": 1,
+   "keyable": true,
+   "min": 0,
+   "max": 1,
+   "step": 0.01,
+   "group": "Clip"
+  },
+  {
    "owner": "layer",
    "path": "feedback.rotate",
    "label": "Rotate",
@@ -15125,6 +16170,19 @@
    "keyable": false,
    "group": "Sound",
    "description": "An imported sound (source \"Sound asset\"). Position along the line scans the read position in the sound."
+  },
+  {
+   "owner": "clip",
+   "path": "transform.t",
+   "label": "Position",
+   "type": "vec3",
+   "default": [
+    0,
+    0,
+    0
+   ],
+   "keyable": true,
+   "group": "Transform"
   },
   {
    "owner": "layer",
@@ -15490,6 +16548,20 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "transform.r",
+   "label": "Rotation",
+   "type": "vec3",
+   "default": [
+    0,
+    0,
+    0
+   ],
+   "keyable": true,
+   "unit": "deg",
+   "group": "Transform"
+  },
+  {
    "owner": "layer",
    "path": "feedback.shiftY",
    "label": "Shift Y",
@@ -15801,6 +16873,19 @@
    "description": "57 = A3 (220 Hz). For sounds: the note at which they play unchanged."
   },
   {
+   "owner": "clip",
+   "path": "transform.s",
+   "label": "Scale",
+   "type": "vec3",
+   "default": [
+    1,
+    1,
+    1
+   ],
+   "keyable": true,
+   "group": "Transform"
+  },
+  {
    "owner": "layer",
    "path": "feedback.blur",
    "label": "Blur",
@@ -16094,6 +17179,41 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "transform.order",
+   "label": "Rotate order",
+   "type": "enum",
+   "default": "XYZ",
+   "keyable": false,
+   "options": [
+    {
+     "value": "XYZ",
+     "label": "XYZ"
+    },
+    {
+     "value": "XZY",
+     "label": "XZY"
+    },
+    {
+     "value": "YXZ",
+     "label": "YXZ"
+    },
+    {
+     "value": "YZX",
+     "label": "YZX"
+    },
+    {
+     "value": "ZXY",
+     "label": "ZXY"
+    },
+    {
+     "value": "ZYX",
+     "label": "ZYX"
+    }
+   ],
+   "group": "Transform"
+  },
+  {
    "owner": "layer",
    "path": "feedback.tint",
    "label": "Tint per pass",
@@ -16379,6 +17499,20 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "anchor",
+   "label": "Anchor",
+   "type": "vec3",
+   "default": [
+    0,
+    0,
+    0
+   ],
+   "keyable": true,
+   "group": "Transform",
+   "description": "Point of the comp (its units, 0 = centre of its frame) placed at Position; rotation and scale turn around it."
+  },
+  {
    "owner": "layer",
    "path": "feedback.activeStart",
    "label": "From frame",
@@ -16608,6 +17742,16 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "start",
+   "label": "Start",
+   "type": "int",
+   "default": 0,
+   "keyable": false,
+   "unit": "frames",
+   "group": "Time"
+  },
+  {
    "owner": "layer",
    "path": "feedback.activeEnd",
    "label": "To frame",
@@ -16810,6 +17954,17 @@
    "group": "Sound"
   },
   {
+   "owner": "clip",
+   "path": "length",
+   "label": "Length",
+   "type": "int",
+   "default": 1,
+   "keyable": false,
+   "min": 1,
+   "unit": "frames",
+   "group": "Time"
+  },
+  {
    "owner": "layer",
    "path": "feedback.fadeIn",
    "label": "Fade in",
@@ -16999,6 +18154,17 @@
    "softMax": 2,
    "unit": "s",
    "group": "Sound envelope"
+  },
+  {
+   "owner": "clip",
+   "path": "srcIn",
+   "label": "Source in",
+   "type": "number",
+   "default": 0,
+   "keyable": false,
+   "unit": "frames",
+   "group": "Time",
+   "description": "First frame of the comp the clip plays (the lowest one when reversed)."
   },
   {
    "owner": "layer",
@@ -17200,6 +18366,19 @@
    "group": "Sound envelope"
   },
   {
+   "owner": "clip",
+   "path": "speed",
+   "label": "Speed",
+   "type": "number",
+   "default": 1,
+   "keyable": false,
+   "softMin": 0.1,
+   "softMax": 4,
+   "step": 0.05,
+   "group": "Time",
+   "description": "Comp frames per frame here. Negative plays backwards."
+  },
+  {
    "owner": "look",
    "path": "bleed.amount",
    "label": "Bleed",
@@ -17353,6 +18532,15 @@
    "softMax": 10,
    "unit": "s",
    "group": "Sound envelope"
+  },
+  {
+   "owner": "clip",
+   "path": "reverse",
+   "label": "Reverse",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Time"
   },
   {
    "owner": "look",
@@ -17535,6 +18723,34 @@
    "group": "Sound envelope"
   },
   {
+   "owner": "clip",
+   "path": "loop",
+   "label": "Past the end of the comp",
+   "type": "enum",
+   "default": "none",
+   "keyable": false,
+   "options": [
+    {
+     "value": "none",
+     "label": "Nothing"
+    },
+    {
+     "value": "hold",
+     "label": "Hold the last frame"
+    },
+    {
+     "value": "loop",
+     "label": "Loop"
+    },
+    {
+     "value": "pingpong",
+     "label": "Ping-pong"
+    }
+   ],
+   "group": "Time",
+   "description": "What plays when the clip reaches past the comp's frames."
+  },
+  {
    "owner": "node:fluid",
    "path": "vorticity",
    "label": "Vorticity",
@@ -17665,6 +18881,15 @@
    "min": 0,
    "softMax": 120,
    "group": "Grains"
+  },
+  {
+   "owner": "clip",
+   "path": "freeze",
+   "label": "Freeze",
+   "type": "boolean",
+   "default": false,
+   "keyable": true,
+   "group": "Time"
   },
   {
    "owner": "node:fluid",
@@ -17804,6 +19029,16 @@
    "group": "Grains"
   },
   {
+   "owner": "clip",
+   "path": "freezeFrame",
+   "label": "Freeze frame",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "unit": "frames",
+   "group": "Time"
+  },
+  {
    "owner": "node:fluid",
    "path": "pressureIters",
    "label": "Pressure iterations",
@@ -17939,6 +19174,15 @@
    "group": "Grains"
   },
   {
+   "owner": "clip",
+   "path": "remap",
+   "label": "Time remap",
+   "type": "boolean",
+   "default": false,
+   "keyable": false,
+   "group": "Time"
+  },
+  {
    "owner": "look",
    "path": "accumulation.enabled",
    "label": "Accumulate",
@@ -18071,6 +19315,17 @@
    "min": 8,
    "max": 32,
    "group": "Grains"
+  },
+  {
+   "owner": "clip",
+   "path": "remapTime",
+   "label": "Comp time",
+   "type": "number",
+   "default": 0,
+   "keyable": true,
+   "unit": "frames",
+   "group": "Time",
+   "description": "With Time remap on: the comp frame shown now. Key it to retime freely."
   },
   {
    "owner": "look",
@@ -22122,10 +23377,16 @@
   "!!findById",
   "!!s), indexOf, `d:$",
   "!e.members) ? (",
+  "\" (double-click the clip to open it)",
   "\" (first selected)",
+  "\" (its own size, frames and camera), not the comp open in the viewport.",
+  "\" already contains \"",
+  "\" already contains \"$",
   "\" and assign the copy to the selected strokes",
   "\" and assign the copy to the selected strokes` : `Copy \"$",
   "\" and use it for new strokes",
+  "\" at frame",
+  "\" at frame $",
   "\" changes every fill that uses it.",
   "\" d=\"",
   "\" fill=\"",
@@ -22133,8 +23394,14 @@
   "\" from the current settings",
   "\" from the library",
   "\" height=\"",
+  "\" here",
   "\" inkscape:label=\"",
+  "\" is a comp layer: draw on a drawing layer, or double-click a clip to open its comp and draw there",
   "\" is locked",
+  "\" is not placed anywhere yet.",
+  "\" is the comp you are in: a comp cannot hold itself",
+  "\" is used by",
+  "\" is used by $",
   "\" loaded",
   "\" needs permission again",
   "\" needs permission again` : `Library location unavailable: $",
@@ -22144,12 +23411,17 @@
   "\" to the $",
   "\" viewBox=\"0 0",
   "\" xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\">",
+  "\": it contains it.",
+  "\": placing it here would loop forever",
   "\"? Its",
   "\"? Its $",
   "\"\\n",
   "\"\\n$",
+  "\"` : `Open comp$",
   "#000",
+  "#101114",
   "#111",
+  "#16181c",
   "#1a6fd0",
   "#1d1d20",
   "#1d1f23",
@@ -22235,6 +23507,7 @@
   "#ffd24a",
   "#ffd400",
   "#fff",
+  "#ffffff",
   "#usda 1.0",
   "%0",
   "%d",
@@ -22270,11 +23543,14 @@
   "(dir",
   "(docStore.doc.settings as unknown as Record",
   "(downloaded)",
+  "(drag a comp from the Comps panel onto it; double-click a clip to open its comp)",
   "(error ?",
   "(forces, symmetry, grids, cameras, motion paths)",
   "(frame",
   "(frame $",
   "(id: Id, kind: K, value: ConstraintSet[K] | undefined): void",
+  "(in",
+  "(in $",
   "(is",
   "(is $",
   "(k: string): T | null",
@@ -22283,6 +23559,7 @@
   "(key: string): T | null",
   "(keys kept; settings kept)",
   "(members)",
+  "(menu: string, items: T[]): T[]",
   "(missing sound)",
   "(mixed)",
   "(mixed: editing sets all)",
@@ -22308,6 +23585,7 @@
   "(whole render, ignores cuts)` : `$",
   "(width ? `%0$",
   "(x",
+  ") : first ? (",
   ") among",
   ") among $",
   ") as",
@@ -22319,7 +23597,9 @@
   "), `brush-library-$",
   "). Link a folder to keep a file copy.",
   "). Right-click: drivers",
+  ").\\nDelete the comp and those clips? Undo brings them back.",
   ").color ?? (st as Record",
+  ").comp ?? '')?.name || id}",
   ").join(',')}",
   ").join(',')}}",
   ").replace(/^[ .]+|[ .]+$/g,",
@@ -22372,6 +23652,7 @@
   ", ...rest])",
   ", `Clip $",
   ", `hold:$",
+  ", `srcIn:$",
   ", after:",
   ", b: ArrayLike",
   ", b: Pick",
@@ -22408,6 +23689,7 @@
   ", opt:",
   ", originals:",
   ", outer: ArrayLike",
+  ", playhead: number): number[]",
   ", prefix: string)",
   ", private ids: Id[], readonly mergeKey?: string)",
   ", res: FitResult)",
@@ -22422,6 +23704,7 @@
   ", weighted ?",
   ", wet:",
   ", where the animation ends.",
+  ", x: number, hit: ClipHit): ClipDrag",
   ",.json",
   ",0,",
   ",0,$",
@@ -22466,6 +23749,14 @@
   "../audio/BrushAudioInput",
   "../bake/bakeCommands",
   "../brushlib/LibraryView",
+  "../comps/ClipInspector",
+  "../comps/ClipMenu",
+  "../comps/CompBadge",
+  "../comps/CompBar",
+  "../comps/CompsList",
+  "../comps/PrecomposeDialog",
+  "../comps/clipDrag",
+  "../comps/clipLanes",
   "../drawing/HueTriangle",
   "../drawing/PenSettings",
   "../drawing/brushHooks",
@@ -22566,6 +23857,7 @@
   "./PaneHeader",
   "./PerfHud",
   "./PointerKind",
+  "./PrecomposeDialog",
   "./PropertyList",
   "./RangeBar",
   "./SoundAssetPicker",
@@ -22577,6 +23869,7 @@
   "./audioState",
   "./autoRelock",
   "./brushSize",
+  "./clipContext",
   "./curveData",
   "./drawingState",
   "./editState",
@@ -22752,9 +24045,12 @@
   "50%",
   "51",
   "55% 55%)",
+  "6)",
   "60)",
   "61",
+  "64)",
   "6px 0",
+  "6px 0 0",
   "6px 0 4px",
   "6px 12px",
   "70px 1fr",
@@ -22784,6 +24080,7 @@
   "A",
   "A new Look with default settings, assigned to the selected strokes",
   "A new Look with default settings, used for new strokes",
+  "A new empty comp with the open comp's size and length",
   "A project keeps at least one layer",
   "A quarter second late",
   "A shape key has no value: move it in time, change its type",
@@ -22804,6 +24101,7 @@
   "Active surface",
   "Adaptive",
   "Add",
+  "Add \"",
   "Add After",
   "Add a key at the playhead on every shown curve",
   "Add a marker here (double-click the ruler too). Shift-click: remove marker here",
@@ -22813,6 +24111,8 @@
   "Add an image texture fill style on top",
   "Add as hole",
   "Add at the centre of the active surface (local to a selected group or surface)",
+  "Add comp here",
+  "Add comp to timeline",
   "Add constraint",
   "Add demo strokes",
   "Add driver",
@@ -22832,6 +24132,7 @@
   "Add morph target: select the morphing stroke first",
   "Add noise",
   "Add noise (amplitude)",
+  "Add picked comp to timeline",
   "Add scattered particles on top",
   "Add selection to fill as hole",
   "Add sound style",
@@ -22840,11 +24141,13 @@
   "Add style…",
   "Add swatch",
   "Add the ink colour to the project swatches",
-  "Add the selected strokes to the selected fill (or the fill of a selected outline) - Alt+H",
+  "Add the selected strokes to the selected fill (or the fill of a selected outline)",
   "Add to fill: nothing new to add",
   "Add to fill: select one fill (or one of its outlines) and the strokes to add",
   "Add to plane",
   "Add to selection",
+  "Add to timeline",
+  "Added \"",
   "Adds to the held drawing",
   "Affects",
   "After last drawing",
@@ -22906,11 +24209,12 @@
   "Amount for curve tools",
   "An emitter, wall, domain or setting changed: the old cache is still used until you re-run.",
   "Animate",
-  "Animate > Tween between drawings (Alt+T); selected cells = only that range",
+  "Animate > Tween between drawings; selected cells = only that range",
   "Animate On",
   "Animate On (add after)",
   "Animate On exposure",
   "Animate On preview",
+  "Animate On setups stay here (re-run Animate On inside the comp).",
   "Animate On: select strokes first",
   "Animate On…",
   "Animate head",
@@ -22977,9 +24281,11 @@
   "Back",
   "Back steps (on / opacity %, double-click resets)",
   "Back to no move, no rotation, scale 1 (keyed: at this frame, like any keyed edit)",
+  "Back to parent comp",
   "Back to shot",
   "Back to shot (follow cuts)",
   "Back to the library version",
+  "Back to the parent comp, at the frame where this clip shows",
   "Background",
   "Background colour",
   "Backspace",
@@ -23030,7 +24336,6 @@
   "Bind to brush",
   "Blank",
   "Blank frame",
-  "Blank frame (Alt+B)",
   "Blend",
   "Blend cancelled",
   "Blend numbers (same style types)",
@@ -23093,6 +24398,8 @@
   "Camera cut",
   "Cameras",
   "Cameras and cuts",
+  "Can't add it:",
+  "Can't show it:",
   "Cancel",
   "Cancel fluid sim",
   "Cancelled",
@@ -23142,12 +24449,21 @@
   "Click: use \"",
   "Clicking a copy selects its original. Group stacks apply after a stroke's own.",
   "Clip",
+  "Clip comp",
+  "Clip in the scene",
+  "Clip loop",
+  "Clip of",
+  "Clip source in",
+  "Clip speed",
+  "Clip speed in % (100 = normal, 200 = twice as fast, 50 = half; a negative value plays it the other way)",
+  "Clip transform",
+  "Clip:",
   "Close",
   "Close stroke",
   "Codec",
   "Colour",
   "Colour A (ink)",
-  "Colour B: click or X to swap",
+  "Colour B: click to swap",
   "Colour tag",
   "Colour tag (click to change)",
   "Colour tag (click to cycle)",
@@ -23155,6 +24471,11 @@
   "Comb",
   "Combine",
   "Command",
+  "Comp",
+  "Comp clip · double-click: open its comp · Ctrl+double-click: rename",
+  "Comp layer:",
+  "Comp layers do not merge: their clips are not drawings (precompose the layers instead)",
+  "Comps",
   "Constant",
   "Constraint",
   "Constraints",
@@ -23174,8 +24495,10 @@
   "Copy all channel curves",
   "Copy all help to clipboard",
   "Copy cells",
+  "Copy clips",
   "Copy curve",
   "Copy strokes",
+  "Copy the picked comp (everything inside gets new ids)",
   "Corner",
   "Corner angle",
   "Corners",
@@ -23209,6 +24532,7 @@
   "Ctrl+Shift+-",
   "Ctrl+Shift+=",
   "Ctrl+Shift+A",
+  "Ctrl+Shift+C",
   "Ctrl+Shift+D",
   "Ctrl+Shift+F",
   "Ctrl+Shift+G",
@@ -23236,6 +24560,7 @@
   "Cut",
   "Cut at selected point",
   "Cut cells",
+  "Cut clips",
   "Cut here",
   "Cut stroke",
   "Cut strokes",
@@ -23264,6 +24589,7 @@
   "Delete cells (ripple)",
   "Delete cells and close gap",
   "Delete clip",
+  "Delete clips",
   "Delete every shape key of the selected strokes; each keeps the shape it shows now",
   "Delete force",
   "Delete keys",
@@ -23275,6 +24601,7 @@
   "Delete shape key",
   "Delete stroke",
   "Delete strokes",
+  "Delete the picked comp (asks first when clips use it)",
   "Delete the selected clips (Delete)",
   "Delete the selected fill (its outlines stay)",
   "Delete this key",
@@ -23318,6 +24645,7 @@
   "Draft viewport (fewer dots)",
   "Draft viewport off: fewer dots only while interacting",
   "Draft viewport on: fewer dots all the time (renders are not affected)",
+  "Drag a comp onto the timeline to place it. Double-click a clip there to open its comp.",
   "Drag length",
   "Drag onto another property to make it follow this one (Link driver)",
   "Drag this onto a property label to drive it from the signal",
@@ -23328,6 +24656,7 @@
   "Drag: move the start of the visible range (zoom)",
   "Draw",
   "Draw a drawing, make a new drawing some frames later and draw it again",
+  "Draw it",
   "Draw new strokes with \"",
   "Draw off",
   "Draw on",
@@ -23351,7 +24680,7 @@
   "Driven properties",
   "Driven properties of the selection",
   "Drivers",
-  "Drop a marker at the playhead (Shift+M): tap in time with playback",
+  "Drop a marker at the playhead: tap in time with playback",
   "Drop sound files here or use ♪+. Click a clip to edit it.",
   "Drop sound files: onto a track to add clips, below the tracks for a new track",
   "Drop to the surface behind",
@@ -23362,8 +24691,9 @@
   "Duplicate",
   "Duplicate Look",
   "Duplicate clip",
+  "Duplicate clips",
+  "Duplicate comp",
   "Duplicate drawing",
-  "Duplicate drawing (Alt+D)",
   "Duplicate field",
   "Duplicate keys",
   "Duplicate layer",
@@ -23431,6 +24761,7 @@
   "Eraser radius in screen px. With the eraser active, [ / ] make it smaller / larger.",
   "Eraser size",
   "Eraser:",
+  "Esc",
   "Escape",
   "Even",
   "Every",
@@ -23478,7 +24809,7 @@
   "Favourite: pin to the top",
   "Feedback trail",
   "Fewer ahead",
-  "Fewer back (Alt+-)",
+  "Fewer back",
   "Field",
   "Field B",
   "Field from strokes",
@@ -23509,7 +24840,8 @@
   "Finish",
   "First fill Look (",
   "First frame / in mark",
-  "First frame / in mark (Home)",
+  "First frame of the clip here (it never lands on another clip)",
+  "First frame of the comp it plays (the lowest one when reversed)",
   "First step",
   "Fit",
   "Fit in a worker",
@@ -23556,6 +24888,7 @@
   "Force-only Look",
   "Force-only brush (no ink)",
   "Forces",
+  "Forces attached to these layers or their strokes stay here.",
   "Forces, fluids and feedback trails: where each one is active",
   "Forge",
   "Format",
@@ -23571,10 +24904,13 @@
   "Frame selection",
   "Frames",
   "Frames + video",
+  "Frames it plays here (trims the end; the content does not move)",
   "Frames only",
   "Frames per object",
   "Freehand: draw a section",
   "Freeze",
+  "Freeze frame",
+  "Freeze frame here",
   "Freeze transforms",
   "Frequency",
   "From",
@@ -23647,9 +24983,9 @@
   "Hold",
   "Hold each computed in-between for N frames",
   "Hold longer",
-  "Hold longer (Alt+Shift+Right)",
   "Hold shorter",
-  "Hold shorter (Alt+Shift+Left)",
+  "Hold the comp frame shown at the playhead for the whole clip",
+  "Hold the last frame",
   "Hold: keeps this pose until the next key",
   "Hole / contour",
   "Home",
@@ -23692,6 +25028,8 @@
   "In mark",
   "In space",
   "In the same drawing",
+  "In this scene",
+  "In this scene (strokes join this camera and 3D scene)",
   "Inbetween this segment (off: the frames show whatever drawings are there)",
   "Include bound force",
   "Include colour",
@@ -23718,6 +25056,7 @@
   "Isolate selection",
   "Isolate selection (hide everything else); click again to show all",
   "Isolate selection / show all",
+  "It can't go into \"",
   "Iterations",
   "Its Look and colour plus the current brush settings",
   "Its strokes switch to the project default Look",
@@ -23752,11 +25091,13 @@
   "Key shape: select one or more strokes",
   "Key shown curves",
   "Key speed",
+  "Key the comp frame shown at each frame (Comp time in the Inspector)",
   "Key the head 0 -> 1 over 24 frames from here",
   "Key transform",
   "Key type:",
   "Key type: go to a key drawing of a tweened layer",
   "Key volume",
+  "Key which comp frame shows at each frame (two keys keep the current timing to start with)",
   "Keyed",
   "Keymap",
   "Keys of the selection (and pinned objects)",
@@ -23766,7 +25107,6 @@
   "Larger brush",
   "Lasso",
   "Last frame / out mark",
-  "Last frame / out mark (End)",
   "Last preset applied:",
   "Last run:",
   "Last step",
@@ -23792,6 +25132,8 @@
   "Leave it (the line disappears when its drawing ends)",
   "Left",
   "Left to right",
+  "Length",
+  "Length of this comp's timeline",
   "Level",
   "Library",
   "Library brush",
@@ -23844,6 +25186,8 @@
   "MAX_SYMMETRY_COPIES ?",
   "MAX_SYMMETRY_COPIES ? ` - over the $",
   "MB)\\n",
+  "Main comp (",
+  "Main comp: what \"render main comp\" and Forge use",
   "Make Look unique",
   "Make key from in-between",
   "Make key here",
@@ -23886,7 +25230,7 @@
   "Model imported with notes:\\n-",
   "More",
   "More ahead",
-  "More back (Alt+=)",
+  "More back",
   "Morph cancelled",
   "Morph targets",
   "Morph to",
@@ -23903,6 +25247,7 @@
   "Move along circular arcs about a pivot (swings, rotations)",
   "Move camera",
   "Move cells",
+  "Move clip",
   "Move down",
   "Move edit point",
   "Move effect range",
@@ -23914,6 +25259,7 @@
   "Move points",
   "Move strokes",
   "Move strokes to active surface (keep in place)",
+  "Move the selected layers into a new comp",
   "Move the strokes to a persistent layer (shown on every frame)",
   "Move to active",
   "Move to drawing",
@@ -23927,7 +25273,7 @@
   "Mute",
   "Mute audio",
   "My sound",
-  "N new strokes stepping from A to B (Ctrl+Alt+B)",
+  "N new strokes stepping from A to B",
   "NURBS",
   "Name",
   "Naming",
@@ -23942,10 +25288,10 @@
   "New Look",
   "New audio track",
   "New camera",
+  "New comp",
   "New curve",
   "New cylinder surface",
   "New drawing",
-  "New drawing (Alt+N)",
   "New drawing, 1 frame (TVPaint)",
   "New drawing, held to the next",
   "New empty audio track",
@@ -23969,9 +25315,7 @@
   "New version",
   "Next",
   "Next drawing",
-  "Next drawing (Alt+Right)",
   "Next frame",
-  "Next frame (Right)",
   "Next library brush",
   "No Look",
   "No Look: a plain solid fill in the fill colour.",
@@ -23997,8 +25341,10 @@
   "No output folder chosen: the frames download as a ZIP",
   "No paths found in",
   "No renderer.",
+  "No room for the clip there",
   "No saved brushes yet. Set up a brush and a Look, then \"Save current as new brush…\", or duplicate a built-in one.",
   "No shape keys on the selection",
+  "No such clip",
   "No surface or layer to import onto",
   "No video encoder for",
   "None",
@@ -24019,6 +25365,7 @@
   "Not saved yet (autosave keeps a browser copy).",
   "Not simulated",
   "NotFoundError",
+  "Nothing",
   "Now the library (",
   "Nudge keys",
   "O",
@@ -24043,13 +25390,15 @@
   "On:",
   "Once",
   "One after another",
-  "One fill from every selected stroke (inner outlines become holes) - Ctrl+Shift+F",
+  "One fill from every selected stroke (inner outlines become holes)",
   "One per frame after A's drawing",
+  "One view (the render pane)",
+  "One view (the work pane)",
   "One wedge only",
   "Onion",
   "Onion skin",
   "Onion skin on this layer (scope: layers with onion on)",
-  "Onion skin on/off (O)",
+  "Onion skin on/off",
   "Onion skin settings",
   "Onion skin: one fewer ahead",
   "Onion skin: one fewer back",
@@ -24061,9 +25410,17 @@
   "Opacity",
   "Opacity % (empty = from the falloff curve)",
   "Open",
+  "Open another comp first",
+  "Open comp",
+  "Open comp (",
+  "Open comp picked in the Comps panel",
+  "Open comp. Click: back to \"",
+  "Open comp:",
   "Open help folder location",
   "Open project folder…",
+  "Open selected clip's comp",
   "Open stroke",
+  "Open the comp at the frame this clip shows now (double-click the clip in the timeline does the same)",
   "Opened",
   "Opened folder",
   "Opening a project folder needs the File System Access API (Chrome or Edge)",
@@ -24127,13 +25484,19 @@
   "Particle focus on / off",
   "Particles only",
   "Passes",
+  "Past the end of the comp",
   "Paste",
   "Paste and replace range",
+  "Paste at playhead",
   "Paste at playhead (Ctrl+V)",
   "Paste cells",
   "Paste cells at playhead",
+  "Paste cells onto a drawing layer",
   "Paste channel curves",
   "Paste channel curves onto the selected strokes",
+  "Paste clips",
+  "Paste clips at playhead",
+  "Paste clips here",
   "Paste curve",
   "Paste keys",
   "Paste keys (replace)",
@@ -24163,6 +25526,7 @@
   "Perspective",
   "Phase",
   "Pick",
+  "Pick a comp in the Comps panel first",
   "Pick a layer in the timeline.",
   "Pick from selection",
   "Pick ink colour from selected stroke",
@@ -24178,14 +25542,14 @@
   "Pitch spread",
   "Pivot",
   "Pivot…",
+  "Place the picked comp in the open comp at the playhead (or drag it onto the timeline)",
   "Place ✺",
   "Plain line",
   "Plane",
   "Play",
   "Play / pause",
-  "Play / pause (Alt+P)",
   "Play backwards",
-  "Play backwards (Alt+Shift+P)",
+  "Play clip forwards",
   "Play forward",
   "Play in–out range only",
   "Play only between the in and out marks",
@@ -24198,6 +25562,11 @@
   "Points",
   "Position",
   "Positive side",
+  "Precomp",
+  "Precompose",
+  "Precompose selected layers…",
+  "Precomposed into \"",
+  "Precompose…",
   "Predicted tip",
   "Preferences: Keymap…",
   "Preferences: pen and tablet",
@@ -24216,9 +25585,7 @@
   "Pressure smoothing",
   "Preview",
   "Previous drawing",
-  "Previous drawing (Alt+Left)",
   "Previous frame",
-  "Previous frame (Left)",
   "Previous library brush",
   "ProRes 422 HQ",
   "ProRes 4444 + alpha",
@@ -24241,6 +25608,7 @@
   "Push",
   "Pushes flow along / sideways / outward from the line",
   "Put results",
+  "Put the playhead inside a clip to split it",
   "Q",
   "Quality",
   "Queue",
@@ -24285,7 +25653,6 @@
   "Rectangle",
   "Red",
   "Redo",
-  "Redo (Ctrl+Shift+Z)",
   "Redraw",
   "Reduce",
   "Reference",
@@ -24344,14 +25711,18 @@
   "Render (",
   "Render camera",
   "Render camera relocked (no camera edits for a while)",
+  "Render clip separately",
   "Render current frame",
   "Render only the current frame",
   "Render only the current frame with these settings (a quick check)",
   "Render sequence",
   "Render settings…",
   "Render this frame's linear depth (near..far ramp) as a PNG",
+  "Rendered separately",
+  "Rendered separately (through its own camera, as a picture)",
   "Rendered view",
   "Renderer unavailable",
+  "Renders \"",
   "Renders at N× and averages down (anti-aliasing)",
   "Reorder drivers",
   "Reorder layers",
@@ -24387,6 +25758,7 @@
   "Reveal",
   "Reverse",
   "Reverse cells",
+  "Reverse clip",
   "Reverse direction",
   "Reverse pair",
   "Reversed",
@@ -24473,7 +25845,7 @@
   "Segment on",
   "Segment timing",
   "Select",
-  "Select A then B (or only A, then click B): A morphs into B with a keyable Morph value (Ctrl+Alt+M)",
+  "Select A then B (or only A, then click B): A morphs into B with a keyable Morph value",
   "Select a camera first (outliner or viewport)",
   "Select a fill (click inside it) to edit it. With the Fill tool (G), click inside a closed stroke to fill it.",
   "Select a point to cut at (point level).",
@@ -24486,6 +25858,7 @@
   "Select all points",
   "Select all strokes in frame",
   "Select every 2nd point",
+  "Select layers to precompose (in the timeline or the outliner)",
   "Select only",
   "Select or pin objects",
   "Select smear targets",
@@ -24503,23 +25876,27 @@
   "Selected:",
   "Selection",
   "Selection sets",
+  "Selection sets are not carried over.",
   "Send document changes to Forge nodes in other tabs of this origin (BroadcastChannel 'particle-drawing')",
   "Send edits to Forge",
   "Sequence by",
   "Set",
   "Set 1",
   "Set all",
+  "Set as main",
+  "Set as main comp",
   "Set expression",
   "Set in mark",
-  "Set in mark here (Alt+I)",
+  "Set in mark here",
   "Set key",
   "Set key frame",
   "Set key value",
   "Set on ones",
   "Set on threes",
   "Set on twos",
+  "Set open comp as main",
   "Set out mark",
-  "Set out mark here (Alt+O)",
+  "Set out mark here",
   "Set the ink colour on every selected stroke (one undo step). Ctrl+Alt+C",
   "Set value",
   "SetMany: values and entries differ in length",
@@ -24558,7 +25935,7 @@
   "Shot (follows cuts) ·",
   "Show",
   "Show all (end isolate)",
-  "Show both keys overlaid with numbered strokes; click a stroke, then its partner (Alt+Y)",
+  "Show both keys overlaid with numbered strokes; click a stroke, then its partner",
   "Show every channel lane",
   "Show layer",
   "Show only the selected (and pinned) objects; off lists every animated object",
@@ -24582,6 +25959,7 @@
   "Simulate frames",
   "Size",
   "Skip those",
+  "Skipped",
   "Slides off",
   "Smaller brush",
   "Smear",
@@ -24610,6 +25988,7 @@
   "Solo",
   "Solo audio",
   "Solo layer",
+  "Some fills and their outlines end up in different comps.",
   "Sort by depth",
   "Sound",
   "Sound as long as the line is on screen",
@@ -24622,6 +26001,7 @@
   "Sound while drawing",
   "Sounds imported into this project",
   "Source",
+  "Source in",
   "Source side",
   "Space",
   "Spacing",
@@ -24629,13 +26009,18 @@
   "Spd",
   "Speed",
   "Speed max",
+  "Speed must be a number other than 0",
   "Speed overlay (slope)",
+  "Speed…",
   "Sphere",
   "Split",
+  "Split at playhead",
   "Split at the playhead (S)",
   "Split audio clips at playhead",
   "Split clip",
+  "Split clips at playhead",
   "Split: side by side / stacked",
+  "Split: two views, each with its own camera",
   "Spray",
   "Square 1080×1080",
   "Stabiliser",
@@ -24662,12 +26047,13 @@
   "Store the brush-bound forces; using the brush adds them to the project",
   "Store the ink colour; using the brush then sets it",
   "Store the live symmetry stack; using the brush switches live symmetry on with it",
-  "Store the selected strokes' shape at this frame (Alt+S)",
+  "Store the selected strokes' shape at this frame",
   "Straight",
   "Streamlines",
   "Strength",
   "Strength from",
   "Stretch / retime cells…",
+  "Stretch clip",
   "String length",
   "Stroke",
   "Stroke and particles",
@@ -24700,7 +26086,6 @@
   "Surfaces",
   "Sustain",
   "Swap",
-  "Swap A/B (X)",
   "Swap buffer curve",
   "Swap colours A/B",
   "Swap the shown curves with their buffer",
@@ -24747,8 +26132,13 @@
   "The brush library database is blocked by another tab",
   "The brush takes on the colour of lines it crosses",
   "The built help files are in the repository folder docs/help/dist/ :\\n",
+  "The comp is rendered through its own camera and placed here as a picture",
+  "The comp this clip shows (comps that contain this one are not offered: that would loop)",
+  "The comp this job renders was deleted",
+  "The comp's strokes join this comp's 3D scene and camera",
   "The document, panels, save and load still work.",
   "The drawing is shorter than the animation.",
+  "The layers are not next to each other: the layers between them will end up above or below the new comp.",
   "The local helper is not running (npm run helper)",
   "The local helper is not running (npm run helper).",
   "The pen's eraser end erases with these settings while the brush is active.",
@@ -24763,6 +26153,7 @@
   "This browser cannot encode video (no WebCodecs). Use Chrome or Edge, or render frames.",
   "This browser cannot write to folders.",
   "This browser saves by download.",
+  "This comp cannot be deleted",
   "This force type is a placeholder for a later version and does nothing yet.",
   "This in-between becomes a key drawing you can correct (splits the segment)",
   "This project has an older version of this brush's Look. The library version was added as a separate Look.",
@@ -24771,6 +26162,10 @@
   "This view looks through a different camera from the one a render uses at this frame",
   "Threshold (0..1)",
   "Tim",
+  "Time",
+  "Time remap",
+  "Time remap off",
+  "Time remap on",
   "Timeline",
   "Timing",
   "Timing (progress → pose)",
@@ -24803,6 +26198,7 @@
   "Transform points",
   "Transform strokes",
   "Translate",
+  "Trim clip",
   "Trim effect",
   "Try: bouncing ball",
   "Tumble camera",
@@ -24812,7 +26208,7 @@
   "Turn on",
   "Turn stroke sound on for this project (Animate > Stroke sound)",
   "Turn the copies at this frame into real strokes",
-  "Turn the tween off (keys and settings stay) — Alt+T",
+  "Turn the tween off (keys and settings stay)",
   "Tween",
   "Tween Looks",
   "Tween between drawings",
@@ -24849,9 +26245,10 @@
   "Unbind",
   "Unbind force",
   "Undo",
-  "Undo (Ctrl+Z)",
   "Unexpose from Forge",
   "Unfavourite",
+  "Unfreeze",
+  "Unfreeze clip",
   "Ungroup",
   "Units between points; overrides the count when above 0",
   "Universal (Y)",
@@ -24936,6 +26333,7 @@
   "Where is it stored?",
   "Where the force is attached decides what it touches; local forces move with their owner",
   "Where the sound comes from",
+  "Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)",
   "Which stroke data changes each part of the sound. Amount below 0 inverts.",
   "Whole library as a .zip of .pdbrush files",
   "Whole line",
@@ -24960,6 +26358,7 @@
   "X and Y",
   "Y",
   "Y (top/bottom)",
+  "You opened this comp from a clip: go back to where that clip shows",
   "Z",
   "Z (depth)",
   "Z (on the page)",
@@ -24992,12 +26391,14 @@
   "[sims] could not read",
   "[sims] could not store the cache in browser storage",
   "[stroke sound] worklet failed to load",
+  "[title], [data-tip]",
   "[viewport] render failed",
   "[work view] render failed",
   "\\\\s",
   "\\\\s*:\\\\s*([^;]+)",
   "\\\\s*=\\\\s*(\"([^\"]*)\"|'([^']*)')",
   "\\n",
+  "\\nDouble-click: open · drag onto the timeline: add it as a clip",
   "\\nIf this is the integrated GPU on a machine with a discrete one, see Help > About.",
   "\\n\\n",
   "\\u0001FRAME\\u0001",
@@ -25005,10 +26406,13 @@
   "]+)[\"",
   "]/.test(a) ? `",
   "]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '",
+  "^(?:(?:Ctrl|Cmd|Alt|Shift)\\+)*",
   "` : `Imported $",
   "` : capturing ? 'Press a key (Backspace clears, Esc cancels)' : `Click to change$",
+  "` | `tool:$",
   "`, `Layer: $",
   "`, `Stroke $",
+  "`, kind: 'clip', id: c.id, label: `$",
   "`, kind: 'drawing', label: `Drawing @ $",
   "`, kind: 'effects', depth: 1, label: `Effects reaching this stroke ($",
   "`, kind: 'tool', label: `$",
@@ -25026,10 +26430,29 @@
   "absolute",
   "across",
   "action",
+  "action:audio.tapMarker",
+  "action:fill.addHole",
+  "action:frames.blankFrame",
+  "action:frames.duplicateDrawing",
+  "action:frames.holdLonger",
+  "action:frames.holdShorter",
+  "action:frames.newDrawing",
   "action:frames.nextDrawing",
+  "action:frames.nextFrame",
+  "action:frames.onionLess",
+  "action:frames.onionMore",
+  "action:frames.playBack",
   "action:frames.prevDrawing",
+  "action:frames.prevFrame",
+  "action:frames.setIn",
+  "action:frames.setOut",
+  "action:points.selectAll",
+  "action:shapeKeys.key",
+  "action:stroke.insertPoint",
+  "action:tween.morphTo",
   "action:view.frameAll",
   "action:view.resetRotation",
+  "action:view.simpleMode",
   "activeEnd",
   "activeStart",
   "adaptive",
@@ -25101,6 +26524,7 @@
   "b.min[0]",
   "back",
   "background",
+  "backspace",
   "bake",
   "bake(s) removed",
   "band",
@@ -25122,6 +26546,7 @@
   "blend width, colour… (off: keep A's)",
   "block",
   "blur",
+  "body",
   "boolean",
   "boolean)",
   "both",
@@ -25154,6 +26579,7 @@
   "button",
   "byPoints",
   "c",
+  "c.start + dt",
   "cache",
   "calc(100vh -",
   "calc(100vw - 32px)",
@@ -25170,6 +26596,7 @@
   "case 'editPoint':",
   "case 'handle':",
   "case 'width':",
+  "cell",
   "cells",
   "center",
   "centre",
@@ -25183,7 +26610,12 @@
   "clean",
   "clear",
   "clip",
+  "clip$",
+  "clip(s) that would put a comp inside itself",
+  "clips",
+  "clips)",
   "closed",
+  "clp",
   "collapse",
   "collide",
   "color",
@@ -25198,6 +26630,16 @@
   "commit",
   "comp",
   "componentType",
+  "comps",
+  "comps.addToTimeline",
+  "comps.copyClips",
+  "comps.cutClips",
+  "comps.duplicateClips",
+  "comps.openClip",
+  "comps.openPicked",
+  "comps.pasteClips",
+  "comps.setMain",
+  "comps.splitClips",
   "cone",
   "conflicting bindings",
   "conserveInk",
@@ -25342,6 +26784,7 @@
   "eraser",
   "eraser.cycleMode",
   "es",
+  "escape",
   "estimate from the viewport",
   "even",
   "evenodd",
@@ -25353,6 +26796,8 @@
   "extend",
   "eyedropper",
   "f",
+  "f ·",
+  "f)",
   "f32",
   "f64",
   "facing",
@@ -25441,6 +26886,7 @@
   "format",
   "forward",
   "fps",
+  "fps is shared by every comp.",
   "fr",
   "fr,",
   "fr, $",
@@ -25477,6 +26923,8 @@
   "frames.useRange",
   "framesPerSecond =",
   "free",
+  "freeze",
+  "freezeFrame",
   "frequency",
   "from",
   "from the last render",
@@ -25550,8 +26998,10 @@
   "in",
   "in the same order",
   "in this browser; try a smaller size, or render frames",
+  "in this comp.",
   "include",
   "index",
+  "index)",
   "infinite",
   "inherited",
   "ink",
@@ -25581,6 +27031,7 @@
   "jpg",
   "k",
   "k[0]",
+  "kbd",
   "keep",
   "keep B",
   "keep strokes in place",
@@ -25590,6 +27041,7 @@
   "key",
   "key drawings, frames between them are inbetweened",
   "key on frame",
+  "key the comp frame",
   "keyW)",
   "keydown",
   "keys",
@@ -25647,6 +27099,7 @@
   "loopFrames",
   "m",
   "m $",
+  "main",
   "mapping",
   "markers",
   "marquee",
@@ -25722,6 +27175,7 @@
   "negative",
   "new",
   "new stroke(s)",
+  "newLayer",
   "nextOn",
   "nextOpacity",
   "no",
@@ -25738,7 +27192,9 @@
   "normals",
   "not found",
   "not found`),",
+  "not on screen at this frame",
   "note",
+  "now",
   "nowrap",
   "null",
   "number",
@@ -25867,6 +27323,8 @@
   "pointerdown",
   "pointerleave",
   "pointermove",
+  "pointerout",
+  "pointerover",
   "pointerup",
   "points",
   "points · max deviation",
@@ -25937,6 +27395,8 @@
   "reference",
   "relative",
   "release",
+  "remap",
+  "remapTime",
   "remove",
   "removeSample",
   "removed",
@@ -25957,6 +27417,7 @@
   "reroll",
   "reset",
   "restore",
+  "rev",
   "reveal",
   "reverbSend",
   "reverse",
@@ -26109,6 +27570,7 @@
   "scene.projectNormal",
   "scene.projectView",
   "screen",
+  "scroll",
   "scrollRows",
   "scrub",
   "search",
@@ -26147,6 +27609,7 @@
   "shiftY",
   "shot",
   "showDirectoryPicker",
+  "shows its frame",
   "shutterAngle",
   "side by side",
   "sideways",
@@ -26180,6 +27643,7 @@
   "soundFx",
   "source",
   "space",
+  "span",
   "speed",
   "speedMax",
   "sphere",
@@ -26189,6 +27653,8 @@
   "sprite",
   "square",
   "square1080",
+  "srcIn",
+  "srcIn:",
   "stabiliser",
   "stacked",
   "stagger",
@@ -26293,6 +27759,7 @@
   "timeline",
   "timing",
   "tint",
+  "title",
   "to",
   "together",
   "toggle",
@@ -26303,6 +27770,7 @@
   "tool",
   "toolOptions",
   "tools",
+  "tooltip",
   "top",
   "topBottom",
   "tornado",
@@ -26377,6 +27845,7 @@
   "var(--pd-panel, #2a2b30)",
   "var(--pd-panel-2, #2a2b30)",
   "var(--pd-sel, rgba(64,160,255,0.18))",
+  "var(--pd-text)",
   "vec3",
   "vectorField",
   "version",
@@ -26462,6 +27931,7 @@
   "zoomValue",
   "zustand",
   "zz",
+  "{comps.find((c) => c.id === renderComp)?.name}",
   "{fillLook.name}",
   "{l.name}",
   "{lastDeleted.name}",
@@ -26472,6 +27942,7 @@
   "| undefined)?.enabled ?",
   "| undefined)?.targets))",
   "}.polylines.",
+  "~c",
   "· Final quality ×",
   "· LOD",
   "· density ×",
@@ -26503,6 +27974,7 @@
   "— ffmpeg",
   "— ffmpeg $",
   "— tiled (GPU limit",
+  "‹ Back",
   "⇄ Pairs view",
   "−",
   "−1",

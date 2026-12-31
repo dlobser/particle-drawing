@@ -12,7 +12,7 @@ const cache = new WeakMap<Float32Array, { version: number; count: number; window
 
 /** Corner detection window: half the band's mean half extent (turns within it are corners), at least 2 units. */
 export function cornerWindow(item: StyleItem): number {
-  const sc = Number(readParam<number>(item.style, OWNER, 'scatter')) || 0;
+  const sc = (Number(readParam<number>(item.style, OWNER, 'scatter')) || 0) * (item.unitScale && item.unitScale > 0 ? item.unitScale : 1);
   const ga = Number(readParam<number>(item.style, OWNER, 'grain.amount')) || 0;
   const d = item.bakedData;
   let R = 0.5 * Math.max(0, item.meanWidth) + sc * ga;

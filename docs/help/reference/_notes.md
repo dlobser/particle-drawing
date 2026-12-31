@@ -19,6 +19,9 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 ## menu:Animate
 Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback range, Animate On, keys, audio.
 
+## menu:Comp
+Comps (several timelines in one project, like After Effects precomps): new and duplicate comps, the main comp, opening a clip's comp and going back, placing a comp in the open comp, Precompose, and clip edits (split, duplicate, copy, cut, paste). More clip commands are in the right-click menu of a comp layer in the Timeline's Frames tab. See [Comps and clips](../tutorials/comps.md).
+
 ## menu:Render
 Render settings, sequences, stills and playblasts, exports and presets, bakes, depth effect switches, audio mixdown.
 
@@ -92,7 +95,7 @@ Exports and imports: SVG, baked polylines, USD, presets, Blender import script.
 The brush you draw with: ink and background colour, width, capture settings (stabiliser, Keep raw) and the dynamics grid (which pen input — pressure, speed, tilt… — drives which channel — width, opacity, scatter…), plus a shelf of library brushes.
 
 ## panel:timeline
-The bottom Timeline with tabs: **Frames** (layers and drawings as cells, holds, onion skin, effect range lanes), **Dope sheet** (keys), **Curves** (key curves) and **Audio** (tracks, clips, waveforms, signals). One ruler and playhead are shared by all tabs.
+The bottom Timeline with tabs: **Frames** (layers and drawings as cells, holds, onion skin, effect range lanes; comp layers show their clips as bars), **Dope sheet** (keys), **Curves** (key curves) and **Audio** (tracks, clips, waveforms, signals). One ruler and playhead are shared by all tabs.
 
 ## panel:brushLibrary
 Saved brushes (brush settings plus their Look): grid with thumbnails, search, folders and tags, favourites, recent, drag to reorder, drop `.pdbrush` files to import, save with include options, Update / Revert for a modified brush, and linking a library folder. See [Brush library](../tutorials/brush-library.md).
@@ -105,6 +108,9 @@ Options of the drawing helpers: eraser (mode, size, active layer only), shapes a
 
 ## panel:look
 The project's Looks as a shelf: click one to use it for new strokes, or to assign it to the selected strokes. New / Duplicate / Assign / Make unique, and the style stack editor (particles, ribbon, line styles) of the Look being edited. See [Looks](../tutorials/looks.md).
+
+## panel:comps
+Every comp of the project with its length, seconds and size; the open comp is marked open, the main comp ★ (click the star to make a comp main). Click picks a comp, double-click opens it, drag it onto the Timeline's Frames tab to place it as a clip. New / Duplicate / Rename / Delete, Open, Set as main, Add to timeline and Precompose…; below: the open comp's own length, size and background (the frame rate is shared). See [Comps and clips](../tutorials/comps.md).
 
 ## panel:outliner
 Everything in the scene as a tree: layers, drawings, strokes, groups, surfaces, cameras, forces. Click to select; double-click a camera to look through it.

@@ -47,6 +47,7 @@ export function createDocument(opts: { width?: number; height?: number; fps?: nu
   const home = createNode<SurfaceNode>('surface', { name: 'Home Plane', shape: 'plane' });
   const focal = 35;
   const camera = createNode<CameraNode>('camera', { name: 'Render Camera', focalLength: focal });
+  const comp = newId('cmp');
   camera.transform.t = [0, 0, Math.round(homePlaneDistance(focal, height) * 1000) / 1000];
   camera.focusDistance = camera.transform.t[2];
 
@@ -73,6 +74,10 @@ export function createDocument(opts: { width?: number; height?: number; fps?: nu
     assets: [],
     fields: [],
     buffers: [],
+    // one comp, open and main (core/comps): its content is the top level above
+    comps: [{ id: comp, name: 'Main' }],
+    openComp: comp,
+    mainComp: comp,
   };
 }
 

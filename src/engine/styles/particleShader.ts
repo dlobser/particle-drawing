@@ -99,7 +99,13 @@ fn dotStream(rec: StrokeRec, seed: u32, i: u32) -> vec2u {
   return vec2u(seed ^ 0xa54ff53au, i - nBody - nc0);
 }
 
-fn placeDot(rec: StrokeRec, P: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> Placed {
+fn placeDot(rec: StrokeRec, look: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> Placed {
+  // Look lengths are in brush units; the stroke's surface may use other units (a scaled sphere, a far page)
+  var P = look;
+  let unit = select(1.0, rec.unit, rec.unit > 0.0);
+  P.scatter *= unit;
+  P.thickness *= unit;
+  P.alongJitter *= unit;
   var o: Placed;
   o.ok = false;
   let capMode = P.ends & 3u;
@@ -139,7 +145,7 @@ fn placeDot(rec: StrokeRec, P: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> P
   let x01 = clamp(v * 0.5 + 0.5, 0.0, 1.0);
   let halfW = 0.5 * Sb.width * M.width;
   let worldPos = (rec.model * vec4f(S.pos, 1.0)).xyz;
-  let n = grainNoise(P, seed, ri, s, r.w * 61.7, worldPos);
+  let n = grainNoise(P, seed, ri, s / unit, r.w * 61.7, worldPos);
   let spread = (Sb.scatter + P.scatter) * Sb.jitter * P.grainAmount * M.scatter;
   // Sideways scatter follows the cross-section as well, so a thin line that is mostly scatter still
   // shows the profile. With an even profile the table is linear and this equals n.x.
@@ -228,8 +234,8 @@ fn placeDot(rec: StrokeRec, P: PLook, seed: u32, i: u32, ri: u32, r: vec4f) -> P
       }
     }
   }
-  let offset = side * y
-             + S.normal * z
+  let offset = side * (y * pdEven(rec.model, side))
+             + S.normal * (z * pdEven(rec.model, S.normal))
              + tng * (n.z * P.alongJitter * P.grainAmount * S.jitter);
   o.p = pos + offset - 2.0 * fold;
   S.pos = pos;

@@ -52,10 +52,10 @@ export function bandRadius(data: Float32Array, i: number, lookScatter: number, g
 }
 
 /** Number of cap dots before the start and after the end (packed in StrokeRec.pad2 as n0 | n1 << 16). */
-export function planCaps(item: Pick<StyleItem, 'bakedData' | 'sampleCount' | 'meanWidth'>, style: LookStyle, spacing: number, bodyCount: number): [number, number] {
+export function planCaps(item: Pick<StyleItem, 'bakedData' | 'sampleCount' | 'meanWidth' | 'unitScale'>, style: LookStyle, spacing: number, bodyCount: number): [number, number] {
   const mode = CAP_MODES.indexOf(readParam<string>(style, OWNER, 'cap') as CapMode);
   if (mode <= 0 || !(spacing > 0) || bodyCount <= 0) return [0, 0];
-  const sc = Number(readParam<number>(style, OWNER, 'scatter')) || 0;
+  const sc = (Number(readParam<number>(style, OWNER, 'scatter')) || 0) * (item.unitScale && item.unitScale > 0 ? item.unitScale : 1);
   const ga = Number(readParam<number>(style, OWNER, 'grain.amount')) || 0;
   const k = mode === 2 ? 2 : 1;
   const d = item.bakedData;

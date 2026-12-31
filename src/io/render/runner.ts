@@ -17,12 +17,15 @@
  * symmetry are document data and are never switched off for a render.
  * The engine has no background / layer-isolate options, so background off and per-layer passes override
  * the document's background alpha / layer visibility synchronously around each renderFrame call.
+ * `settings.comp` renders that comp (core/comps compView; the open comp when unset): the job works on the
+ * comp's view, which the engine draws through RenderOptions.document.
  */
 import { cameraFromNode, type CameraState } from '../../engine/camera';
 import type { Engine, RenderOptions } from '../../engine/engine';
 import { evaluateScene } from '../../engine/evaluate';
 import { activeRenderCameraId } from '../../engine/scene/cameras';
 import type { CameraNode, PDDocument } from '../../core/types';
+import { compView, isCompView } from '../../core/comps/model';
 import { ffmpegPattern, safeFilePart } from '../naming';
 import { projectBaseName } from '../projectFiles';
 import { videoExtension } from '../ffmpeg';
@@ -188,6 +191,8 @@ export async function renderAccumulated(engine: Engine, doc: PDDocument, frame: 
   const bgra = engine.format.startsWith('bgra');
   const acc = new Accumulator(width, height);
   const { time, options: base } = fileRenderOptions(frame, s, doc);
+  // a comp that is not open (runRender passes its view): the engine draws that document
+  if (isCompView(doc)) base.document = doc;
   const out: RenderedFrame = { width, height, acc };
   if (aux.depth) out.depth = new Uint8Array(width * height * 4);
   if (aux.strokeId) out.strokeId = new Uint8Array(width * height * 4);
@@ -253,7 +258,9 @@ function renderPlan(s: RenderSettings, doc: PDDocument): { pass: PassId | string
 
 /** Render a job's frames to the sink (and optionally a video). */
 export async function runRender(d: RunDeps): Promise<RunResult> {
-  const { engine, doc, frames, settings: s, sink, control } = d;
+  const { engine, frames, settings: s, sink, control } = d;
+  // the comp to render (its own size, frames, cameras, audio); the open comp is the document itself
+  const doc = s.comp ? (compView(d.doc, s.comp) ?? d.doc) : d.doc;
   const warnings: string[] = [];
   const failed = new Map<number, string>();
   const done: number[] = [];

@@ -77,6 +77,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Alt+N` | New | File menu |
 | `Ctrl+Alt+S` | Save As New Version (_v002) | File menu |
 | `Ctrl+C` | Copy cells | Animate menu |
+| `Ctrl+C` | Copy clips | Comp menu |
 | `Ctrl+C` | Copy strokes | Edit menu |
 | `Ctrl+D` | Duplicate strokes | Edit menu |
 | `Ctrl+G` | Group selected | Scene menu |
@@ -87,6 +88,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+-` | Manipulator: smaller | View menu |
 | `Ctrl+Shift+=` | Manipulator: bigger | View menu |
 | `Ctrl+Shift+A` | Select all points | Select menu |
+| `Ctrl+Shift+C` | Precompose selected layers… | Comp menu |
 | `Ctrl+Shift+D` | Animate On… | Animate menu |
 | `Ctrl+Shift+F` | Fill selection | Stroke menu |
 | `Ctrl+Shift+G` | Group selection | Select menu |
@@ -94,8 +96,10 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+S` | Save As… (.pdraw package or .pdraw.json) | File menu |
 | `Ctrl+Shift+Z` | Redo | Edit menu |
 | `Ctrl+V` | Paste cells at playhead | Animate menu |
+| `Ctrl+V` | Paste clips at playhead | Comp menu |
 | `Ctrl+V` | Paste strokes (active layer, this frame) | Edit menu |
 | `Ctrl+X` | Cut cells | Animate menu |
+| `Ctrl+X` | Cut clips | Comp menu |
 | `Ctrl+X` | Cut strokes | Edit menu |
 | `Ctrl+Y` | Redo | key only |
 | `Ctrl+Z` | Undo | Edit menu |
@@ -199,6 +203,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Alt+N` | New | File menu |
 | `Ctrl+Alt+S` | Save As New Version (_v002) | File menu |
 | `Ctrl+C` | Copy cells | Animate menu |
+| `Ctrl+C` | Copy clips | Comp menu |
 | `Ctrl+C` | Copy strokes | Edit menu |
 | `Ctrl+D` | Duplicate strokes | Edit menu |
 | `Ctrl+G` | Group selected | Scene menu |
@@ -209,6 +214,7 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+-` | Manipulator: smaller | View menu |
 | `Ctrl+Shift+=` | Manipulator: bigger | View menu |
 | `Ctrl+Shift+A` | Select all points | Select menu |
+| `Ctrl+Shift+C` | Precompose selected layers… | Comp menu |
 | `Ctrl+Shift+D` | Animate On… | Animate menu |
 | `Ctrl+Shift+F` | Fill selection | Stroke menu |
 | `Ctrl+Shift+G` | Group selection | Select menu |
@@ -216,8 +222,10 @@ Keys are ignored while you type in a text or number field. `Ctrl` also means `Cm
 | `Ctrl+Shift+S` | Save As… (.pdraw package or .pdraw.json) | File menu |
 | `Ctrl+Shift+Z` | Redo | Edit menu |
 | `Ctrl+V` | Paste cells at playhead | Animate menu |
+| `Ctrl+V` | Paste clips at playhead | Comp menu |
 | `Ctrl+V` | Paste strokes (active layer, this frame) | Edit menu |
 | `Ctrl+X` | Cut cells | Animate menu |
+| `Ctrl+X` | Cut clips | Comp menu |
 | `Ctrl+X` | Cut strokes | Edit menu |
 | `Ctrl+Y` | Redo | key only |
 | `Ctrl+Z` | Undo | Edit menu |

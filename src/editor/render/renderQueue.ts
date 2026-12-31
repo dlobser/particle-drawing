@@ -5,12 +5,27 @@
  */
 import { create } from 'zustand';
 import { detectSinks, createSink, downloadBlob, hasFolderApi, pickedFolderName, pickOutputFolder, type SinkChoice, type SinkKind } from '../../io/render/sinks';
+import { compView, findComp, type Id, type PDDocument } from '../../core';
 import { runRender, type JobControl } from '../../io/render/runner';
 import { defaultRenderSettings, frameList, playblastSettings, renderSummary, type RenderSettings } from '../../io/render/settings';
 import { projectBaseName } from '../../io/projectFiles';
 import { safeFilePart } from '../../io/naming';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine, requestRender } from '../state/session';
+
+/**
+ * Which comp a render shows (precomps): the open comp (default: what renders always did), the main comp, or a
+ * picked comp id. Not saved (a session choice in the Render panel).
+ */
+export type RenderCompChoice = 'open' | 'main' | Id;
+export const useRenderComp = create<{ choice: RenderCompChoice }>(() => ({ choice: 'open' }));
+
+/** The comp id a choice means in this document (open comp when the choice no longer exists). */
+export function renderCompId(doc: PDDocument, choice: RenderCompChoice = useRenderComp.getState().choice): Id | undefined {
+  if (choice === 'main') return doc.mainComp ?? doc.openComp;
+  if (choice !== 'open' && findComp(doc, choice)) return choice;
+  return doc.openComp;
+}
 
 export type JobStatus = 'queued' | 'running' | 'paused' | 'done' | 'failed' | 'cancelled';
 
@@ -50,7 +65,7 @@ function loadSettings(): RenderSettings {
   const base = defaultRenderSettings();
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<RenderSettings> | null;
-    return s ? { ...base, ...s, playblast: false } : base;
+    return s ? { ...base, ...s, playblast: false, comp: undefined } : base;
   } catch {
     return base;
   }
@@ -102,14 +117,20 @@ export function effectiveSink(): SinkKind {
  * Add a job. Call from a click: folder output asks for the folder right away (browsers only allow
  * the picker inside a user gesture).
  */
-export async function enqueue(settings: RenderSettings, opts: { frames?: number[]; label?: string } = {}): Promise<RenderJob> {
+export async function enqueue(settings: RenderSettings, opts: { frames?: number[]; label?: string; compId?: Id } = {}): Promise<RenderJob> {
   const st = useRenderQueue.getState();
   // Probe for the helper only briefly: the folder picker needs the click's user activation, which a
   // long await would use up. Without an answer in time, folder (or ZIP) output is used.
   if (!st.sinks) await Promise.race([st.refreshSinks(), new Promise((r) => setTimeout(r, 250))]);
   const doc = docStore.doc;
-  const frames = opts.frames ?? frameList(settings, doc, useEditor.getState().frame);
-  const name = settings.name || safeFilePart(projectBaseName(doc));
+  // a re-render keeps its job's comp; a new job uses the Render panel's choice
+  const compId = opts.compId ?? settings.comp ?? renderCompId(doc);
+  const other = !!compId && compId !== doc.openComp;
+  // frames come from the rendered comp's own timeline (length, in / out marks)
+  const frames = opts.frames ?? frameList(settings, (compId && compView(doc, compId)) || doc, other ? 0 : useEditor.getState().frame);
+  const name = settings.name || safeFilePart(projectBaseName(doc)) + (other ? `_${safeFilePart(findComp(doc, compId!)?.name ?? 'comp')}` : '');
+  // the runner renders `settings.comp` (io/render/runner.ts); unset = the open comp, as before
+  const comp = other ? compId : undefined;
   let sinkKind: SinkKind = settings.playblast && settings.output === 'video' ? 'zip' : useRenderQueue.getState().sinks ? effectiveSink() : hasFolderApi() ? 'folder' : 'zip';
   let fallbackNote = '';
   if (sinkKind === 'folder' && !pickedFolderName() && !(await pickOutputFolder())) {
@@ -120,7 +141,7 @@ export async function enqueue(settings: RenderSettings, opts: { frames?: number[
   const job: RenderJob = {
     id: nextId++,
     label: opts.label ?? `${name}: ${frames.length} frame${frames.length === 1 ? '' : 's'}${settings.output !== 'frames' ? ' + video' : ''}`,
-    settings: { ...settings, name },
+    settings: { ...settings, name, comp },
     frames,
     status: 'queued',
     sinkKind,
@@ -152,6 +173,7 @@ async function pump() {
     const sinks = useRenderQueue.getState().sinks ?? (await useRenderQueue.getState().refreshSinks());
     const videoOnlyDownload = job.settings.output === 'video' && job.sinkKind === 'zip';
     const sink = await createSink(job.sinkKind, job.settings.name, sinks.helper);
+    if (job.settings.comp && !findComp(docStore.doc, job.settings.comp)) throw new Error('The comp this job renders was deleted');
     update(job.id, { note: sink.label });
     const res = await runRender({
       engine,

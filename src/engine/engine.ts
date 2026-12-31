@@ -20,7 +20,7 @@ import type { DocStore } from '../core/store';
 import { drawingAt } from '../core/defaults';
 import type { Id, Look, LookStyle, PDDocument, RGBA, Stroke, Vec3 } from '../core/types';
 import { shadeLiveSamples } from './modifiers/depthfx.mod';
-import { SAMPLE_FLOATS } from './bake/layout';
+import { SAMPLE_FLOATS, S_POS } from './bake/layout';
 import { BakeCache, type BakeEntry } from './bake/cache';
 import { LiveStrokeBuilder, type LiveChannels } from './bake/live';
 import { FIT_MARGIN, identityView, viewMatrix2D, type CameraState, type FrameSize, type ViewProjection, type ViewTransform } from './camera';
@@ -32,13 +32,13 @@ import { LutAtlas } from './gpu/luts';
 import { GrowableBuffer, REC_FLAG_NO_PASS_SEED, blendName } from './gpu/records';
 import { hashBytes, readTextureRGBA8 } from './gpu/readback';
 import { RibbonTextures, SpriteAtlas } from './gpu/sprites';
-import { activeModifiers, modifiers } from './modifiers';
+import { activeModifiers, modifiers, type ModifierContext } from './modifiers';
 import { isSimpleMode } from '../core/simpleMode';
 import { copyNeedsParams, copyParamStroke, type CopyMatrix } from './modifiers/symmetry.mod';
 import { BackgroundPass } from './passes/background';
 import { Compositor, TargetPool } from './passes/composite';
 import { IMAGE_GROUP, assignDrawGroups, groupsByLayer, itemsByType, type DrawGroup, type OrderedItem } from './passes/drawList';
-import { pickStrokeAt, projectBaked, projectRings, type PickCandidate } from './pick';
+import { pickCandidateAt, projectBaked, projectRings, type PickCandidate } from './pick';
 import { isFill } from '../core/fill';
 import { fillTriangleSamples, type BakedFill } from './fill/bakeFill';
 import { FILL_STYLE, fillStylesOf } from './fill/styles';
@@ -72,6 +72,10 @@ import { DEPTH_FORMAT, MeshDrawPass, blockersIn, meshesToDraw } from './meshdraw
 import { passDepth } from './gpu/records';
 import { lookRenderJson, resolveStrokeLook } from './lookResolve';
 import { isSoundStyle } from '../core/sound/model';
+import { MAX_COMP_DEPTH, rootDocument } from '../core/comps';
+import { clipResolution, expandClips, renderClipScene, type ClipRender } from './comps/expand';
+import { clipSourceOf, extensionSource, instanceChain, type ClipSource } from './comps/instances';
+import { m4mul } from './scene/xform';
 
 export interface RenderOptions {
   /** Camera override (e.g. a work camera). Default: the document's render camera at this time. */
@@ -126,6 +130,12 @@ export interface RenderOptions {
   densityScale?: number;
   /** Final-render quality: ribbon tessellation multiplier (station density x this). Default 1. */
   tessellation?: number;
+  /**
+   * Draw this document instead of the engine's for this frame: a comp view (core/comps compView) to render
+   * a comp that is not open (file renders of the main comp, io/render/runner.ts). Ids are unique across the
+   * project, so its strokes share the engine's caches safely.
+   */
+  document?: PDDocument;
 }
 
 export interface FrameStats {
@@ -239,8 +249,16 @@ export interface Engine {
    */
   renderToPixels(time: number, width: number, height: number, opts?: RenderOptions): Promise<Uint8Array>;
   readonly live: LiveStrokeApi;
-  /** Stroke id under a canvas pixel in the last rendered frame. */
+  /**
+   * Stroke id under a canvas pixel in the last rendered frame. Strokes shown by a clip (and a render clip's
+   * image) answer with the clip's id (a clip of the drawn comp: core/lookup finds it as collection 'clips'),
+   * never with an inner stroke id the open comp does not have. pickAt tells the two apart.
+   */
   pickStroke(px: number, py: number, tolerancePx?: number): Id | null;
+  /** What is under a canvas pixel: a stroke, or a clip (with the comp layer, the comp it shows, the stroke hit). */
+  pickAt(px: number, py: number, tolerancePx?: number): PickHit | null;
+  /** Canvas-px outlines (strokeOutline format) of everything a clip drew in the last frame (render clips: the card). */
+  clipOutlines(clipId: Id): Float32Array[];
   /** Canvas-px polyline [x, y, halfWidthPx]* of a stroke in the last rendered frame. */
   strokeOutline(id: Id): Float32Array | null;
   /** Camera and matrices of the last rendered frame. */
@@ -254,6 +272,11 @@ export interface Engine {
   onNeedsRedraw?: () => void;
   destroy(): void;
 }
+
+export type PickHit =
+  | { kind: 'stroke'; id: Id }
+  /** `id` = clipId; `strokeId` = the instance stroke hit (`<inner id>~c<clip>...`), absent for a render clip's image. */
+  | { kind: 'clip'; id: Id; clipId: Id; layerId: Id; compId: Id; strokeId?: Id };
 
 export { EngineUnavailableError } from './gpu/device';
 
@@ -350,7 +373,17 @@ interface ContentOptions {
   only?: Set<Id>;
   /** Image cache: strokes drawn from cached images; the first stroke of a run carries the image. */
   cached?: Map<Id, ImageDraw | null>;
+  /** Render clip images by layer (resolveClipImages), placed before their `before` stroke or at the layer's end. */
+  clipDraws?: ClipDraws;
 }
+
+/** A render clip's image in a frame: draw, place in the draw order and pick quad. */
+interface ClipDraw {
+  draw: ImageDraw;
+  before: Id | null;
+  pick: PickCandidate;
+}
+type ClipDraws = Map<number, ClipDraw[]>;
 
 interface BakeCamera {
   vp: ViewProjection;
@@ -397,6 +430,12 @@ class WebGpuEngine implements Engine {
   /** Bumps on every invalidate (progressive accumulation restarts). */
   private contentEpoch = 0;
   private bakeImages: BakeImages;
+  /** Render clip images (resolveClipImages): LRU by content key, apart from bake images (resolveBakes retains those by record). */
+  private clipImages: BakeImages;
+  /** Comp views for clip expansion, rebuilt when the content changes (evalScene). */
+  private compViews: { epoch: number; root: PDDocument | null; views: Map<Id, PDDocument> } = { epoch: -1, root: null, views: new Map() };
+  /** Document drawn this frame (RenderOptions.document, else the engine's). */
+  private frameDoc: PDDocument | null = null;
   private bakeStates: BakeStatus[] = [];
   private forcedBakes = new Set<Id>();
   private forceAllBakes = false;
@@ -456,6 +495,7 @@ class WebGpuEngine implements Engine {
     this.compositor = new Compositor(device);
     this.pool = new TargetPool(device);
     this.bakeImages = new BakeImages(device);
+    this.clipImages = new BakeImages(device, 512 * 1024 * 1024);
     this.images = new ImageStore(device, format);
     this.onion = new OnionGhosts(device, format);
     this.frameUniform = device.createBuffer({ label: 'frame', size: FRAME_UNIFORM_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -548,7 +588,7 @@ class WebGpuEngine implements Engine {
     // any other edit in place (a settings or force slider, a key): an interaction for the fast viewport
     if (!structural && list.length) this.lastInteract = performance.now();
     if (structural) {
-      this.cache.retain(new Set(doc.strokes.map((s) => s.id)));
+      this.cache.retain(new Set(doc.strokes.map((s) => s.id)), true);
       this.needsLutRebuild = true;
     } else if (list.some((id) => doc.curves.some((c) => c.id === id))) {
       this.needsLutRebuild = true;
@@ -557,7 +597,8 @@ class WebGpuEngine implements Engine {
 
   renderFrame(time: number, opts: RenderOptions = {}): FrameStats {
     const t0 = performance.now();
-    const doc = this.doc;
+    const doc = opts.document ?? this.doc;
+    this.frameDoc = doc;
     const width = opts.target?.width ?? this.canvas.width;
     const height = opts.target?.height ?? this.canvas.height;
     if (!doc || width < 1 || height < 1) return this.stats;
@@ -581,6 +622,8 @@ class WebGpuEngine implements Engine {
     this.sprites.sync(doc.assets);
     this.ribbonTex.sync(doc.assets);
     this.bakeImages.frame();
+    this.clipImages.frame();
+    this.cache.frame();
 
     // interactive level of detail: the canvas camera changed on the same frame = navigation
     const now = performance.now();
@@ -645,19 +688,23 @@ class WebGpuEngine implements Engine {
     const useBakes = !blockers && (opts.useBakes ?? (final ? readParam<boolean>(settingsRec(scene), 'settings', 'render.useBakes') === true : isCanvas));
     const bakeRes = useBakes ? this.resolveBakes(doc, scene, fv, view, isCanvas) : { exclude: new Set<Id>(), draws: new Map<number, BakeDraw[]>() };
 
+    // render clips (engine/comps): inner comps rendered to images before this frame's content is prepared
+    const clipMode: ClipImageMode = { final, sub: false, lod };
+    const clipDraws = scene.clipRenders?.length ? this.resolveClipImages(scene, fv.vp, fv.size, clipMode) : undefined;
+
     // automatic image cache: unchanged strokes from cached images, changing ones live (tilecache/)
     // motion blur in the viewport: each progressive pass is evaluated at its own sub-frame time, so the
     // content cannot come from images cached at the frame time
     const shutterBlur = acc.spreadShutter && acc.shutter > 0;
     const useCache = !blockers && isCanvas && !final && opts.imageCache !== false && opts.passSeed === undefined && (passes === 1 || (progressive && !shutterBlur));
-    const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? viewportPasses(acc) : 1, restLod, moving && now - this.lastFrameChange < MOTION_MS) : undefined;
+    const cached = useCache ? this.resolveImageCache(doc, scene, fv, view, opts.camera, now - this.lastViewMotion < MOTION_MS, bakeRes.exclude, progressive ? viewportPasses(acc) : 1, restLod, moving && now - this.lastFrameChange < MOTION_MS, clipDraws) : undefined;
     if (!useCache && isCanvas) this.cacheStats = undefined;
 
     // feedback trails: step the layers' history up to the previous frame (before the main content is prepared)
     this.fb = this.feedbackFrame(doc, scene, view, opts.camera, width, height, isCanvas, final);
 
     // 2 bake curves, 3 modifiers, items in draw order
-    const content = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod, live: !final, exclude: bakeRes.exclude, cached });
+    const content = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod, live: !final && !opts.document, exclude: bakeRes.exclude, cached, clipDraws });
     content.bakeDraws = bakeRes.draws;
     this.pickCands = content.pick;
     // depth output pass (engine/depthfx/depthImage.ts): linear depth of this frame's strokes
@@ -677,7 +724,8 @@ class WebGpuEngine implements Engine {
       const rebuildAt = (t: number) => {
         const s2 = this.evalScene(doc, t);
         const f2 = frameView(s2, width, height, view, opts.camera);
-        const c2 = this.buildContent(doc, s2, f2.vp, f2.size, f2.camera, { lod: 1, live: false, exclude: bakeRes.exclude });
+        const cd2 = s2.clipRenders?.length ? this.resolveClipImages(s2, f2.vp, f2.size, { final, sub: true, lod: 1 }) : undefined;
+        const c2 = this.buildContent(doc, s2, f2.vp, f2.size, f2.camera, { lod: 1, live: false, exclude: bakeRes.exclude, clipDraws: cd2 });
         c2.bakeDraws = content.bakeDraws;
         return c2;
       };
@@ -688,7 +736,8 @@ class WebGpuEngine implements Engine {
         const rebuild = (t: number) => {
           const s = this.evalScene(doc, t);
           const f = frameView(s, width, height, view, opts.camera);
-          const c = this.buildContent(doc, s, f.vp, f.size, f.camera, { lod, live: false, exclude: bakeRes.exclude });
+          const cd = s.clipRenders?.length ? this.resolveClipImages(s, f.vp, f.size, { final, sub: true, lod }) : undefined;
+          const c = this.buildContent(doc, s, f.vp, f.size, f.camera, { lod, live: false, exclude: bakeRes.exclude, clipDraws: cd });
           c.bakeDraws = content.bakeDraws;
           return c;
         };
@@ -706,6 +755,7 @@ class WebGpuEngine implements Engine {
     this.pool.releaseAll();
     this.blockDepth = null;
     this.fb = null;
+    this.frameDoc = null;
     if (timed) this.gpuTimer!.end();
 
     let dots = 0, segments = 0, fill = 0;
@@ -749,7 +799,25 @@ class WebGpuEngine implements Engine {
 
   /** Look resolution: stroke, then its group (and parents), then layer, then the project default; plus per-stroke overrides. */
   private resolveLook(doc: PDDocument, scene: EvaluatedScene, es: EvaluatedStroke): Look | undefined {
+    // clip instances (engine/comps): the inner stroke's Look in its own comp (its groups, layer, keyed Looks)
+    for (let c = clipSourceOf(es.stroke), guard = 0; c && guard < 64; c = clipSourceOf(es.stroke), guard++) {
+      doc = c.ctx.doc;
+      scene = c.ctx.scene;
+      es = c.es;
+    }
     return resolveStrokeLook(doc, scene, es);
+  }
+
+  /**
+   * Parameter block of a clip instance: the source stroke's draw-on / dashes at the inner time, extensions
+   * from the stroke their scope names (comps/instances.ts extensionSource). `copy`: a symmetry copy's own.
+   */
+  private instanceParams(es: EvaluatedStroke, ctx: ModifierContext, length: number, copy?: CopyMatrix): number {
+    const chain = instanceChain(es, ctx);
+    const sctx = chain.ctx;
+    const src = chain.source.stroke;
+    const seconds = sctx.time / Math.max(1, sctx.scene.settings.fps);
+    return this.strokeParams.add(copy ? copyParamStroke(src, copy, sctx.doc, sctx.time) : src, length, seconds, extensionSource(chain));
   }
 
   private buildContent(doc: PDDocument, scene: EvaluatedScene, vp: ViewProjection, size: FrameSize, camera: CameraState, o: ContentOptions): Content {
@@ -761,6 +829,21 @@ class WebGpuEngine implements Engine {
     this.strokeParams.begin();
     const seconds = time / Math.max(1, scene.settings.fps);
     const strokes = o.only ? scene.strokes.filter((es) => o.only!.has(es.stroke.id)) : scene.strokes;
+    // render clip images: before their stroke, the rest at their layer's end (groupsByLayer keeps per-layer order)
+    let clipBefore: Map<Id, [number, ClipDraw][]> | undefined;
+    const clipEnd: [number, ClipDraw][] = [];
+    if (o.clipDraws) {
+      for (const [li, list] of o.clipDraws) {
+        for (const d of list) {
+          if (!d.before) clipEnd.push([li, d]);
+          else {
+            let l = (clipBefore ??= new Map()).get(d.before);
+            if (!l) clipBefore.set(d.before, (l = []));
+            l.push([li, d]);
+          }
+        }
+      }
+    }
     // draw order: per-layer stroke order, or back-to-front for layers set to sort by depth (scene/depth.ts)
     const list = orderStrokesForView(strokes, camera, (es) => {
       const b = this.cache.get(es, ctx).baked;
@@ -768,17 +851,30 @@ class WebGpuEngine implements Engine {
       return [b.data[off], b.data[off + 1], b.data[off + 2]];
     });
     for (const es of list) {
+      if (clipBefore) {
+        const ds = clipBefore.get(es.stroke.id);
+        if (ds) {
+          for (const [li, d] of ds) {
+            ordered.push(imageMarker(li, d.draw));
+            pick.push(d.pick);
+          }
+          clipBefore.delete(es.stroke.id);
+        }
+      }
       const entry = this.cache.get(es, ctx);
       const models = entry.baked.copies.length
         ? [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))]
         : [es.model];
       // copies pick as their source stroke (clicking a symmetry copy selects the original);
-      // echo copies (modifiers/echo.mod.ts) pick as their source stroke too
-      const pickId = (es.stroke.__echo as { source?: Id } | undefined)?.source ?? es.stroke.id;
+      // echo copies (modifiers/echo.mod.ts) pick as their source stroke too; clip instances (engine/comps)
+      // pick as their clip
+      const clip = clipSourceOf(es.stroke);
+      const pickId = clip ? clip.clipId : ((es.stroke.__echo as { source?: Id } | undefined)?.source ?? es.stroke.id);
       // fills (core/fill.ts) pick by area and outline their contours
       const fillRings = isFill(es.stroke) ? ((entry.baked as BakedFill).rings ?? []) : undefined;
       const pickCount = fillRings ? fillTriangleSamples(entry.baked.data, entry.baked.count) : entry.baked.count;
-      for (const model of models) pick.push({ id: pickId, data: entry.baked.data, count: pickCount, model, area: !!fillRings, rings: fillRings });
+      const pickClip = clip ? clipPick(clip, es.stroke.id) : undefined;
+      for (const model of models) pick.push({ id: pickId, data: entry.baked.data, count: pickCount, model, area: !!fillRings, rings: fillRings, clip: pickClip });
       if (o.cached?.has(es.stroke.id)) {
         // image cache: the run's image goes in the draw order at its first stroke
         bakedStrokes++;
@@ -790,7 +886,7 @@ class WebGpuEngine implements Engine {
         bakedStrokes++;
         continue;
       }
-      const paramSlot = this.strokeParams.add(es.stroke, entry.baked.length, seconds);
+      const paramSlot = clip ? this.instanceParams(es, ctx, entry.baked.length) : this.strokeParams.add(es.stroke, entry.baked.length, seconds);
       const look = this.resolveLook(doc, scene, es);
       if (!look) continue;
       const slots: number[] = [];
@@ -800,9 +896,15 @@ class WebGpuEngine implements Engine {
         const copy = ci > 0 ? (entry.baked.copies[ci - 1] as CopyMatrix) : undefined;
         seeds.push((es.stroke.seed + (copy?.seedOffset ?? 0)) >>> 0);
         // the copy's own draw-on/fade, with the source stroke's extension data (forces, depth of field)
-        slots.push(copyNeedsParams(copy) ? this.strokeParams.add(copyParamStroke(es.stroke, copy!, doc, time), entry.baked.length, seconds, es.stroke) : paramSlot);
+        if (!copyNeedsParams(copy)) slots.push(paramSlot);
+        else slots.push(clip ? this.instanceParams(es, ctx, entry.baked.length, copy) : this.strokeParams.add(copyParamStroke(es.stroke, copy!, doc, time), entry.baked.length, seconds, es.stroke));
       }
       this.pushLookItems(ordered, look, models, slots, seeds, es, entry, o);
+    }
+    if (clipBefore) for (const ds of clipBefore.values()) clipEnd.push(...ds);
+    for (const [li, d] of clipEnd) {
+      ordered.push(imageMarker(li, d.draw));
+      pick.push(d.pick);
     }
     if (o.live) this.addLiveItems(ordered, scene, o);
     const groups = assignDrawGroups(ordered);
@@ -850,6 +952,7 @@ class WebGpuEngine implements Engine {
             lookId: look.id,
             model: models[ci] as Float32Array,
             liveDotSpacing: dotSpacing,
+            unitScale: k,
             paramSlot: slots[ci],
             flags: accOff ? REC_FLAG_NO_PASS_SEED : 0,
             lodScale: o.lod,
@@ -932,6 +1035,7 @@ class WebGpuEngine implements Engine {
             lookId: look.id,
             model: m as Float32Array,
             liveDotSpacing: liveDotSpacingFor(look, live.params.baseWidth) * (live.params.unitScale && live.params.unitScale > 0 ? live.params.unitScale ** 2 : 1),
+            unitScale: live.params.unitScale,
             paramSlot,
             lodScale: o.lod,
             bakedData: b.data,
@@ -996,8 +1100,11 @@ class WebGpuEngine implements Engine {
   /** Evaluated layer fields (keyed opacity) for a layer index. */
   private layerInfo(c: Content, li: number): { opacity: number; blend: string; isolate: boolean; accumulate: boolean } {
     const es = c.scene.strokes.find((s) => s.layerIndex === li);
-    const layer = (es?.layer ?? this.doc?.layers[li]) as Record<string, unknown> | undefined;
-    const opacity = Math.min(1, Math.max(0, Number(layer?.opacity ?? 1)));
+    // comp layers (engine/comps): the clip's opacity x the layer's (instance strokes carry it on their layer
+    // copy; a render clip's layer has no strokes)
+    const clip = c.scene.clips?.length ? c.scene.clips.find((x) => x.layerIndex === li) : undefined;
+    const layer = (es?.layer ?? (clip ? c.scene.layers?.[li] : undefined) ?? (this.frameDoc ?? this.doc)?.layers[li]) as Record<string, unknown> | undefined;
+    const opacity = clip ? clip.opacity : Math.min(1, Math.max(0, Number(layer?.opacity ?? 1)));
     const blend = blendName(layer?.blend);
     return { opacity, blend, isolate: opacity < 0.9999 || blend !== 'normal' || c.eraseLayers.has(li), accumulate: layer?.accumulate !== false };
   }
@@ -1137,7 +1244,8 @@ class WebGpuEngine implements Engine {
     const fp = this.feedbackPass!;
     const scene = this.evalScene(doc, f);
     const fv = frameView(scene, width, height, view, camera);
-    const c = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: 1, live: false });
+    const clipDraws = scene.clipRenders?.length ? this.resolveClipImages(scene, fv.vp, fv.size, { final: false, sub: true, lod: 1 }) : undefined;
+    const c = this.buildContent(doc, scene, fv.vp, fv.size, fv.camera, { lod: 1, live: false, clipDraws });
     this.prepareContent(doc, c, f);
     this.writeFrameUniform(fv.vp, fv.size, scene, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 });
     const encoder = this.device.createCommandEncoder({ label: `feedback history ${f}` });
@@ -1156,8 +1264,9 @@ class WebGpuEngine implements Engine {
 
   /** Force-projected warp grid (scene forces at the frame, projected onto the world z = 0 plane), or undefined. */
   private feedbackWarp(key: string, c: Content, s: FeedbackSettings): GPUTexture | undefined {
-    if (!s.forceWarp || !this.doc) return undefined;
-    const prepared = prepareForces(this.doc, c.scene);
+    const doc = this.frameDoc ?? this.doc;
+    if (!s.forceWarp || !doc) return undefined;
+    const prepared = prepareForces(doc, c.scene);
     if (!prepared.forces.length) return undefined;
     const GX = 32, GY = 18;
     const { unproject, project } = planeProjectors(c.vp.viewProj as Float32Array, c.vp.invViewProj as Float32Array);
@@ -1285,14 +1394,14 @@ class WebGpuEngine implements Engine {
 
   private renderAccumulated(
     doc: PDDocument, c0: Content, acc: AccumulationSettings, N: number, time: number, outView: GPUTextureView, clear: RGBA,
-    bg: Background, onion: boolean, rebuild: (t: number) => Content, lod: number,
+    bg: Background | null, onion: boolean, rebuild: (t: number) => Content, lod: number, format: GPUTextureFormat = this.format,
   ) {
     const accs = new Map<number, GPUTexture>();
     const once = this.renderOnceLayers(doc, c0, time, lod, accs);
     this.accumulatePasses(doc, c0, acc, N, 0, N, time, accs, rebuild, lod);
     const images = this.resolveImages(acc, N, N, accs, once);
     const encoder = this.device.createCommandEncoder({ label: 'resolve' });
-    this.drawLayers(encoder, c0, outView, this.format, clear, bg, onion, images);
+    this.drawLayers(encoder, c0, outView, format, clear, bg, onion, images);
     this.submit(encoder);
     for (const t of accs.values()) t.destroy();
   }
@@ -1380,7 +1489,18 @@ class WebGpuEngine implements Engine {
    * dashes, parameter extensions that say so (forces: a time term or a moving ramp). Needs the stroke's bake
    * cache entry for this frame first (the force modifier records the forces reaching it).
    */
-  private timeDependence(es: EvaluatedStroke, look: Look | undefined, time?: number) {
+  private timeDependence(es: EvaluatedStroke, look: Look | undefined, time?: number, ctx?: ModifierContext) {
+    if (ctx && clipSourceOf(es.stroke)) {
+      // clip instance: the source stroke at its inner time, extensions from the stroke their scope reads
+      const chain = instanceChain(es, ctx);
+      const pick = extensionSource(chain);
+      const extensions = [];
+      for (const e of activeParamExtensions(isSimpleMode(this.doc?.settings))) {
+        const st = pick(e);
+        if (st && e.needsSlot(st)) extensions.push(e.timeDependent ? { ...e, timeDependent: () => e.timeDependent!(st) } : e);
+      }
+      return strokeTimeDependence({ look, stroke: chain.source.stroke, extensions, time: chain.ctx.time });
+    }
     return strokeTimeDependence({ look, stroke: es.stroke, extensions: activeParamExtensions(isSimpleMode(this.doc?.settings)).filter((e) => e.needsSlot(es.stroke)), time });
   }
 
@@ -1393,7 +1513,7 @@ class WebGpuEngine implements Engine {
     for (const es of covered) {
       const e = this.cache.get(es, ctx);
       const look = this.resolveLook(doc, scene, es);
-      if (this.timeDependence(es, look, scene.time).frameDependent) varying = true;
+      if (this.timeDependence(es, look, scene.time, ctx).frameDependent) varying = true;
       s += `${es.stroke.id}:${e.version}:${e.fingerprint}:${look?.id}:${Array.from(es.model as Float32Array, (x) => x.toPrecision(6)).join(',')}:${JSON.stringify(es.stroke.reveal ?? null)}:${JSON.stringify(es.stroke.dash ?? null)};`;
     }
     if (varying) s += `|f${scene.time}`;
@@ -1539,6 +1659,114 @@ class WebGpuEngine implements Engine {
     return img;
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // render clips (engine/comps; docs/ARCHITECTURE.md "Comps and clips")
+
+  /**
+   * Images of a scene's render clips, rendered (or found by content key) before the scene's own content is
+   * built: an inner render prepares, submits and releases the pool like a bake. Each is drawn as a card
+   * `m = viewProj x clip matrix x scale(innerW / 2, innerH / 2, 1)` (the inner frame on the inner Home Plane,
+   * 1 unit = 1 px), at its comp layer's place, picking as its clip.
+   */
+  private resolveClipImages(scene: EvaluatedScene, vp: ViewProjection, size: FrameSize, mode: ClipImageMode, depth = 0): ClipDraws | undefined {
+    const renders = scene.clipRenders;
+    if (!renders?.length) return undefined;
+    if (depth === 0) this.lookHashes.clear();
+    const out: ClipDraws = new Map();
+    for (const r of renders) {
+      const W = Math.max(1, r.scene.settings.width), H = Math.max(1, r.scene.settings.height);
+      const card = m4mul(r.matrix, mat4.fromScaling(mat4.create(), [W / 2, H / 2, 1]));
+      const m = mat4.multiply(mat4.create(), vp.viewProj, card as mat4) as Float32Array;
+      const img = this.clipImage(r, clipResolution(m, size, W, H, mode.final), mode, depth);
+      if (!img) continue;
+      const t = r.tint;
+      let list = out.get(r.layerIndex);
+      if (!list) out.set(r.layerIndex, (list = []));
+      list.push({
+        draw: { img, m, tint: [t, t, t, t] },
+        before: r.before,
+        pick: { id: r.pickClipId, data: CARD_SAMPLES, count: 6, model: card, area: true, clip: { clipId: r.pickClipId, layerId: r.pickLayerId, compId: r.compId } },
+      });
+    }
+    return out;
+  }
+
+  /** The image of one render clip at a resolution factor: from the LRU by content key, else rendered now. */
+  private clipImage(r: ClipRender, res: number, mode: ClipImageMode, depth: number): BakeImage | null {
+    const rs = renderClipScene(r);
+    const max = Math.min(8192, this.device.limits.maxTextureDimension2D);
+    let w = Math.round(rs.settings.width * res), h = Math.round(rs.settings.height * res);
+    const k = Math.min(1, max / Math.max(w, h, 1));
+    w = Math.max(1, Math.floor(w * k));
+    h = Math.max(1, Math.floor(h * k));
+    // the inner comp's own render camera and frame (inner cameras are used only here, never in 'scene' mode)
+    // zoom cancels the editor's fit margin: the image is exactly the inner frame (the card is W x H units)
+    const fv = frameView(rs, w, h, { ...identityView(), zoom: 1 / FIT_MARGIN });
+    const nested = depth + 1 < MAX_COMP_DEPTH ? this.resolveClipImages(rs, fv.vp, fv.size, mode, depth + 1) : undefined;
+    const acc = readAccumulation(rs.settings);
+    const N = mode.final && !mode.sub && !rs.simple ? Math.max(1, acc.passes) : 1;
+    const key = this.clipImageKey(r, rs, fv, w, h, N, mode, nested);
+    const id = `clip:${r.key}`;
+    const hit = this.clipImages.get(id, key);
+    if (hit) return hit;
+    const img = this.clipImages.create(id, key, w, h);
+    const saved = { fb: this.fb, block: this.blockDepth, weight: this.passImageWeight };
+    this.fb = null;
+    this.blockDepth = null;
+    this.passImageWeight = 1;
+    try {
+      const c = this.buildContent(r.view, rs, fv.vp, fv.size, fv.camera, { lod: mode.lod, live: false, clipDraws: nested });
+      const clear: RGBA = [0, 0, 0, 0];
+      if (N <= 1) {
+        this.prepareContent(r.view, c, rs.time);
+        // the frame uniform carries the inner time: boil / flow / flipbooks follow the clip's inner time
+        this.writeFrameUniform(fv.vp, fv.size, rs, { passSeed: 0, alphaScale: 1, dotScale: 1, dotAlpha: 1 / mode.lod });
+        const encoder = this.device.createCommandEncoder({ label: 'render clip' });
+        this.encodeCompute(encoder);
+        this.drawLayers(encoder, c, img.view, BAKE_FORMAT, clear, null, false, null);
+        this.submit(encoder);
+      } else {
+        this.renderAccumulated(r.view, c, acc, N, rs.time, img.view, clear, null, false, () => c, 1, BAKE_FORMAT);
+      }
+    } finally {
+      this.pool.releaseAll();
+      this.fb = saved.fb;
+      this.blockDepth = saved.block;
+      this.passImageWeight = saved.weight;
+    }
+    return img;
+  }
+
+  /**
+   * Content key of a render clip's image: changes only when the inner picture does (baked samples by content
+   * hash, Looks, models, parameter blocks, inner layers, camera, size, quality, nested images; the inner time
+   * only when something in it reads the time by itself). A static inner comp renders once; retiming a keyed
+   * one finds earlier times in the LRU.
+   */
+  private clipImageKey(r: ClipRender, rs: EvaluatedScene, fv: { vp: ViewProjection }, w: number, h: number, N: number, mode: ClipImageMode, nested: ClipDraws | undefined): string {
+    const doc = r.view;
+    const ctx: ModifierContext = { doc, scene: rs, time: rs.time, frame: rs.frame };
+    const acc = readAccumulation(rs.settings);
+    const hs = new Hasher().str(r.compId).u32(w).u32(h).u32(N).num(mode.lod).u32(mode.final ? 1 : 0).str(JSON.stringify(acc)).num(Number(rs.settings.seed ?? 0))
+      .u32(this.onionEpoch).u32(this.gpuEpoch).num(this.quality.densityScale).num(this.quality.tessellation).str(this.format)
+      .floats(fv.vp.view as Float32Array).floats(fv.vp.proj as Float32Array);
+    rs.layers?.forEach((l, li) => hs.str(`${l.id}|${l.visible}|${layerOpacityKey(rs, li)}|${String(l.blend ?? '')}|${l.accumulate}`));
+    let frameDep = false;
+    this.strokeParams.begin();
+    for (const es of rs.strokes) {
+      const e = this.cache.get(es, ctx);
+      const look = this.resolveLook(doc, rs, es);
+      hs.str(es.stroke.id).str(this.sampleHash(es.stroke.id, e)).str(look ? this.lookHash(doc, look) : '').u32(es.layerIndex).u32(es.stroke.seed >>> 0).floats(es.model as Float32Array);
+      for (const c of e.baked.copies) hs.floats(c);
+      this.instanceParams(es, ctx, e.baked.length);
+      if (!frameDep && this.timeDependence(es, look, rs.time, ctx).frameDependent) frameDep = true;
+    }
+    hs.floats(this.strokeParams.data, 0, this.strokeParams.byteLength / 4);
+    if (frameDep) hs.num(rs.time);
+    if (nested) for (const [li, list] of nested) for (const d of list) hs.u32(li).str((d.draw.img as BakeImage).key).floats(d.draw.m).floats(d.draw.tint).str(d.before ?? '');
+    return hs.hex();
+  }
+
   private scheduleRedraw(ms: number) {
     if (this.redrawTimer) return;
     this.redrawTimer = setTimeout(() => {
@@ -1555,7 +1783,9 @@ class WebGpuEngine implements Engine {
       begin(p) {
         if (self.liveState) this.end();
         const capacity = 2048;
-        self.liveState = { builder: new LiveStrokeBuilder(p.color, p.spacing), params: p, offset: self.cache.arena.alloc(capacity), capacity, uploadedFrom: 0, handle: 0 };
+        const builder = new LiveStrokeBuilder(p.color, p.spacing);
+        if (p.unitScale && p.unitScale > 0) builder.unitScale = p.unitScale;
+        self.liveState = { builder, params: p, offset: self.cache.arena.alloc(capacity), capacity, uploadedFrom: 0, handle: 0 };
         self.lastActivity = self.lastInteract = performance.now();
       },
       append(point, channels) {
@@ -1652,17 +1882,40 @@ class WebGpuEngine implements Engine {
   }
 
   pickStroke(px: number, py: number, tolerancePx = 6): Id | null {
+    return this.pickAt(px, py, tolerancePx)?.id ?? null;
+  }
+
+  pickAt(px: number, py: number, tolerancePx = 6): PickHit | null {
     const lf = this.lastFrame;
     if (!lf) return null;
-    return pickStrokeAt(this.pickCands, lf.vp, lf.size, px, py, tolerancePx);
+    const k = pickCandidateAt(this.pickCands, lf.vp, lf.size, px, py, tolerancePx);
+    if (k < 0) return null;
+    const c = this.pickCands[k];
+    return c.clip ? { kind: 'clip', id: c.clip.clipId, ...c.clip } : { kind: 'stroke', id: c.id };
   }
 
   strokeOutline(id: Id): Float32Array | null {
     const lf = this.lastFrame;
     const c = this.pickCands.find((p) => p.id === id);
-    if (!lf || !c) return null;
+    // a clip id names many candidates: clipOutlines
+    if (!lf || !c || c.clip) return null;
     if (c.rings) return projectRings(c.rings, c.model, lf.vp, lf.size);
     return projectBaked(c, lf.vp, lf.size);
+  }
+
+  clipOutlines(clipId: Id): Float32Array[] {
+    const lf = this.lastFrame;
+    if (!lf) return [];
+    const out: Float32Array[] = [];
+    for (const c of this.pickCands) {
+      if (c.clip?.clipId !== clipId) continue;
+      if (!c.clip.strokeId) {
+        // a render clip's card: its outline (corners, closed)
+        const pts = projectBaked(c, lf.vp, lf.size);
+        out.push(Float32Array.from([...pts.subarray(0, 3), ...pts.subarray(3, 6), ...pts.subarray(6, 9), ...pts.subarray(15, 18), ...pts.subarray(0, 3)]));
+      } else out.push(c.rings ? projectRings(c.rings, c.model, lf.vp, lf.size) : projectBaked(c, lf.vp, lf.size));
+    }
+    return out;
   }
 
   // ---- onion skin (see onion/). Each ghost: strokes of one drawing per layer, evaluated at its own
@@ -1683,7 +1936,7 @@ class WebGpuEngine implements Engine {
     const scenes = new Map<number, EvaluatedScene>([[scene.frame, scene]]);
     const sceneAt = (f: number) => {
       let s = scenes.get(f);
-      if (!s) scenes.set(f, (s = this.evalScene(doc, f)));
+      if (!s) scenes.set(f, (s = this.evalScene(doc, f, false)));
       return s;
     };
     const reqs = plans.map((plan) => {
@@ -1756,9 +2009,27 @@ class WebGpuEngine implements Engine {
   private quality = { densityScale: 1, tessellation: 1 };
   /** RenderOptions.cameraId of the frame being rendered. */
   private lookCamera: string | undefined;
-  /** evaluateScene with the frame's look-through camera swapped in (frameCamera.sceneWithCamera). */
-  private evalScene(doc: PDDocument, t: number): EvaluatedScene {
-    return sceneWithCamera(evaluateScene(doc, t), this.lookCamera);
+  /**
+   * evaluateScene with the frame's look-through camera swapped in (frameCamera.sceneWithCamera), and its
+   * clips expanded (engine/comps/expand.ts: 'scene' clips become instance strokes, 'render' clips
+   * `clipRenders`). `clips` false: the document's own strokes only (onion ghosts).
+   */
+  private evalScene(doc: PDDocument, t: number, clips = true): EvaluatedScene {
+    const scene = sceneWithCamera(evaluateScene(doc, t), this.lookCamera);
+    if (clips && scene.clips?.length) expandClips(scene, doc, { views: this.viewsFor(doc) });
+    return scene;
+  }
+
+  /** Comp views shared by every evaluation until the content changes (one view per comp, core/comps compView). */
+  private viewsFor(doc: PDDocument): Map<Id, PDDocument> {
+    const root = rootDocument(doc);
+    const v = this.compViews;
+    if (v.epoch !== this.contentEpoch || v.root !== root) {
+      v.epoch = this.contentEpoch;
+      v.root = root;
+      v.views = new Map();
+    }
+    return v.views;
   }
   /** Weight of bake / cache images inside the accumulation pass being encoded (1 outside passes). */
   private passImageWeight = 1;
@@ -1809,7 +2080,7 @@ class WebGpuEngine implements Engine {
    */
   private resolveImageCache(
     doc: PDDocument, scene: EvaluatedScene, fv: { vp: ViewProjection; size: FrameSize; camera: CameraState }, view: ViewTransform,
-    camera: CameraState | undefined, moving: boolean, exclude: Set<Id>, passes: number, lod = 1, fast = false,
+    camera: CameraState | undefined, moving: boolean, exclude: Set<Id>, passes: number, lod = 1, fast = false, clipDraws?: ClipDraws,
   ): Map<Id, ImageDraw | null> {
     const now = performance.now();
     const t0 = now;
@@ -1839,24 +2110,28 @@ class WebGpuEngine implements Engine {
     const layerFlags = new Map<number, { isolated: boolean }>();
     for (const es of list) {
       if (exclude.has(es.stroke.id)) continue;
+      // a layer holding a render clip's image draws live (cached runs would put the image out of order)
+      if (clipDraws?.has(es.layerIndex)) continue;
       const entry = this.cache.get(es, ctx);
       const look = this.resolveLook(doc, scene, es);
       if (!look) continue;
+      const clip = clipSourceOf(es.stroke);
       const models = entry.baked.copies.length ? [es.model, ...entry.baked.copies.map((c) => mat4.multiply(mat4.create(), es.model, c as mat4))] : [es.model];
       const h = new Hasher().str(es.stroke.id).str(this.sampleHash(es.stroke.id, entry)).str(this.lookHash(doc, look)).u32(es.layerIndex).u32(es.stroke.seed >>> 0);
-      const slot = this.strokeParams.add(es.stroke, entry.baked.length, seconds);
+      const slot = clip ? this.instanceParams(es, ctx, entry.baked.length) : this.strokeParams.add(es.stroke, entry.baked.length, seconds);
       const slots = [slot];
       for (let ci = 1; ci < models.length; ci++) {
         const copy = entry.baked.copies[ci - 1] as CopyMatrix;
         h.u32((copy.seedOffset ?? 0) >>> 0);
-        slots.push(copyNeedsParams(copy) ? this.strokeParams.add(copyParamStroke(es.stroke, copy, doc, scene.time), entry.baked.length, seconds) : slot);
+        if (!copyNeedsParams(copy)) slots.push(slot);
+        else slots.push(clip ? this.instanceParams(es, ctx, entry.baked.length, copy) : this.strokeParams.add(copyParamStroke(es.stroke, copy, doc, scene.time), entry.baked.length, seconds));
       }
       for (const m of models) h.floats(m as Float32Array);
       for (const sl of slots) {
         ownSlots.add(sl);
         if (sl > 0) h.floats(this.strokeParams.data, sl * STROKE_PARAM_FLOATS, (sl + 1) * STROKE_PARAM_FLOATS);
       }
-      const ext = activeParamExtensions(scene.simple).some((e) => e.needsSlot(es.stroke));
+      const ext = !!clip || activeParamExtensions(scene.simple).some((e) => e.needsSlot(es.stroke));
       let blendSafe = true;
       let cost = 0;
       for (const st of look.styles) {
@@ -1868,7 +2143,7 @@ class WebGpuEngine implements Engine {
           ? planDots({ length: entry.baked.length, meanWidth: entry.baked.meanWidth, meanDensity: entry.baked.meanDensity, lodScale: 1 } as StyleItem, st).count * models.length
           : entry.baked.count * 8 * models.length;
       }
-      const frameDependent = this.timeDependence(es, look, scene.time).frameDependent;
+      const frameDependent = this.timeDependence(es, look, scene.time, ctx).frameDependent;
       if (frameDependent) h.num(scene.time);
       const L = es.layer as unknown as Record<string, unknown>;
       if (Number(L.opacity ?? 1) < 0.9999 || blendName(L.blend) !== 'normal') layerFlags.set(es.layerIndex, { isolated: true });
@@ -1888,7 +2163,9 @@ class WebGpuEngine implements Engine {
       if (!l) byLayer.set(p.es.layerIndex, (l = []));
       l.push(p.cs);
     }
-    this.hot.retain(new Set(doc.strokes.map((s) => s.id)));
+    const known = new Set(doc.strokes.map((s) => s.id));
+    if (scene.clips?.length) for (const es of scene.strokes) if (es.stroke.__clip !== undefined) known.add(es.stroke.id);
+    this.hot.retain(known);
 
     const out = new Map<Id, ImageDraw | null>();
     const stats: ImageCacheStats = { cachedStrokes: 0, liveStrokes: 0, hits: 0, rendered: 0, incremental: 0, invalidations: this.hot.invalidations, images: 0, bytes: 0 };
@@ -2043,7 +2320,7 @@ class WebGpuEngine implements Engine {
 const IMAGE_MARGIN = 0.1;
 
 interface ImageDraw {
-  img: CacheImage;
+  img: CacheImage | BakeImage;
   /** Quad matrix (canvas NDC). */
   m: Float32Array;
   tint: [number, number, number, number];
@@ -2069,6 +2346,33 @@ function marginView(fv: { vp: ViewProjection; size: FrameSize }, ex: number, ey:
 function viewDelta(cur: Float32Array, img: Float32Array): mat4 {
   const inv = mat4.invert(mat4.create(), img as unknown as mat4) ?? mat4.create();
   return mat4.multiply(mat4.create(), cur as unknown as mat4, inv);
+}
+
+/** How render clip images are made this frame. `sub`: inside a sub-frame (motion blur) or history render. */
+interface ClipImageMode {
+  final: boolean;
+  sub: boolean;
+  lod: number;
+}
+
+/** Pick data of a render clip's card: two triangles over the quad [-1, 1]^2 (model = the card matrix). */
+const CARD_SAMPLES = (() => {
+  const d = new Float32Array(6 * SAMPLE_FLOATS);
+  [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].forEach(([x, y], i) => {
+    d[i * SAMPLE_FLOATS + S_POS] = x;
+    d[i * SAMPLE_FLOATS + S_POS + 1] = y;
+  });
+  return d;
+})();
+
+function clipPick(c: ClipSource, strokeId: Id): NonNullable<PickCandidate['clip']> {
+  return { clipId: c.clipId, layerId: c.layerId, compId: c.compId, strokeId };
+}
+
+/** Opacity a layer composites with in an evaluated scene (a comp layer: its clip's), as a key string. */
+function layerOpacityKey(scene: EvaluatedScene, li: number): string {
+  const c = scene.clips?.find((x) => x.layerIndex === li);
+  return String(c ? c.opacity : scene.layers?.[li]?.opacity ?? 1);
 }
 
 /** Pixel hash helper for tests and tools (FNV-1a over RGBA bytes). */

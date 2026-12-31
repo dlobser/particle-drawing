@@ -19,6 +19,8 @@ export interface ParamExtension {
    * (the shaders read F.time), for the caches (tilecache/timeDependence.ts). Missing = always (conservative).
    */
   timeDependent?(stroke: Stroke): boolean;
+  /** Which stroke of a clip instance it reads (modifiers/registry.ts instanceScopeOf; default by id). */
+  instanceScope?: 'source' | 'view' | 'both';
 }
 export const paramExtensions: ParamExtension[] = [];
 /** Extensions active in this evaluation (simple mode: the non-dynamic ones only). */
@@ -65,15 +67,31 @@ export class StrokeParamTable {
 
   /**
    * Pack an evaluated stroke; returns its slot (0 when it has nothing to say). `extSource` is the stroke
-   * extensions look up (a symmetry copy's own reveal with its source stroke's forces / depth of field).
+   * extensions look up (a symmetry copy's own reveal with its source stroke's forces / depth of field), or
+   * a function choosing one per extension (clip instance strokes: engine/comps/instances.ts).
    */
-  add(stroke: Stroke, length: number, seconds: number, extSource: Stroke = stroke): number {
+  add(stroke: Stroke, length: number, seconds: number, extSource: Stroke | ((e: ParamExtension) => Stroke | undefined) = stroke): number {
+    if (typeof extSource === 'function') return this.addPerExtension(stroke, length, seconds, extSource);
     const ext = activeParamExtensions(this.isSimple()).filter((e) => e.needsSlot(extSource));
     if (!hasStrokeParams(stroke) && !ext.length) return 0;
     const slot = this.used++;
     this.grow();
     packStrokeParams(this.data, slot, stroke, length, seconds);
     for (const e of ext) e.pack(this, slot, extSource);
+    return slot;
+  }
+
+  private addPerExtension(stroke: Stroke, length: number, seconds: number, pick: (e: ParamExtension) => Stroke | undefined): number {
+    const ext: [ParamExtension, Stroke][] = [];
+    for (const e of activeParamExtensions(this.isSimple())) {
+      const s = pick(e);
+      if (s && e.needsSlot(s)) ext.push([e, s]);
+    }
+    if (!hasStrokeParams(stroke) && !ext.length) return 0;
+    const slot = this.used++;
+    this.grow();
+    packStrokeParams(this.data, slot, stroke, length, seconds);
+    for (const [e, s] of ext) e.pack(this, slot, s);
     return slot;
   }
 

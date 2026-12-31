@@ -1,11 +1,24 @@
 /** Edit menu: undo, redo, delete selection, select all, re-run dynamics. */
 import { rerunWithOffsets, type DynamicsBase } from '../edit/lineCurves';
-import { buildChannelCurves, RAW_STRIDE, removeItems, setProperty, type PenSample, type Stroke } from '../../core';
+import { buildChannelCurves, deleteClips, findClip, RAW_STRIDE, removeItems, setProperty, type DocStore, type PenSample, type Stroke } from '../../core';
 import { evaluateScene } from '../../engine/evaluate';
 import { withOrphanedFills } from '../fill/ops';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { registerActions } from './registry';
+
+/** Delete the selection: comp clips through deleteClips (their keys go too), everything else through removeItems. One undo step. */
+function deleteSelection(store: DocStore) {
+  const all = useEditor.getState().selection;
+  const clips = all.filter((id) => !!findClip(store.doc, id));
+  // fills whose every outline goes are deleted with them (editor/fill/ops.ts)
+  const sel = withOrphanedFills(store.doc, all.filter((id) => !clips.includes(id)));
+  if (!clips.length && !sel.length) return;
+  store.beginGesture(clips.length && !sel.length ? 'Delete clips' : sel.length > 1 ? `Delete ${sel.length} strokes` : 'Delete stroke');
+  if (clips.length) store.execute(deleteClips(clips));
+  if (sel.length) store.execute(removeItems(sel, sel.length > 1 ? `Delete ${sel.length} strokes` : 'Delete stroke'));
+  store.endGesture();
+}
 
 registerActions([
   { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'history', order: 1, shortcut: 'Ctrl+Z', enabled: (c) => c.store.history.canUndo, run: (c) => void c.store.undo() },
@@ -20,13 +33,11 @@ registerActions([
     shortcut: 'Delete',
     enabled: () => useEditor.getState().selection.length > 0,
     run(c) {
-      // fills whose every outline goes are deleted with them (editor/fill/ops.ts)
-      const sel = withOrphanedFills(c.store.doc, useEditor.getState().selection);
-      if (sel.length) c.store.execute(removeItems(sel, sel.length > 1 ? `Delete ${sel.length} strokes` : 'Delete stroke'));
+      deleteSelection(c.store);
       useEditor.getState().setSelection([]);
     },
   },
-  { id: 'edit.delete2', label: 'Delete selected', shortcut: 'Backspace', run: (c) => void c.store.execute(removeItems(withOrphanedFills(c.store.doc, useEditor.getState().selection))) },
+  { id: 'edit.delete2', label: 'Delete selected', shortcut: 'Backspace', run: (c) => deleteSelection(c.store) },
   {
     id: 'edit.selectAll',
     label: 'Select all strokes in frame',

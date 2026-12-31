@@ -211,8 +211,11 @@ describe('serialisation', () => {
     MIGRATIONS.push({ from: '0.9', to: '1.0', run: (d) => ({ ...d, migrated: true }) });
     try {
       const d = loadDocument({ format: 'particle-drawing', version: '0.9' });
-      expect(d.version).toBe('1.0');
+      // 0.9 -> 1.0 (this test's step) -> 1.1 (comps: one comp, open and main)
+      expect(d.version).toBe(FORMAT_VERSION);
       expect(d.migrated).toBe(true);
+      expect(d.comps).toHaveLength(1);
+      expect(d.openComp).toBe(d.comps![0].id);
     } finally {
       MIGRATIONS.pop();
     }

@@ -32,10 +32,12 @@ registerBrushHook({
       return;
     }
     const world = surfaceWorld(info.surfaceId);
+    const unit = info.unitScale && info.unitScale > 0 ? info.unitScale : 1;
     st = {
       surfaceId: info.surfaceId, world, scale: Math.hypot(world[0], world[1], world[2]) || 1,
       // the smear reach is its own setting, so a thin line can smudge a wide band around itself
-      radiusLocal: Math.max(0.5, s.wetRadius > 0 ? s.wetRadius : info.brush.width / 2), inks: gatherInks(s.targets), samples: [],
+      // (the wet radius is in brush units; the brush width is already in surface units)
+      radiusLocal: Math.max(0.5 * unit, s.wetRadius > 0 ? s.wetRadius * unit : info.brush.width / 2), inks: gatherInks(s.targets), samples: [],
     };
   },
   sample(s: PenSample, local: Vec3) {

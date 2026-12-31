@@ -6,7 +6,7 @@
  *   <PropertyList target={look.id} owner="style:particles" pathPrefix="styles.0." />
  */
 import { Fragment } from 'react';
-import { getByPath, listProperties, type Id, type PropertyDef } from '../../core';
+import { findClip, getByPath, listProperties, type Id, type PropertyDef } from '../../core';
 import { KeyButton } from '../keys/KeyButton';
 import { DriverRowNote, expressionProps, PropLabel } from '../drivers/fieldSupport';
 import { displayValue, editKeyable } from '../keys/keying';
@@ -32,6 +32,8 @@ export interface PropertyListProps {
   groups?: string[];
   /** Skip these local paths. */
   exclude?: string[];
+  /** Leave out the group headings (the caller draws its own). */
+  noHeadings?: boolean;
 }
 
 export function PropertyList(p: PropertyListProps) {
@@ -50,7 +52,7 @@ export function PropertyList(p: PropertyListProps) {
   return (
     <div className="pd-props">
       {defs.map((def) => {
-        const header = def.group && def.group !== lastGroup ? def.group : null;
+        const header = !p.noHeadings && def.group && def.group !== lastGroup ? def.group : null;
         lastGroup = def.group;
         const full = prefix + def.path;
         const raw = getByPath(container, def.path);
@@ -87,7 +89,8 @@ export function findObject(id: Id): Record<string, unknown> | undefined {
     const hit = (d[c] as unknown as Record<string, unknown>[]).find((o) => o.id === id);
     if (hit) return hit;
   }
-  return undefined;
+  // clips of the open comp's comp layers (core/comps): edited by id like any object
+  return findClip(d, id)?.clip as unknown as Record<string, unknown> | undefined;
 }
 
 function Widget({ def, value, onChange, target, fullPath }: { def: PropertyDef; value: unknown; onChange: (v: unknown, phase: 'start' | 'change' | 'end' | 'commit') => void; target: Id; fullPath?: string }) {

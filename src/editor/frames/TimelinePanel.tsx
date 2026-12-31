@@ -4,6 +4,7 @@
  * (Draw opens on Frames, Animate on the Dope sheet). The range bar at the bottom (RangeBar.tsx) pans and
  * zooms that shared view in every tab; the wheel mapping is frames/timeZoom.ts wheelAction.
  */
+import { CompBar } from '../comps/CompBar';
 import { create } from 'zustand';
 import { AudioTimeline } from '../audio/AudioTimeline';
 import { CurveView } from '../keys/CurveView';
@@ -64,6 +65,7 @@ export function TimelinePanel() {
             {t.label}
           </button>
         ))}
+        <CompBar />
       </div>
       <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'hidden' }}>
         <Body />

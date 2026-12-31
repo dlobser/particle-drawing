@@ -12,6 +12,7 @@ import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
 import { PropertyList } from '../widgets/PropertyList';
 import { registerPanel } from './registry';
+import { tip } from '../shell/tip';
 
 function nameOf(id: Id): string {
   const d = docStore.doc;
@@ -102,8 +103,8 @@ function FillPanel() {
   return (
     <div className="pd-panel-body" style={{ padding: 6 }}>
       <div className="pd-buttons">
-        <Btn title="One fill from every selected stroke (inner outlines become holes) - Ctrl+Shift+F" disabled={!hasOutlines} onClick={() => void fillSelection()}>Fill selection</Btn>
-        <Btn title="Add the selected strokes to the selected fill (or the fill of a selected outline) - Alt+H" disabled={!hasOutlines || !fill} onClick={() => void addSelectionToFill()}>Add as hole</Btn>
+        <Btn title={tip('One fill from every selected stroke (inner outlines become holes)', 'action:fill.selection')} disabled={!hasOutlines} onClick={() => void fillSelection()}>Fill selection</Btn>
+        <Btn title={tip('Add the selected strokes to the selected fill (or the fill of a selected outline)', 'action:fill.addHole')} disabled={!hasOutlines || !fill} onClick={() => void addSelectionToFill()}>Add as hole</Btn>
         <Btn title="Take the selected strokes out of their fill" disabled={!hasOutlines} onClick={() => void removeSelectionFromFill()}>Remove from fill</Btn>
         <Btn title="Delete the selected fill (its outlines stay)" disabled={!sel.length} onClick={() => void removeFills()}>Remove fill</Btn>
       </div>

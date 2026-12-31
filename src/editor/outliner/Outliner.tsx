@@ -13,11 +13,13 @@ import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { moveStrokesToSurface } from '../viewport3d/sceneCommands';
 import { lookThroughCamera } from '../viewport3d/lookThrough';
+import { openClip } from '../comps/ops';
 import {
   cycleTag, deleteSelectionSet, groupSelection, isolated, moveToDrawing, recallSelectionSet, rename, reparent, saveSelectionSet,
   selectionSets, setGroup, toggleIsolate, toggleLayerVisible, toggleLock, toggleSolo, toggleVisible,
 } from './commands';
 import { buildTree, flatten, similarStrokes, type TreeItem } from './model';
+import { tip } from '../shell/tip';
 
 const hashColor = (s: string) => {
   let h = 0;
@@ -25,7 +27,7 @@ const hashColor = (s: string) => {
   return `hsl(${h % 360} 55% 55%)`;
 };
 
-const icon: Record<TreeItem['kind'], string> = { folder: '▣', layer: '▤', drawing: '▭', group: '⧉', stroke: '〰', node: '◇', look: '◐' };
+const icon: Record<TreeItem['kind'], string> = { folder: '▣', layer: '▤', drawing: '▭', group: '⧉', stroke: '〰', node: '◇', look: '◐', clip: '▶' };
 
 function Cell(p: { children: React.ReactNode; title: string; onClick?(): void; dim?: boolean }) {
   return (
@@ -111,9 +113,9 @@ export function Outliner() {
       </div>
       <input className="pd-select" placeholder="Search by name" value={filter} onChange={(e) => setFilter(e.target.value)} />
       <div className="pd-buttons" style={{ flexWrap: 'wrap' }}>
-        <Btn title="Group the selection (strokes and groups)" disabled={!selection.length} onClick={() => groupSelection()}>Group</Btn>
+        <Btn title={tip('Group the selection (strokes and groups)', 'action:outliner.group')} disabled={!selection.length} onClick={() => groupSelection()}>Group</Btn>
         <Btn title="Take selected strokes out of their group" disabled={!firstStroke} onClick={() => setGroup(selection, null)}>Ungroup</Btn>
-        <Btn active={isolated()} title="Isolate selection (hide everything else); click again to show all" onClick={toggleIsolate}>Isolate</Btn>
+        <Btn active={isolated()} title={tip('Isolate selection (hide everything else); click again to show all', 'action:outliner.isolate')} onClick={toggleIsolate}>Isolate</Btn>
       </div>
       <div className="pd-buttons" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="pd-muted">Similar:</span>
@@ -163,9 +165,15 @@ export function Outliner() {
                 if (!it.id || it.kind === 'folder') return;
                 // a camera: look through it in the view under the cursor (Ctrl+double-click renames)
                 if (it.kind === 'node' && o?.type === 'camera' && !(e.ctrlKey || e.metaKey)) lookThroughCamera(it.id);
+                // a comp clip: open its comp (Ctrl+double-click renames)
+                else if (it.kind === 'clip' && !(e.ctrlKey || e.metaKey)) openClip(it.id, useEditor.getState().frame);
                 else setEditing(it.key);
               }}
-              title={it.kind === 'node' && o?.type === 'camera' ? 'Double-click: look through this camera · Ctrl+double-click: rename' : undefined}
+              title={
+                it.kind === 'node' && o?.type === 'camera'
+                  ? 'Double-click: look through this camera · Ctrl+double-click: rename'
+                  : it.kind === 'clip' ? 'Comp clip · double-click: open its comp · Ctrl+double-click: rename' : undefined
+              }
               style={{
                 display: 'flex', alignItems: 'center', gap: 2, padding: '1px 4px', paddingLeft: 4 + depth * 12, cursor: 'default',
                 background: isSel ? 'rgba(58,142,230,0.35)' : dragOver === it.key ? 'rgba(255,170,40,0.25)' : undefined,

@@ -14,6 +14,7 @@ import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
 import { NumberField } from '../widgets/NumberField';
 import { registerPanel } from './registry';
+import { tip } from '../shell/tip';
 
 const css = (c: readonly number[]) => `rgba(${c.slice(0, 3).map((v) => Math.round(v * 255)).join(',')},${c[3] ?? 1})`;
 
@@ -67,8 +68,8 @@ function ColourPanel() {
     <div className="pd-props">
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px' }}>
         <Chip color={ink} size={30} title="Colour A (ink)" selected />
-        <Chip color={colorB} size={22} title="Colour B: click or X to swap" onClick={swapColors} />
-        <button className="pd-btn" title="Swap A/B (X)" onClick={swapColors}>
+        <Chip color={colorB} size={22} title={tip('Colour B: click to swap', 'action:color.swap')} onClick={swapColors} />
+        <button className="pd-btn" title={tip('Swap colours A/B', 'action:color.swap')} onClick={swapColors}>
           ⇄
         </button>
         <input

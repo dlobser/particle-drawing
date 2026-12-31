@@ -4,7 +4,7 @@
 
 Every menu and item in the menu bar, in menu-bar order. Keys: **Draw** uses the painter keymap, **Edit / Animate / Render** use the Maya keymap (see [Keyboard shortcuts](shortcuts.md)). An item marked "only in" is hidden in the other workspaces. Items ending in ">" open a submenu whose entries depend on the document.
 
-Menus: [File](#menu-file) · [Edit](#menu-edit) · [View](#menu-view) · [Stroke](#menu-stroke) · [Animate](#menu-animate) · [Render](#menu-render) · [Help](#menu-help) · [Forces](#menu-forces) · [Select](#menu-select) · [Scene](#menu-scene)
+Menus: [File](#menu-file) · [Edit](#menu-edit) · [Select](#menu-select) · [View](#menu-view) · [Stroke](#menu-stroke) · [Animate](#menu-animate) · [Forces](#menu-forces) · [Scene](#menu-scene) · [Comp](#menu-comp) · [Render](#menu-render) · [Help](#menu-help)
 
 <a id="menu-file"></a>
 
@@ -23,9 +23,9 @@ New, open and save projects, project folders, model import and file exports. Sav
 | Save to project folder… |  |  |  |
 | Export SVG (frame 0, outlined strokes)… |  |  |  |
 | Export Baked polylines JSON (all frames)… |  |  |  |
-| Import model (glTF, GLB, OBJ)… |  |  |  |
 | Export Baked polylines CSV (all frames)… |  |  |  |
 | Export USD BasisCurves (.usda)… |  |  |  |
+| Import model (glTF, GLB, OBJ)… |  |  |  |
 
 <a id="menu-edit"></a>
 
@@ -46,6 +46,24 @@ Undo and redo, stroke clipboard, selection, and the preferences windows (keymap,
 | Deselect | `Escape` | `Escape` |  |
 | Preferences: Keymap… |  |  |  |
 | Preferences: pen and tablet |  |  | Draw, Edit |
+
+<a id="menu-select"></a>
+
+## Select menu
+
+Point-level selection (grow, shrink, invert, every 2nd, soft selection), grouping and isolate.
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| Toggle stroke / point level | `F8` | `F8` |  |
+| Select all points | `Ctrl+Shift+A` | `Ctrl+Shift+A` |  |
+| Grow point selection | `Ctrl+=` | `Ctrl+=` |  |
+| Shrink point selection | `Ctrl+-` | `Ctrl+-` |  |
+| Invert point selection | `Ctrl+I` | `Ctrl+I` |  |
+| Select every 2nd point |  |  |  |
+| Soft selection on / off | `Shift+B` | `Shift+B` |  |
+| Group selection | `Ctrl+Shift+G` | `Ctrl+Shift+G` |  |
+| Isolate selection / show all | `Shift+I` | `Shift+I` |  |
 
 <a id="menu-view"></a>
 
@@ -82,25 +100,25 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Cut to the viewed camera here |  |  |  |
 | Use the viewed camera for the whole shot |  |  |  |
 | Show working objects | `Alt+G` | `Alt+G` |  |
-| Work camera: front |  |  |  |
 | Show forces, fields and fluid |  |  |  |
-| Work camera: back |  |  |  |
 | Show symmetry axes |  |  |  |
-| Work camera: left |  |  |  |
 | Show surface grids |  |  |  |
-| Work camera: right |  |  |  |
 | Show cameras and locators |  |  |  |
+| Toggle motion paths |  |  |  |
+| Work camera: front |  |  |  |
+| Work camera: back |  |  |  |
+| Work camera: left |  |  |  |
+| Work camera: right |  |  |  |
 | Work camera: top |  |  |  |
 | Work camera: bottom |  |  |  |
 | Work camera: match render camera |  |  |  |
 | Work camera: save bookmark |  |  |  |
-| Toggle motion paths |  |  |  |
 | Lock / unlock render camera | `Ctrl+Shift+L` | `Ctrl+Shift+L` |  |
 | Manipulator: next axis space | `Alt+W` | `Alt+W` |  |
-| Guides: grid | `Ctrl+'` | `Ctrl+'` |  |
 | Manipulator: bigger | `Ctrl+Shift+=` | `Ctrl+Shift+=` |  |
-| Guides: action / title safe |  |  |  |
 | Manipulator: smaller | `Ctrl+Shift+-` | `Ctrl+Shift+-` |  |
+| Guides: grid | `Ctrl+'` | `Ctrl+'` |  |
+| Guides: action / title safe |  |  |  |
 | Guides: thirds |  |  |  |
 | Reference image / video… |  |  |  |
 
@@ -113,11 +131,11 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
 | Re-run dynamics on selection |  |  |  |
+| Apply active Look to selection |  |  |  |
+| Apply ink colour to selection |  |  |  |
 | Smear tool |  |  |  |
 | Bake smear to shape keys |  |  |  |
-| Apply active Look to selection |  |  |  |
 | Animate smear head (24 frames) |  |  |  |
-| Apply ink colour to selection |  |  |  |
 | Select smear targets |  |  |  |
 | Smear on / off |  |  |  |
 | Assign Look > |  |  |  |
@@ -139,27 +157,27 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Live symmetry on / off | `Shift+S` | `Shift+S` |  |
 | Apply ink colour to selected strokes | `Ctrl+Alt+C` | `Ctrl+Alt+C` |  |
 | Pick ink colour from selected stroke |  |  |  |
-| Key shape |  |  |  |
-| Remove shape keys |  |  |  |
-| Fill selection | `Ctrl+Shift+F` | `Ctrl+Shift+F` |  |
-| Morph to… | `Ctrl+Alt+M` | `Ctrl+Alt+M` |  |
-| Add selection to fill as hole | `Alt+H` | `Alt+H` |  |
-| Add morph target |  |  |  |
-| Remove from fill |  |  |  |
-| Clear morph |  |  |  |
-| Remove fill |  |  |  |
-| Blend strokes… | `Ctrl+Alt+B` | `Ctrl+Alt+B` |  |
-| Fill tool |  |  |  |
 | Swap colours A/B | `X` | `X` | Draw, Edit |
 | Add ink colour to swatches |  |  | Draw, Edit |
 | Eraser mode: next | `Shift+K` | `Shift+K` | Draw, Edit |
+| Key shape |  |  |  |
+| Remove shape keys |  |  |  |
+| Morph to… | `Ctrl+Alt+M` | `Ctrl+Alt+M` |  |
+| Add morph target |  |  |  |
+| Clear morph |  |  |  |
+| Blend strokes… | `Ctrl+Alt+B` | `Ctrl+Alt+B` |  |
+| Fill selection | `Ctrl+Shift+F` | `Ctrl+Shift+F` |  |
+| Add selection to fill as hole | `Alt+H` | `Alt+H` |  |
+| Remove from fill |  |  |  |
+| Remove fill |  |  |  |
+| Fill tool |  |  |  |
 | Smaller brush | `[` | `[` |  |
 | Larger brush | `]` | `]` |  |
 | Next library brush | `Alt+]` | `Alt+]` | Draw, Edit |
-| Rebind selected strokes to mesh at this frame |  |  |  |
 | Previous library brush | `Alt+[` | `Alt+[` | Draw, Edit |
 | Save current brush to library… |  |  | Draw, Edit |
 | Save brush from selected stroke… |  |  | Draw, Edit |
+| Rebind selected strokes to mesh at this frame |  |  |  |
 
 <a id="menu-animate"></a>
 
@@ -169,40 +187,19 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
-| Stroke sound (lines make sound) |  |  |  |
-| Animate On… | `Ctrl+Shift+D` | `Ctrl+Shift+D` |  |
-| Tap marker (in time with playback) | `Shift+M` | `Shift+M` |  |
 | Previous frame | `ArrowLeft` | `ArrowLeft` |  |
-| Tween between drawings | `Alt+T` | `Alt+T` | Draw, Animate |
-| Clear Animate On |  |  |  |
-| Split audio clips at playhead |  |  |  |
 | Next frame | `ArrowRight` | `ArrowRight` |  |
-| Tween key type > |  |  |  |
-| New audio track |  |  |  |
 | Previous drawing | `ArrowUp` | `Alt+ArrowLeft` |  |
-| Cycle tween / shape key type | `Alt+K` | `Alt+K` | Draw, Animate, Edit |
-| Audio timeline |  |  |  |
 | Next drawing | `ArrowDown` | `Alt+ArrowRight` |  |
-| Make key from in-between |  |  |  |
 | First frame / in mark | `Home` | `Home` |  |
-| Bake in-betweens to drawings |  |  |  |
 | Last frame / out mark | `End` | `End` |  |
-| Bake in-betweens on twos |  |  |  |
-| Remove tween |  |  |  |
 | Play forward |  |  |  |
-| Key transform | `S` | `S` | Animate, Edit |
 | Play backwards | `Alt+Shift+P` | `Alt+Shift+P` |  |
-| Key position | `Shift+W` | `Shift+W` | Animate, Edit |
 | Cycle loop / ping-pong / once |  |  |  |
-| Key rotation | `Shift+E` | `Shift+E` | Animate, Edit |
 | Play in–out range only |  |  |  |
-| Key scale | `Shift+R` | `Shift+R` | Animate, Edit |
 | Real-time playback (drop frames) |  |  |  |
-| Toggle auto key |  |  |  |
 | Set in mark | `Alt+I` | `Alt+I` |  |
-| Key shape | `Alt+S` | `Alt+S` | Animate, Edit |
 | Set out mark | `Alt+O` | `Alt+O` |  |
-| Remove shape keys |  |  |  |
 | Clear in/out marks |  |  |  |
 | Add marker… |  |  |  |
 | New drawing | `Alt+N` | `Alt+N` |  |
@@ -231,54 +228,27 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 | Onion skin: one fewer back | `Alt+-` | `Alt+-` |  |
 | Onion skin: one more ahead |  |  |  |
 | Onion skin: one fewer ahead |  |  |  |
-
-<a id="menu-render"></a>
-
-## Render menu
-
-Render settings, sequences, stills and playblasts, exports and presets, bakes, depth effect switches, audio mixdown.
-
-| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
-|---|---|---|---|
-| Render settings… |  |  |  |
-| Render sequence |  |  |  |
-| Render current frame |  |  |  |
-| Playblast (quick MP4) |  |  |  |
-| Export SVG of this frame |  |  |  |
-| Import SVG paths onto the surface… |  |  |  |
-| Export baked polylines (JSON, all frames) |  |  |  |
-| Export USD (.usda) |  |  |  |
-| Bake selection to image |  |  |  |
-| Export Look preset |  |  |  |
-| Bake drawing to image |  |  |  |
-| Export brush preset |  |  |  |
-| Bake layer to image |  |  |  |
-| Import preset… |  |  |  |
-| Bake drawing to surface card |  |  |  |
-| Re-render bakes |  |  |  |
-| Unbake all |  |  |  |
-| Depth effects on / off |  |  |  |
-| Particle focus on / off |  |  |  |
-| Save depth image (PNG) |  |  |  |
-| Mix audio to WAV |  |  |  |
-
-<a id="menu-help"></a>
-
-## Help menu
-
-This help, the one-file help export for an AI assistant, demo strokes, navigation help and the About box (shows the graphics adapter in use).
-
-| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
-|---|---|---|---|
-| Help | `F1` | `F1` |  |
-| Download all help (one file for an AI assistant) |  |  |  |
-| Copy all help to clipboard |  |  |  |
-| Copy AI helper prompt |  |  |  |
-| Open help folder location |  |  |  |
-| Add demo strokes |  |  |  |
-| Navigation help |  |  |  |
-| Bouncing ball tween |  |  |  |
-| About Particle Drawing |  |  |  |
+| Tween between drawings | `Alt+T` | `Alt+T` | Draw, Animate |
+| Tween key type > |  |  |  |
+| Cycle tween / shape key type | `Alt+K` | `Alt+K` | Draw, Animate, Edit |
+| Make key from in-between |  |  |  |
+| Bake in-betweens to drawings |  |  |  |
+| Bake in-betweens on twos |  |  |  |
+| Remove tween |  |  |  |
+| Key transform | `S` | `S` | Animate, Edit |
+| Key position | `Shift+W` | `Shift+W` | Animate, Edit |
+| Key rotation | `Shift+E` | `Shift+E` | Animate, Edit |
+| Key scale | `Shift+R` | `Shift+R` | Animate, Edit |
+| Toggle auto key |  |  |  |
+| Key shape | `Alt+S` | `Alt+S` | Animate, Edit |
+| Remove shape keys |  |  |  |
+| Animate On… | `Ctrl+Shift+D` | `Ctrl+Shift+D` |  |
+| Clear Animate On |  |  |  |
+| Stroke sound (lines make sound) |  |  |  |
+| Tap marker (in time with playback) | `Shift+M` | `Shift+M` |  |
+| Split audio clips at playhead |  |  |  |
+| New audio track |  |  |  |
+| Audio timeline |  |  |  |
 
 <a id="menu-forces"></a>
 
@@ -289,26 +259,13 @@ Add forces of each kind, vector fields, echoes, fluids and the fluid simulation.
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
 | Add Gravity point |  |  |  |
-| Add echo to selected strokes |  |  |  |
-| Add fluid to plane |  |  |  |
 | Add Vector field |  |  |  |
-| New vector field |  |  |  |
-| Force tool |  |  |  |
-| Bake echoes to strokes |  |  |  |
-| Add fluid around selection |  |  |  |
 | Add Swirl |  |  |  |
-| Paint vector field |  |  |  |
-| Mark as fluid emitter |  |  |  |
 | Add Noise |  |  |  |
-| Mark as fluid wall |  |  |  |
 | Add Wave |  |  |  |
-| Clear fluid marking |  |  |  |
 | Add Cymatics plate |  |  |  |
-| Run fluid sim |  |  |  |
 | Add Tornado |  |  |  |
-| Cancel fluid sim |  |  |  |
 | Add Torus |  |  |  |
-| Clear fluid sim |  |  |  |
 | Add Shell |  |  |  |
 | Add Line attract |  |  |  |
 | Add Twist string |  |  |  |
@@ -323,24 +280,19 @@ Add forces of each kind, vector fields, echoes, fluids and the fluid simulation.
 | Add Bend |  |  |  |
 | Add Twist |  |  |  |
 | Add Taper |  |  |  |
-
-<a id="menu-select"></a>
-
-## Select menu
-
-Point-level selection (grow, shrink, invert, every 2nd, soft selection), grouping and isolate.
-
-| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
-|---|---|---|---|
-| Toggle stroke / point level | `F8` | `F8` |  |
-| Select all points | `Ctrl+Shift+A` | `Ctrl+Shift+A` |  |
-| Grow point selection | `Ctrl+=` | `Ctrl+=` |  |
-| Shrink point selection | `Ctrl+-` | `Ctrl+-` |  |
-| Invert point selection | `Ctrl+I` | `Ctrl+I` |  |
-| Select every 2nd point |  |  |  |
-| Soft selection on / off | `Shift+B` | `Shift+B` |  |
-| Group selection | `Ctrl+Shift+G` | `Ctrl+Shift+G` |  |
-| Isolate selection / show all | `Shift+I` | `Shift+I` |  |
+| Force tool |  |  |  |
+| Paint vector field |  |  |  |
+| New vector field |  |  |  |
+| Add echo to selected strokes |  |  |  |
+| Bake echoes to strokes |  |  |  |
+| Add fluid to plane |  |  |  |
+| Add fluid around selection |  |  |  |
+| Mark as fluid emitter |  |  |  |
+| Mark as fluid wall |  |  |  |
+| Clear fluid marking |  |  |  |
+| Run fluid sim |  |  |  |
+| Cancel fluid sim |  |  |  |
+| Clear fluid sim |  |  |  |
 
 <a id="menu-scene"></a>
 
@@ -367,3 +319,73 @@ New surfaces (plane, sphere, cylinder), groups and render cameras, parenting, th
 | Rig: dolly with look-at |  |  |  |
 | Rig: handheld noise |  |  |  |
 | Bake rig to keys (render camera) |  |  |  |
+
+<a id="menu-comp"></a>
+
+## Comp menu
+
+Comps (several timelines in one project, like After Effects precomps): new and duplicate comps, the main comp, opening a clip's comp and going back, placing a comp in the open comp, Precompose, and clip edits (split, duplicate, copy, cut, paste). More clip commands are in the right-click menu of a comp layer in the Timeline's Frames tab. See [Comps and clips](../tutorials/comps.md).
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| New comp |  |  |  |
+| Duplicate comp |  |  |  |
+| Set open comp as main |  |  |  |
+| Open selected clip's comp |  |  |  |
+| Open comp picked in the Comps panel |  |  |  |
+| Back to parent comp |  |  |  |
+| Add picked comp to timeline |  |  |  |
+| Precompose selected layers… | `Ctrl+Shift+C` | `Ctrl+Shift+C` |  |
+| Split clips at playhead |  |  |  |
+| Duplicate clips |  |  |  |
+| Copy clips | `Ctrl+C` | `Ctrl+C` |  |
+| Cut clips | `Ctrl+X` | `Ctrl+X` |  |
+| Paste clips at playhead | `Ctrl+V` | `Ctrl+V` |  |
+
+<a id="menu-render"></a>
+
+## Render menu
+
+Render settings, sequences, stills and playblasts, exports and presets, bakes, depth effect switches, audio mixdown.
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| Render settings… |  |  |  |
+| Render sequence |  |  |  |
+| Render current frame |  |  |  |
+| Playblast (quick MP4) |  |  |  |
+| Export SVG of this frame |  |  |  |
+| Import SVG paths onto the surface… |  |  |  |
+| Export baked polylines (JSON, all frames) |  |  |  |
+| Export USD (.usda) |  |  |  |
+| Bake selection to image |  |  |  |
+| Bake drawing to image |  |  |  |
+| Bake layer to image |  |  |  |
+| Bake drawing to surface card |  |  |  |
+| Re-render bakes |  |  |  |
+| Unbake all |  |  |  |
+| Export Look preset |  |  |  |
+| Export brush preset |  |  |  |
+| Import preset… |  |  |  |
+| Depth effects on / off |  |  |  |
+| Particle focus on / off |  |  |  |
+| Save depth image (PNG) |  |  |  |
+| Mix audio to WAV |  |  |  |
+
+<a id="menu-help"></a>
+
+## Help menu
+
+This help, the one-file help export for an AI assistant, demo strokes, navigation help and the About box (shows the graphics adapter in use).
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| Help | `F1` | `F1` |  |
+| Download all help (one file for an AI assistant) |  |  |  |
+| Copy all help to clipboard |  |  |  |
+| Copy AI helper prompt |  |  |  |
+| Open help folder location |  |  |  |
+| Add demo strokes |  |  |  |
+| Navigation help |  |  |  |
+| Bouncing ball tween |  |  |  |
+| About Particle Drawing |  |  |  |

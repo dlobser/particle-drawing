@@ -1,13 +1,13 @@
 /** Top bar: menus built from registered actions, workspace tabs, undo/redo state. */
 import { useEffect, useState } from 'react';
 import { actions, type ActionContext, type ActionDef } from '../actions';
+import { menuOrder, menuRank } from '../actions/registry';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
 import { WORKSPACES } from '../state/workspaces';
 import { actionShortcut, useKeymap } from '../app/keymap';
 import { shownNow, useSimpleMode } from '../simple/simpleMode';
-
-const MENU_ORDER = ['File', 'Edit', 'View', 'Stroke', 'Animate', 'Render', 'Help'];
+import { tip } from './tip';
 
 export function actionContext(): ActionContext {
   return { store: docStore, engine: getEngine(), workspace: useEditor.getState().workspace };
@@ -40,14 +40,14 @@ export function MenuBar() {
 
   // simple mode (editor/simple): items flagged `dynamic` are hidden; a menu with nothing left disappears
   const visible = actions.all().filter((a) => a.menu && (!a.workspaces || a.workspaces.includes(workspace)) && shownNow(a, simple));
-  const menus = [...new Set(visible.map((a) => a.menu!))].sort((a, b) => rank(a) - rank(b));
+  const menus = [...new Set(visible.map((a) => a.menu!))].sort((a, b) => menuRank(a) - menuRank(b));
   const ctx = actionContext();
 
   return (
     <div className="pd-menubar">
       <span className="pd-brand">Particle Drawing</span>
       {menus.map((m) => {
-        const items = visible.filter((a) => a.menu === m);
+        const items = menuOrder(m, visible.filter((a) => a.menu === m));
         return (
           <div key={m} className="pd-menu" onPointerDown={(e) => e.stopPropagation()}>
             <button className={`pd-menu-title ${open === m ? 'pd-open' : ''}`} onClick={() => setOpen(open === m ? null : m)} onPointerEnter={() => open && setOpen(m)}>
@@ -124,18 +124,13 @@ export function MenuBar() {
         ))}
       </div>
       <div className="pd-menubar-right">
-        <button className="pd-btn pd-small" disabled={!docStore.history.canUndo} onClick={() => docStore.undo()} title="Undo (Ctrl+Z)">
+        <button className="pd-btn pd-small" disabled={!docStore.history.canUndo} onClick={() => docStore.undo()} title={tip('Undo', 'action:edit.undo')}>
           Undo
         </button>
-        <button className="pd-btn pd-small" disabled={!docStore.history.canRedo} onClick={() => docStore.redo()} title="Redo (Ctrl+Shift+Z)">
+        <button className="pd-btn pd-small" disabled={!docStore.history.canRedo} onClick={() => docStore.redo()} title={tip('Redo', 'action:edit.redo')}>
           Redo
         </button>
       </div>
     </div>
   );
 }
-
-const rank = (m: string) => {
-  const i = MENU_ORDER.indexOf(m);
-  return i < 0 ? 50 : i;
-};

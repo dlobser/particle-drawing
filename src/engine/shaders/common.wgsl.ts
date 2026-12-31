@@ -38,7 +38,25 @@ struct StrokeRec {
   /** Bit 1: ignore F.passSeed (Looks or layers outside the accumulation scope). */
   flags: u32,
   pad2: u32, pad3: u32,
+  /** Surface units per brush unit: Look lengths (scatter, depth thickness) are multiplied by it. */
+  unit: f32, pad4: u32, pad5: u32, pad6: u32,
 };
+
+/** Mean axis scale of a model matrix: the one scale a stroke's width and scatter get from it. */
+fn pdMeanScale(m: mat4x4f) -> f32 {
+  return (length(m[0].xyz) + length(m[1].xyz) + length(m[2].xyz)) / 3.0;
+}
+
+/**
+ * Factor for a local offset along dir so it comes out pdMeanScale(m) long whatever its direction:
+ * on a surface scaled differently per axis a line keeps one width instead of widening along the
+ * stretched axis. 1 for evenly scaled models.
+ */
+fn pdEven(m: mat4x4f, dir: vec3f) -> f32 {
+  let l = length((m * vec4f(dir, 0.0)).xyz);
+  let d = length(dir);
+  return select(1.0, pdMeanScale(m) * d / l, l > 1e-12 && d > 1e-12);
+}
 
 /** Accumulation pass seed for a record (0 when the record is outside the accumulation scope). */
 fn recPassSeed(rec: StrokeRec) -> u32 { return select(F.passSeed, 0u, (rec.flags & 1u) != 0u); }

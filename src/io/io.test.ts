@@ -104,6 +104,23 @@ describe('.pdraw package', () => {
     // the source document was not modified by saving
     expect(JSON.parse(JSON.stringify(doc))).toEqual(before);
   });
+  it('keeps closed comps (their strokes stay inline) and comp layers through a package', async () => {
+    const { DocStore } = await import('../core');
+    const { addClip, newComp, findComp } = await import('../core/comps');
+    const doc = testDoc();
+    const store = new DocStore(doc);
+    const nc = newComp({ name: 'Inner' });
+    store.execute(nc);
+    const inner = findComp(doc, nc.result!.id)!;
+    const s = JSON.parse(JSON.stringify(doc.strokes[0])) as Stroke;
+    s.id = 'kInnerStroke1';
+    inner.strokes!.push(s);
+    inner.layers![0].drawings[0].strokes.push(s.id);
+    store.execute(addClip({ comp: inner.id, start: 3 }));
+    const before = JSON.parse(JSON.stringify(doc));
+    const back = readPdraw(writePdraw(doc));
+    expect(JSON.parse(JSON.stringify(back))).toEqual(before);
+  });
   it('is stable over a second save and works as a folder tree', () => {
     const once = readPdraw(writePdraw(testDoc()));
     const twice = packageToDocument(documentToPackage(once));

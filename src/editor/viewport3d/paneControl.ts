@@ -99,15 +99,18 @@ export function hitActiveSurface(fv: FrameView, scene: EvaluatedScene, px: numbe
   return { local: hit.point, surfaceId, normal: hit.normal, world: hit.world };
 }
 
+function meanAxisScale(m: ArrayLike<number>): number {
+  return (Math.hypot(m[0], m[1], m[2]) + Math.hypot(m[4], m[5], m[6]) + Math.hypot(m[8], m[9], m[10])) / 3 || 1;
+}
+
 /**
  * Factor from brush width (frame px in screen mode, world units in world mode) to stored width in
  * the surface's local units at a hit. Screen mode keeps the on-screen width wherever the page is.
  */
-export function widthScaleAt(fv: FrameView, scene: EvaluatedScene, surfaceId: Id, local: Vec3, worldPt: Vec3): number {
+export function widthScaleAt(fv: FrameView, scene: EvaluatedScene, surfaceId: Id, _local: Vec3, worldPt: Vec3): number {
   const world = (scene.worldMatrices.get(surfaceId) as M4 | undefined) ?? m4();
-  const node = scene.nodes.get(surfaceId) as unknown as SurfaceParams | undefined;
-  const fr = shapeFor(node ?? { shape: 'plane' }).frame(local);
-  const localScale = (len(transformDir(world, fr.tangentU)) + len(transformDir(world, fr.tangentV))) / 2 || 1;
+  // the mean axis scale, as the renderers use (common.wgsl pdMeanScale): exact for any stroke direction
+  const localScale = meanAxisScale(world);
   if (useView3d.getState().widthMode === 'world') return 1 / localScale;
   const cam = fv.vp.camera;
   const p5 = projectionMatrix(cam, fv.size.frameW, fv.size.frameH)[5];

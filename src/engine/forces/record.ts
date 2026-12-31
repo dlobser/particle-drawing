@@ -11,7 +11,7 @@
  *   40 timing, 41 delay (s), 42 rise (s), 43 stroke multiplier
  *   44-59  kind parameters P[0..15] (see KIND_PARAMS)
  *   60-75  custom falloff table (16 samples over 0..1)
- *   76     space (0 world, 1 surface), 77 enabled, 78-95 spare
+ *   76     space (0 world, 1 surface), 77 enabled, 78 field block slot (GPU table only, fieldGpu.ts), 79-95 spare
  */
 export const FORCE_VEC4S = 24;
 export const FORCE_FLOATS = FORCE_VEC4S * 4;
@@ -21,7 +21,7 @@ export const R_INV = 0, R_AX = 16, R_AY = 20, R_AZ = 24, R_C = 28;
 export const R_KIND = 32, R_STRENGTH = 33, R_RADIUS = 34, R_CORE = 35;
 export const R_FALLOFF = 36, R_SHAPE = 37, R_MAXOFF = 38, R_PMUL = 39;
 export const R_TIMING = 40, R_DELAY = 41, R_RISE = 42, R_SMUL = 43;
-export const R_P = 44, R_TABLE = 60, R_SPACE = 76, R_ENABLED = 77;
+export const R_P = 44, R_TABLE = 60, R_SPACE = 76, R_ENABLED = 77, R_FIELD = 78;
 
 export const FORCE_KINDS = [
   'gravity', 'field', 'swirl', 'noise', 'wave', 'cymatics',
@@ -40,10 +40,11 @@ export const KIND_LABEL: Record<ForceKind, string> = {
 };
 
 /**
- * Kinds that need CPU-only data (field textures, other strokes' polylines): evaluated in the bake
- * stage only; their particle-stage contribution is skipped (documented in ARCHITECTURE.md).
+ * Kinds that need CPU-only data (other strokes' polylines): evaluated in the bake stage only; their
+ * particle-stage contribution is skipped (documented in ARCHITECTURE.md). Vector fields are not in
+ * this list: their grids are packed for the dots (fieldGpu.ts).
  */
-export const CPU_ONLY_KINDS = new Set<ForceKind>(['field', 'followPath', 'attractShape', 'lattice', 'collide', 'audio']);
+export const CPU_ONLY_KINDS = new Set<ForceKind>(['followPath', 'attractShape', 'lattice', 'collide', 'audio']);
 /** Flow-type forces: "age as travel" integrates along the flow. */
 export const FLOW_KINDS = new Set<ForceKind>(['field', 'swirl', 'noise', 'drift', 'wind', 'followPath', 'tornado']);
 

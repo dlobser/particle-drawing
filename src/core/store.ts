@@ -12,7 +12,7 @@ export interface DocChange {
   /** Touched ids. Empty with reset=true means "everything". */
   ids: ReadonlySet<Id>;
   structural: boolean;
-  /** Whole document replaced (new/open/load). */
+  /** Whole document replaced (new/open/load), or its content swapped by a command (switching the open comp). */
   reset: boolean;
   source: 'do' | 'undo' | 'redo' | 'reset' | 'cancel';
   revision: number;
@@ -102,8 +102,8 @@ export class DocStore {
     this._revision++;
     const change: DocChange = {
       ids: new Set(t.ids),
-      structural: !!t.structural,
-      reset: false,
+      structural: !!t.structural || !!t.reset,
+      reset: !!t.reset,
       source,
       revision: this._revision,
       label: cmd.label,

@@ -16,7 +16,7 @@
 import { channelNeutral } from '../../core/channels';
 import type { Vec3 } from '../../curves/vec3';
 import { writeChannels } from './bakeStroke';
-import { SAMPLE_FLOATS, SAMPLE_SPACING, S_NORMAL, S_POS, S_SIDE, S_TAN } from './layout';
+import { SAMPLE_FLOATS, SAMPLE_SPACING, S_NORMAL, S_POS, S_SCATTER, S_SIDE, S_TAN } from './layout';
 
 export type LiveChannels = Record<string, number>;
 
@@ -43,6 +43,9 @@ export class LiveStrokeBuilder {
    * @param spacing sample spacing in surface units (clamped to [SAMPLE_SPACING/16, SAMPLE_SPACING])
    * @param tangentWindow half-width of the tangent difference in surface units (default 2 x spacing, at least 1 sample)
    */
+  /** Surface units per brush unit (stroke.unitScale): converts the scatter channel like the committed bake. */
+  unitScale = 1;
+
   constructor(public color: readonly number[], spacing = SAMPLE_SPACING, tangentWindow?: number) {
     this.spacing = Math.min(SAMPLE_SPACING, Math.max(LIVE_SPACING_MIN, Number.isFinite(spacing) && spacing > 0 ? spacing : SAMPLE_SPACING));
     this.k = Math.max(1, Math.min(16, Math.round((tangentWindow ?? 2 * this.spacing) / this.spacing)));
@@ -103,6 +106,7 @@ export class LiveStrokeBuilder {
     this.data[o + S_NORMAL + 1] = 0;
     this.data[o + S_NORMAL + 2] = 1;
     writeChannels(this.data, o, { read: (id) => ch[id] ?? channelNeutral(id) }, 0, this.color, arc);
+    this.data[o + S_SCATTER] *= this.unitScale;
     this.count++;
     if (this.count === 1) this.updateTangent(0);
   }

@@ -160,7 +160,13 @@ function TransformPanel() {
       <Row label="Snap scale"><NumberField value={gs.snapScale} min={0} step={0.01} onChange={(v) => useGizmoSettings.setState({ snapScale: v })} /></Row>
       <p className="pd-muted">W move, E rotate, R scale, Y universal, Q select. Ctrl snaps, Shift constrains, hold D for the pivot, middle-drag uses the last axis.</p>
 
-      {first ? (
+      {first?.kind === 'clip' ? (
+        <>
+          <div className="pd-group">Clip transform</div>
+          <PropertyList target={first.obj.id} owner="clip" groups={['Transform']} />
+          <p className="pd-muted">The anchor (a point of the comp) sits at Position; rotation and scale turn around it.</p>
+        </>
+      ) : first ? (
         <>
           <div className="pd-group">{first.kind === 'node' ? first.obj.name : 'Stroke'} transform</div>
           {first.kind === 'node' ? (

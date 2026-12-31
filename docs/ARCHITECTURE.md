@@ -28,6 +28,7 @@ src/core/        document model (plain JSON), ids, hashing, commands + undo, pro
   brush.ts         Brush, dynamics grid cells, DynamicsEvaluator, buildChannelCurves
   channels.ts      output channel table (width, opacity, scatter, profileMix ...)
   serialize.ts     parse/serialise, migrations, normalise (keeps unknown fields)
+  comps/           comps (precomps) and clips: model, views, clip time, graph, ops, commands
 src/curves/      pure maths: bezier, arc length, Schneider fit, Curve1D (LUT, inverse CDF), keyframes
 src/engine/      WebGPU renderer, no React
   engine.ts        createEngine, Engine API, connectEngineToStore
@@ -77,7 +78,10 @@ render loop (Viewport, on demand): engine.renderFrame(frame, { view })
 ## Document model
 
 `src/core/types.ts`. Top level: `settings, nodes, layers, strokes, looks, curves, tracks, assets,
-fields, buffers`. Every object has a permanent `id` (`newId(prefix)`).
+fields, buffers`, plus `comps, openComp, mainComp` (format 1.1). Every object has a permanent `id` (`newId(prefix)`),
+unique across the whole project (all comps). The top level is always **the comp open in the editor**; the other
+comps are stored in `doc.comps` (see "Comps and clips"), so code that reads `doc.layers` / `settings.frames`
+works on the comp being edited.
 
 * Units: 1 unit = 1 px of the project frame on the Home Plane. The default camera sits at
   `homePlaneDistance(focalLength, height)` on +Z looking down -Z; the Home Plane is the first
@@ -87,7 +91,8 @@ fields, buffers`. Every object has a permanent `id` (`newId(prefix)`).
   output channel over normalised arc length u; stored values are final values, e.g. width in units),
   `look`, `surface`, `color`, `seed`.
 * Layers hold drawings `{ id, start, length, strokes[] }`; a drawing is visible for
-  `start <= frame < start + length`.
+  `start <= frame < start + length`. A **comp layer** (`kind: 'comp'`) holds `clips` instead and always has
+  `drawings: []`, so code that only knows drawings sees an empty layer (`isCompLayer`, `core/comps`).
 * Look: `{ id, name, styles: [{ type, ...params }] }`. Style params are defined by the property
   registry (owner `style:<type>`), which also supplies defaults.
 * Shared curves (`doc.curves`): Curve1D `{ keys: [x, y, inSlope?, outSlope?][], interp? }`. Missing
@@ -243,8 +248,24 @@ registerActions([
 
 **Keymaps** (`src/editor/app/keymap.ts`): the registered `shortcut` is a default. Draw uses the painter set,
 Edit/Animate/Render the Maya set; each set has a small preset table (`PRESETS`) and user overrides
-(Edit > Preferences: Keymap, localStorage). Commands are `action:<id>` / `tool:<id>`. Menus, tool tooltips and
+(Edit > Preferences: Keymap, localStorage). Commands are `action:<id>` / `tool:<id>`. Menus, tooltips and
 the keyboard read `actionShortcut(a, ws)` / `toolShortcut(t, ws)`. On a shared key an enabled action wins.
+
+**Menus** (`actions/registry.ts`): `MENU_ORDER` is the menu bar (a menu not listed goes just before Help).
+`menuOrder(menu, items)` gives a menu's items for display and keeps every `group` together, because `order`
+numbers are chosen per actions file and collide between features. Groups follow the lowest `order` of their
+items, except in the menus several features share (`MENU_GROUPS`: Animate, Forces), where the list says
+where each group goes. `MenuBar` and the help inventory both use these, so `reference/menus.md` matches the
+app. A new feature in a shared menu: give its items one `group` and add the group to `MENU_GROUPS`.
+
+**Tooltips** (`src/editor/shell/tooltips.ts`, installed by `App`): one styled tooltip for the whole editor.
+Controls still write `title="…"`; on hover the layer moves the title to `data-tip` (so the browser tooltip
+never shows; `aria-description` keeps it for assistive technology) and adds the hotkey as key caps. A control
+that runs a command writes `title={tip('Play / pause', 'action:view.play')}` (`shell/tip.ts`, no imports): the
+key is looked up at hover time, so it follows the workspace keymap and user overrides. Never type a
+command's key into a title. Keys a panel handles itself (dope sheet, curves, audio timeline) stay typed at
+the end of the title, `"Split at the playhead (S)"`, and are shown as key caps too. A title that is exactly a
+command label also finds its key. Pure parts are tested in `shell/tooltips.test.ts`.
 The Timeline is one bottom panel (`timeline`, tabs Frames / Dope sheet / Curves / Audio, `frames/TimelinePanel.tsx`).
 All tabs share one time view (`useFrames.scrollX / pxPerFrame`): change it only through `frames/timeView.ts`
 (`setTimeView`, `zoomTimeAt`, `panTime`, `fitTime`, `setTimeRange`), which clamps zoom from "whole project fits"
@@ -821,8 +842,23 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
 * **Packed record** (`forces/record.ts`, 24 vec4 per force) drives both stages: CPU maths `forces/math.ts`
   (bake stage, unit-tested) and its line-for-line WGSL mirror `forces/forces.wgsl.ts` (particle stage). Add a
   kind = id in `FORCE_KINDS` (append only, ids are packed), params in `KIND_PARAMS`, a case in both files,
-  props in `force.props.ts`, a test. Kinds needing CPU data (`field`, `followPath`, `attractShape`) are
-  bake-stage only (`CPU_ONLY_KINDS`). `lattice`, `collide`, `audio` are documented no-ops.
+  props in `force.props.ts`, a test. Kinds needing other strokes' polylines (`followPath`, `attractShape`)
+  are bake-stage only (`CPU_ONLY_KINDS`). `lattice`, `collide`, `audio` are documented no-ops.
+* **Shader compile time** (`forces/forces.wgsl.ts`): the GPU compiler pastes a function into every place
+  that calls it, so call sites multiply. Three rules keep the forces code at a few seconds instead of ~20 s
+  on an integrated GPU: one `pdFbm` call (in the `pdNoiseVec` loop, for curl and simplex), one `pdNoiseVec`
+  call (the noise branch loops once, or `steps` times for age-as-travel), one `pdForceSum` call (in the
+  `pdForces` pass loop; Freeze is a later pass, not a second call). Adding a call site of any of these, or
+  of a new large function, shows up directly in startup time, so time the compile after such a change
+  (numbers in DECISIONS "Forces shader compile time").
+* **Vector fields at the particle stage** (`forces/fieldGpu.ts`): when a `field` force reaches a stroke's
+  dots, `force.mod.ts` packs its grids into the parameter buffer once per frame table (one grid block per
+  field, shared by forces; grids over 128 cells a side are area-averaged down, the strokes stage keeps the
+  full grid) plus a 1-slot field block (grid slots, sizes, surface matrices), and writes that block's slot
+  into record float 78 of the GPU table. WGSL `pdFieldAt` mirrors `fieldBlockPoint` (tested against
+  `makeFieldSampler`). The grids are shared slots, so the image cache hashes them; only scroll / rotation
+  make the force time-dependent. Per-frame (provider) fields are packed at the stroke's time; a Freeze
+  holding a provider field reads the current frame's grid at the dot stage.
 * **Per frame** `prepareForces(doc, scene)` (memoised per scene) packs up to `MAX_FORCES` (32) enabled forces,
   resolves follow placement and CPU extras; `forcesForStroke(frame, es, nodes)` gives the strokes-stage and
   particle-stage lists for one stroke. **Reach** (spec "Global or local"): scene root = global; parented
@@ -1125,3 +1161,250 @@ Full guide (install, pins, origins, limits): `docs/FORGE_LINK.md`.
   down; when nothing sounds, every pointer sample costs one boolean test.
 - The image cache's Look hash (`engine.ts lookHash`) reads `lookResolve.ts lookRenderJson`, which replaces sound styles
   by a placeholder: editing a sound parameter does not re-render cached stroke images.
+
+## Comps and clips — `src/core/comps/`, `src/engine/comps/`
+
+A project holds several timelines ("comps", like After Effects precomps). A comp can be placed in another
+comp as a **clip** on a **comp layer**. Stage 1 is the data model, the pure functions and the commands;
+stage 2 (the engine, "Drawing clips" below) draws clips in both modes. The editor UI is described in "Comps editor" at the end.
+
+### Model (`core/types.ts`, `core/comps/model.ts`)
+
+* `doc.comps: Comp[]` lists every comp in user order; `doc.openComp` is the one open in the editor and
+  `doc.mainComp` the one a "render main comp" / Forge should use (default the first). **The open comp's
+  content is the document's top level** (`doc.layers`, `doc.nodes`, `doc.strokes`, `doc.settings.frames` ...),
+  exactly as before comps existed; its entry in `doc.comps` holds only `id` and `name`. A closed comp's entry
+  holds its content: `COMP_CONTENT_KEYS` (`nodes, layers, strokes, tracks, drivers, fields, bakes, animateOn,
+  selectionSets, isolation, solo`) and `settings` with only `COMP_SETTINGS_KEYS` (`frames, width, height,
+  background, startNumber, rangeIn, rangeOut, markers, audio, cameraCuts, reference`).
+* **Shared by all comps**: `looks, curves, assets, buffers, exposed`, every other setting (`fps`, `seed`,
+  `defaultLook`, render / accumulation / depth settings, project `name`) and unknown top-level fields.
+  Tracks belong to the comp they were keyed in, also tracks on shared Looks and on `settings`.
+* A comp has its own nodes, so its own render camera (first camera / `cameraCuts`) and Home Plane.
+* **Comp layer** `{ kind: 'comp', clips: Clip[], drawings: [] }`. Clips on one layer are sorted by `start`
+  and never overlap (like drawings), so a comp layer shows at most one clip per frame; several copies at
+  the same time need several comp layers.
+* **Clip** (`Clip` in `types.ts`, props `core/properties/clip.props.ts`, owner `clip`): `id, comp, start,
+  length` (parent frames), `srcIn` (lowest inner frame of the source window), `speed` (negative = reversed,
+  as is `reverse: true`; the two flip each other), `loop` (none | hold | loop | pingpong, over the inner
+  comp's frames), `freeze` + `freezeFrame`, `remap` + `remapTime` (keyable inner time), `transform`,
+  `anchor`, `opacity`, `mode` ('scene' | 'render'), `visible`, optional `parent` (a node of the parent comp).
+* Clips are found by id (`core/lookup.ts` indexes comp layers' clips as `collection: 'clips'` with their
+  `layer`), so `setProperty`, `setKey`, tracks, drivers, exposed pins and the inspector work on them like on
+  any object. Keys on a clip are in parent frames; moving a clip moves its keys.
+* **Views**: `compView(doc, id)` returns a read-only document-shaped object for any comp (its content, its
+  timeline settings over the shared settings, the same shared arrays). For the open comp it is `doc` itself.
+  `rootDocument(view)` gives the project back, `viewedCompId(view)` the comp; graph functions accept views.
+  A view is a new object per call (lookup indexes are per object: build one view per evaluation, not per call).
+  Never mutate a view; commands run on the project document.
+* **Switching** the open comp: `openCompIn(doc, id)` moves references (no copies) between the top level and
+  the entries, `doc.settings` stays the same object. The `switchComp(id)` command wraps it, is a normal undo
+  step and reports `reset` (`Touched.reset` -> `DocChange.reset`): the engine reloads (`setDocument`), the
+  selection and active layer clear, as for a new document. History stays linear: an edit made in comp B is
+  undone only after the switch away from B was undone, so every command meets the comp it was made in.
+* Format 1.1 (`core/serialize.ts`): a 1.0 file loads as one comp named Main, open and main; `normalizeDocument`
+  repairs the header (`openComp` / `mainComp` valid) and fills closed comps' arrays and timeline settings.
+  `createDocument()` makes the header. Schema: `comps`, `openComp`, `mainComp`, `$defs/comp`, `$defs/clip`.
+  The `.pdraw` package moves only the open comp's stroke arrays to buffers; closed comps stay inline.
+
+### Pure functions (tested: `core/comps/comps.test.ts`, `engine/comps/clips.test.ts`)
+
+* Time (`core/comps/time.ts`): `clipInnerTime(evaluatedClip, t, innerFrames)` = freeze -> `freezeFrame`, remap
+  -> `remapTime`, else forward `srcIn + (t - start) * |speed|` / reversed `srcIn + (length - 1 - (t - start)) *
+  |speed|` (the mirror on whole frames), then `wrapInnerTime` by the loop mode. `clipActiveAt`, `clipAt(layer, t)`,
+  `clipLinearTime`, `clipReversed`, `clipSourceSpan`.
+* Graph (`core/comps/graph.ts`): `listComps`, `compClips`, `compUses`, `compUsesDeep`, `canPlaceComp(doc, parent,
+  child)` (no self, no cycle), `compUsers`, `canDeleteComp`, `compsInDependencyOrder` (inner comps first),
+  `MAX_COMP_DEPTH`. Model helpers: `findComp`, `compSettings`, `compFrames`, `compLayers`, `isCompLayer`,
+  `layerClips`, `createClip`, `createCompLayer`, `clipRangeFree`, `ensureComps`.
+* Ids (`core/comps/refs.ts`): `collectIds`, `referencedIds`, `remapIds`, `freshIdMap`: ids are
+  `<prefix><10 base36>`, so any string equal to an id is a reference to it, also in fields this build does not know.
+* Evaluation: `evaluateScene` fills `scene.clips: EvaluatedClip[]` (`engine/comps/clips.ts evaluateClips`): per
+  visible comp layer, bottom first, the active clip with its keyed values (`clip`), `layerIndex`, `compId`,
+  `innerTime`, `matrix` (parent world <- inner world = W(parent) x T x R x S x translate(-anchor), float64),
+  `opacity` (clip x comp layer) and `mode`. `evaluateComp(doc, compId, t)` = `evaluateScene(compView(doc, compId), t)`.
+
+### Commands (`core/comps/commands.ts`, ops in `core/comps/ops.ts`)
+
+`newComp(opts)`, `duplicateComp(id, name?)` (every id inside is new, references follow), `renameComp`,
+`deleteComp(id, { removeClips })` (not the open or last comp; a used comp only with `removeClips`, which
+deletes its clips and their keys everywhere), `switchComp(id)`, `setMainComp(id)`; on the open comp:
+`addClip({ comp, start, length?, layerId?, fields? })` (new comp layer when `layerId` is not a comp layer or the
+range is taken; refuses cycles), `moveClip(id, start, { layerId? })` (keys follow; refuses overlaps, use
+`nearestFreeStart` while dragging; same clip = merged inside a gesture), `trimClip(id, 'start' | 'end', frame)`
+(content stays put; clamped), `stretchClip(id, length)`, `setClipSpeed(id, speed)` (both keep the source span),
+`splitClip(id, frame)`, `duplicateClip(id, start?)`, `deleteClips(ids)`, `setClipRemap(id, on)` (on makes two
+linear keys reproducing the current timing), `precompose(layerIds, { name?, mode? })`. Each returns a command
+whose `result` holds what was made after `docStore.execute(cmd)`. Invalid input throws `CompOpError` before
+anything changes. `compEdit(label, edit, mergeKey?)` makes a new one: it snapshots array membership (comp
+content arrays, `doc.comps`, entries' arrays, comp layers' `clips`), so edits must be **copy-on-write for
+objects** (replace a clip / track / comp entry, never change its fields).
+
+**Precompose** moves the layers (and their drawings / clips), their strokes (copied when a staying layer
+lists them too), the nodes only they refer to (followed through node references; nodes something staying
+refers to are copied with new ids, e.g. the Home Plane) and the tracks / driver entries / bake records of
+what moved (copied for copied nodes). Render cameras are copied, so the new comp shoots the same shot. The
+comp layer takes the lowest moved layer's place and holds one clip: start 0, the parent's length, speed 1,
+identity placement. The picture is the same in 'scene' mode if the moved layers were adjacent (tested:
+clip matrix x inner model = old model). Not carried over: forces attached to a moved layer or stroke by id
+(they stay in the parent, pointing at ids that left), fills whose boundaries stay behind, `animateOn`
+records, selection sets, audio and markers.
+
+### Drawing clips (engine, stage 2) — `engine/comps/expand.ts`, `instances.ts`, `engine.ts`
+
+**Expansion.** `engine.ts evalScene` runs `expandClips(scene, doc, { views })` after `evaluateScene` (not
+inside it: echo's re-entry guard and echo's `sceneAt` stay untouched; echo has finished expanding when clips
+expand, so echoes inside inner comps work). Projects without comp layers skip it (`scene.clips` is `[]`).
+For each `scene.clips` entry (opacity > 0, depth < `MAX_COMP_DEPTH`, comp not already on the path = cycle
+guard) the inner comp is evaluated at `innerTime` with one `compView` per comp (the engine keeps the views
+until `contentEpoch` changes: `viewsFor`), and its own clips expand recursively. Two clips of one comp at one
+inner time share the evaluation (memo `comp|time`). Onion ghosts evaluate without expansion.
+
+**'scene' clips → instance strokes** (`comps/instances.ts`). Each inner evaluated stroke becomes a shallow copy
+with id `<id>~c<clipId>` (nested `<id>~c<inner>~c<outer>`; `__echo` dropped) and `__clip: ClipSource` = the
+inner evaluated stroke + its comp's context `{ doc: view, scene, time: innerTime, frame }` + clip / comp layer /
+comp ids + `fade`. Model = clip matrix x inner model; `layer` = a copy of the comp layer with opacity = clip x
+layer opacity; `layerIndex` = the comp layer's; instances are merged at the comp layer's place in the stroke
+order. Inner layers flatten: their opacity (and a nested clip's) multiplies the samples' opacity (`fade`,
+overlaps inside one layer show through), their blend modes / isolation / feedback trails are not kept (use
+'render'). Inner cameras are ignored. Inner meshes are not drawn in 'scene' mode.
+
+**Who reads what for an instance** (`instanceChain(es, ctx)` walks `__clip` to the source stroke):
+* `BakeCache.get` → `getInstance`: cached under the derived id; the source bakes with its comp's context:
+  modifiers of scope 'source' / 'both' (`modifiers/registry.ts instanceScopeOf`), the keyed-bake fingerprint
+  (`bakeAffectingTrackPaths(innerView, innerScene)` by the source id), `__bakeKey`, simple mode; then `fade`;
+  then, per enclosing level from inner to outer, the 'both' modifiers with that level's instance and context
+  (**parent forces act on clip strokes**: global forces and forces attached to / including the comp layer; the
+  instance's model takes the samples to the parent's world); last the 'view' modifiers at the drawn level
+  (**depth effects with the parent's camera**). Scopes: depthfx 'view', forces 'both', everything else
+  'source' (inner smear, fluid, echo, symmetry, mesh bind, surface normals run in the inner comp only).
+  `invalidate(sourceId)` marks its instance entries; structural `retain` keeps instance entries used in the
+  last two frames. A fill instance bakes its boundaries in the inner comp under `<id><suffix>~fill`.
+* Look: `resolveLook` resolves the source in its own comp (`resolveStrokeLook(innerView, innerScene, source)`:
+  stroke, inner groups, inner layer, default; per-stroke `lookOverrides`; inner keyed Looks).
+* Parameter block (`instanceParams`): draw-on / dashes of the source at the inner time (dash scroll uses inner
+  seconds); extensions per scope (`extensionSource`: depthfx from the drawn instance, forces from the source or
+  else the first enclosing level that has particle-stage forces — one force block per stroke, the inner comp
+  wins when both reach it; fluid / smear from the source). `StrokeParamTable.add` takes a per-extension source.
+* Image cache: hashes use the instance id and the source's Look / params; `HotTracker.retain` keeps instance ids;
+  time dependence reads the source (`timeDependence(es, look, time, ctx)`).
+* Picking: an instance picks as its clip: `pickStroke` returns the clip id (found by `core/lookup` as collection
+  'clips'), `pickAt(px, py)` returns `{ kind: 'clip', id, clipId, layerId, compId, strokeId }` or
+  `{ kind: 'stroke', id }`; `PickCandidate.clip` carries it. `strokeOutline(clipId)` is null; `clipOutlines(id)`
+  gives every outline of a clip (a render clip: its card).
+* `layerInfo`: a comp layer composites with its clip's opacity (clip x layer), also when it has no strokes.
+
+**Time.** Inner values (keys, drivers, draw-on, drawings held frame by frame, strokes-stage forces, fluid caches,
+echo times) follow the inner time, fractional included. Shaders read one frame uniform (`F.time`): in 'scene'
+mode particle grain flow / boil / loop, flipbooks, scrolling ribbon textures, particle-stage force ramps
+(age from `F.time` vs the head-time table) and depth-of-field grain follow the **parent** time (a frozen clip
+still boils; a half-speed clip boils at full speed). In 'render' mode the inner render writes the inner time
+into the frame uniform, so all of them follow the clip.
+
+**'render' clips** (`ClipRender` in `scene.clipRenders`, also those inside 'scene' clips, moved up with the
+composed matrix, `tint` = opacity of the levels below, key `<render clip>~<scene clip>...`, `before` = the
+instance stroke they precede). `renderFrame` calls `resolveClipImages` after bakes and before the image cache
+and `buildContent` (and in motion-blur / progressive rebuilds and feedback history, before their content):
+per render clip `renderClipScene(r)` wraps the inner strokes as same-comp instances `<id>~r<key>` (own cache
+entries per place; 'view' modifiers = depth effects with the inner camera; 'both' does not run again),
+`frameView(innerScene, w, h)` (zoom `1 / FIT_MARGIN`, so the image is exactly the inner frame and the card,
+W x H units, shows the same placement as a 'scene' clip) uses the inner comp's render camera and size x a resolution factor
+(`clipResolution`: projected card px per inner px, power of two, 1/4..2, final 1/4..4), nested render clips are
+resolved first, then the image is found in `clipImages` (BakeImages LRU, 512 MB, apart from bake images) by
+`clipImageKey` — content hashes of the baked samples, Looks, models, copies, parameter blocks, inner layer
+opacity / blend / visibility, camera, size, quality, accumulation, lod, nested images, and the inner time only
+when something reads the time by itself — or rendered: `buildContent` + `drawLayers` into an rgba16float image
+(transparent; inner layers composite with their opacity / blend; inner meshes drawn; no feedback trails, no
+mesh blockers), final renders with the project's accumulation passes (one pass inside motion-blur sub-frames).
+The inner render saves / restores `fb`, `blockDepth` and `passImageWeight`. The image is drawn by
+`imageMarker` with `m = viewProj x clip matrix x scale(W/2, H/2, 1)` at its comp layer's place (or before its
+`before` stroke), tint = `tint` (premultiplied), weighted by `passImageWeight` inside accumulation passes; the
+comp layer's opacity composites like any layer. Its card picks (area) as the outermost clip, but only where no stroke or fill is under the pointer
+(`pickCandidateAt` keeps a card hit as a last resort, so strokes under or over a mostly transparent card stay
+pickable). Layers holding a
+render image draw their strokes live (not from the image cache). Depth of field / depth sort see a flat card.
+
+**History-dependent effects.** Everything that is evaluated statelessly (forces, fluid caches, echo, draw-on)
+is correct at any inner time, retimed or not. Feedback trails: a comp layer's own feedback works (history
+frames re-evaluate the parent, clips included); feedback on layers inside a clip is not drawn (scene: layers
+flatten; render: inner renders have no trail state). Nothing in the engine steps state frame to frame for a
+clip, so retiming cannot desynchronise anything.
+
+**Other paths.** File renders of another comp: `RenderOptions.document` (a comp view) draws that document
+(`frameDoc`); `io/render` `RenderSettings.comp` (unset = open comp) makes `runRender` work on
+`compView(doc, comp)` and pass it through `fileRenderOptions` callers (`renderAccumulated`). The caller picks
+the frames of that comp. Bakes and auto bakes cover document strokes only (comp layers have no drawings);
+onion ghosts show no clips; strokes of clips are not heard (stroke sound reads the open comp); echoes /
+symmetry set on the comp layer do not apply to clip strokes (they expand before clips do).
+
+**Verified**: pure parts by `engine/comps/expand.test.ts` (ids, expansion, layer order, fractional retime,
+two clips with their own bakes, frame-by-frame drawings, nesting + fade, cycle guard, render clips and their
+propagation / keys, render scene wrapping, resolution factor, per-extension parameter sources). There is no
+headless GPU test path; the pictures were checked in the running app (2026-12-11, docs/STATUS.md) by
+`renderToPixels` readbacks: scene clips byte-identical to the same strokes drawn directly, retimes equal to the
+inner comp rendered at the mapped time, projects without clips byte-identical to the pre-comps engine.
+
+### Hand-off traps
+
+* Many readers use `doc.layers` / `doc.settings.frames` directly: they always mean the open comp. Code that
+  must see another comp takes a view (`compView`), never the project document with a comp id beside it.
+* Drawing tools: the brush (`ensureDrawingForStroke`) would add drawings to a comp layer; block drawing
+  tools on comp layers (`isCompLayer`). `TimelineCommand` snapshots layers as JSON, so after it runs a comp
+  layer's `clips` is a new array of new objects (`compEdit` restores by setting the property, so both coexist).
+* Forge (`forge-node/protocol.ts`) diffs every non-collection top-level key as JSON on every patch, `comps`
+  included: large closed comps cost a stringify per edit. A clip patch is sent as its whole comp layer.
+* fps is shared: clip time maps frames to frames.
+
+## Comps editor — `src/editor/comps/`
+
+The editor side of comps and clips (the data model and commands are "Comps and clips" above). Every edit goes
+through the `core/comps` commands (`compEdit`, `addClip`, `moveClip`, ...), which throw `CompOpError` before
+changing anything; `comps/ops.ts run()` turns that into a status-strip message.
+
+* **State** (`comps/state.ts`, Zustand `useCompsUi`): the comp picked in the Comps panel, the breadcrumb trail
+  (`{compId, clipId, frame}` per step, pushed by `openClip`, cut back by `syncTrail` when a `switchComp` reset
+  lands somewhere else, e.g. undo), the clip clipboard (clips + their tracks), the clip menu, which comp is
+  being renamed. Clip **selection is `useEditor.selection`** (clip ids), so the Inspector, dope sheet, Curves
+  tab and gizmo treat clips like any other object (`core/lookup` finds them as collection `clips`).
+* **Comps panel** (`panels/comps.panel.tsx` → `comps/CompsList.tsx`): list (name, frames, seconds, size,
+  open badge, ★ main), New / Duplicate / Rename / Delete (asks, naming the comps whose clips use it) / Open /
+  Set as main / Add to timeline / Precompose; rows drag with dataTransfer type `text/x-pd-comp`. Below: the
+  open comp's own settings (Frames through `frames/ops.setProjectFrames`; the `Project` group rows that are
+  `COMP_SETTINGS_KEYS`), fps noted as shared.
+* **Comp tabs and breadcrumb** (`comps/CompBar.tsx`) sit on the Timeline's tab row (hidden with one comp and no
+  trail). Back / a crumb → `goBack` / `goBackTo`: `switchComp` to the parent, frame = `parentFrameFor(clip,
+  innerFrame)` (lanes.ts; the stored frame when the inner frame is outside the clip), the clip selected.
+  `comps/CompBadge.tsx` shows the open comp in the status strip.
+* **Clip lanes** in the Frames tab: `frames/FramesPanel.tsx` paints comp layer rows with
+  `comps/clipLanes.ts paintClipRow` (bars, name + `clipMarks`, hatching past the comp's end with loop none,
+  lap ticks, edge handles, selection outline) and routes pointer events on comp rows to `comps/clipDrag.ts`
+  (move / trim / Alt+end stretch, one gesture per drag, Escape → `cancelGesture`). Pure geometry, snapping
+  and drop planning are `comps/lanes.ts` (tested): `hitClip`, `clipSnapCandidates` (0, end, playhead, markers,
+  clip edges, drawing starts/ends), `moveTarget` (snap start else end, then `nearestFreeStart`),
+  `groupMoveOffset` (several clips by one offset, never onto non-moving clips), `edgeTarget`,
+  `stretchLength`, `dropPlan` (comp row middle → clip at the nearest free start; row top/bottom edge or empty
+  space → new comp layer at that boundary). A click on a comp row makes the timeline's keys (Delete,
+  Ctrl+C/X/V, Ctrl+D, S, Escape) act on clips (`lastHitRef`); the right-click menu is `comps/ClipMenu.tsx`.
+* **Clipboard routing**: `frames/clipContext.ts` has a third kind, `clips` (`copyMeansClips` /
+  `pasteMeansClips`); `actions/comps.actions.ts` registers Ctrl+C/X/V for clips, enabled only then.
+* **Inspector**: `comps/ClipInspector.tsx` (single clip; timing through the commands, Speed %, comp select with
+  cycle check, PropertyList for the Clip / Transform / Time groups with key buttons). `multiGroups` groups
+  several clips under owner `clip`.
+* **Viewport**: `gizmo/selectionGizmo.ts` has a `clip` Transformable (transform from `currentScene().clips`,
+  parent world from `clip.parent`, no pivot: the anchor sits at T; clips are left out of selection boxes and
+  grab points). `comps/pick.ts selectableId` is the one place a pick result becomes a clip selection (a clip id,
+  or `<stroke>~c<clip>` → the clip); `select.tool.ts` (click and marquee, marquee also via
+  `engine.clipOutlines`) and `transform.tool.ts pickAt` call it. Tools that want a stroke of the open comp
+  (force bind, tween / morph pick, edit tool) filter picks with `strokeOnly` (a clip id is not a stroke); the
+  eyedropper reads an instance's source stroke with `pickedStroke` (`<id>~...` → the stroke in its own comp).
+  `widgets/PropertyList findObject` falls back to `findClip`, so the Inspector's property rows and key buttons
+  work for clips.
+* **Guards**: `frames/ops.ts drawable()` refuses drawings on comp layers with a status message
+  (`refuseDrawingHere()` for brush / shape pointer-down); cell paste, cell moves and merge skip / refuse comp
+  layers; `timeline.duplicateLayer` gives clips new ids and copies their tracks, `deleteLayer` drops clip tracks.
+  Outliner lists clips under comp layers (double-click opens the comp).
+* **Precompose** (`comps/PrecomposeDialog.tsx`, Comp menu / Ctrl+Shift+C): name, scene / rendered, and the
+  stage-1 limits that apply to these layers (`precomposeNotes`).
+* **Render**: `render/renderQueue.ts useRenderComp` (open / main / a comp id, session only) →
+  `RenderSettings.comp` of the job (the runner renders `compView(doc, comp)`); frames, size and the summary in
+  the Render panel come from that comp's view.

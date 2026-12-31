@@ -1,7 +1,7 @@
 PARTICLE DRAWING — COMPLETE HELP (ONE FILE)
 ===========================================
 
-App version 0.1.0, commit d64e986, built 2026-12-09.
+App version 0.1.0, commit 8287890, built 2026-12-31.
 
 NOTE FOR AN AI ASSISTANT READING THIS FILE
 ==========================================
@@ -53,6 +53,7 @@ CONTENTS
   - Make lines wander with a Noise force
   - Ripples and sand patterns: Wave and Cymatics plate
   - Fluid: push lines with a simulated flow
+  - Comps and clips (precomps)
   - Accumulation passes and matching the viewport to the render
   - Baking and the image cache
   - Render a sequence and video
@@ -127,7 +128,7 @@ The viewport shows a quick picture: usually one pass, at the view's zoom, often 
 
 Where things are on the screen
 ------------------------------
-- "Menu bar" (top): "File", "Edit", "View", "Stroke", "Animate", "Render", "Help", then "Forces", "Scene" and "Select". The workspace tabs are on the right of the menu bar.
+- "Menu bar" (top): "File", "Edit", "Select", "View", "Stroke", "Animate", "Forces", "Scene", "Comp", "Render" and "Help". The workspace tabs are on the right of the menu bar.
 - "Tool strip" (left edge): the tools. Hover a button for its name. See Tools.
 - "Viewport" (centre): one view, or a split of the render camera and the work camera. Each view has a camera picker at its top left.
 - "Docks": panels sit as tabs in the right dock and the bottom dock (and a left dock). Click a tab to show it, click the active tab again to fold the dock, drag the edge to resize. The ? button at the end of a tab row opens the reference for the panel showing there. Tab hides and shows all panels. "View > Reset panel layout (this workspace)" puts them back.
@@ -406,6 +407,10 @@ Space, cameras and motion
 - Ripples and sand patterns: Wave and Cymatics plate.
 - Fluid: push lines with a simulated flow: emitter, wall, Run sim.
 
+Comps
+-----
+- Comps and clips (precomps): several timelines, clips on comp layers, retiming, Time remap, in-scene or rendered clips, nesting, Precompose, rendering a chosen comp.
+
 Output
 ------
 - Accumulation passes and matching the viewport to the render.
@@ -496,7 +501,7 @@ Steps
 1. Start with "File > New" and stay in the "Draw" workspace. Open the "Timeline" panel in the bottom dock and its "Frames" tab. Press Home to go to frame 0.
 2. With the "Brush" (B), draw the first pose.
    You should see: a solid cell on frame 0 of the layer row. It is a drawing one frame long.
-3. Choose "Animate > New drawing" (Alt+N), or click the New button in the "Frames" tab (tooltip "New drawing (Alt+N)").
+3. Choose "Animate > New drawing" (Alt+N), or click the New button in the "Frames" tab (tooltip "New drawing").
    You should see: the playhead jumps to frame 1 and an outlined (still empty) cell appears there. The first pose shows as a red-tinted ghost behind it: onion skin is on by default with 3 drawings back.
 4. Draw the second pose over the ghost. Repeat steps 3 and 4 for a few more poses.
 5. For a pose that only changes a little, use "Animate > Duplicate drawing" (Alt+D) instead. It inserts a copy of the current drawing right after it, moves the playhead onto the copy, and you redraw only what moves.
@@ -519,7 +524,7 @@ Why it works / what to know
 - "Onion skin settings" (gear button): "First step" and "Last step" opacity (50% and 12.5% by default), tints ("Tint back / ahead", red back and green ahead), "Step by" ("Drawings (skip holds)" by default, or Frames), "Scope" ("Current layer" by default, "Layers with onion on", "All layers"), "Style" ("As rendered" or "Plain line") and "Ghosts" ("Behind" or "In front"). Each step back or ahead can be switched off or given its own opacity. The half-circle button on a layer header (tooltip "Onion skin on this layer (scope: layers with onion on)") only matters with the "Layers with onion on" scope.
 - "Copy a frame to another frame." Click a cell in the timeline (or just stand on a frame with no lines selected), press Ctrl+C ("Animate > Copy cells"), move to another frame and press Ctrl+V ("Animate > Paste cells at playhead"). The whole drawing is pasted there: every line in it, with the keys on those lines (transform keys, shape keys, keyed settings) moved along. Pasting onto an existing drawing replaces it. Ctrl+X cuts. Drag-select several cells to copy a run of drawings. If you selected lines in the view last, the same keys copy and paste those lines instead ("Edit > Copy strokes"); paste gives you whichever you copied last.
 - "Play and stop" with Space ("View > Play / pause"). Holding Space and dragging still pans the view.
-- "Flipping" goes to the previous or next drawing start on the active layer (or on any layer when the active one has none). The toolbar buttons for it show the "Edit" keys in their tooltips ("Previous drawing (Alt+Left)"); in "Draw" the keys are the up and down arrows.
+- "Flipping" goes to the previous or next drawing start on the active layer (or on any layer when the active one has none). The toolbar buttons for it ("Previous drawing", "Next drawing") show the keys of the workspace you are in in their tooltips: the up and down arrows in "Draw", Alt+Left and Alt+Right in the others.
 - "Playback": "Loop mode" in the toolbar is "Loop", "Ping-pong" or "Once". "RT" (on by default) drops frames to keep real time and plays sound; off, every frame is shown. The frame rate and frame count fields ("Frame rate", "Frame count") are next to them.
 - Onion skin, playback and the drawing rules are preferences kept in this browser, not in the file. The in and out marks are saved in the file.
 
@@ -1864,6 +1869,7 @@ Why it works / what to know
 - "Why noise seems to stop." With "After drawn", the first "Rise" second carries the line from where you drew it to its fully pushed shape. That move is large and fast. After it, only the noise pattern's own change is left, driven by "Speed"; at the default 0.3 with large swirls it is slow, so the line seems to stop. Raise "Speed" or use "From origin". The force also stops if its active range ends ("To frame"), if "Enabled" is keyed off, or when the stroke's drawing ends on its layer.
 - The bar at the very bottom of the Timeline tabs (with "Fit") is not a force range: it only zooms and scrolls the frames you see.
 - At most 32 enabled forces act at once.
+- "Which forces move dots." Every force type moves dots with "Particles (move dots)" or "Both", a Vector field included (the dots follow the painted field while the line stays where it is). Two types only bend the line: Follow path and Attract to shape. With "Particles (move dots)" they do nothing.
 - A stroke, group, surface or layer can override what forces do to it with "Forces act on" (in the "Inspector" for a selected stroke, and in the "Effects" tab).
 - Every number in a force can be keyed, like any property.
 - Forces were tested with synthetic pen events, not a real tablet (not verified with a pen).
@@ -1873,6 +1879,7 @@ If it doesn't work
 
   - "Noise stops after a second" — the "After drawn" ramp has finished and "Speed" is low. Raise "Speed" (1 to 2) or set "Timing" to "From origin".
   - "Nothing moves at all" — "Speed" is 0, the force is disabled in the list, or the current frame is outside "From frame" / "To frame". Check the badge under "Active".
+  - "A Follow path or Attract to shape force does nothing" — its "Target" is "Particles (move dots)". These two types only bend the line: set "Strokes (bend the line)" or "Both".
   - "Only the dots move, not the line" — "Target" is "Particles (move dots)". Set "Both" or "Strokes (bend the line)".
   - "The brush-bound force moves the whole drawing" — "Falloff shape" is still "Infinite". Use "Sphere" with a small "Radius".
   - "The force gizmos are in the way" — "View > Show working objects" (Alt+G) hides every working object at once (forces, fields, fluid, symmetry axes, surface grids, cameras, motion paths); "View > Show forces, fields and fluid" hides only these. Nothing changes in the animation or in renders.
@@ -2032,6 +2039,132 @@ Related
 - Baking and cache
 - Fluid panel
 - Forces menu
+
+COMPS AND CLIPS (PRECOMPS)
+==========================
+
+Source: docs/help/tutorials/comps.md
+
+A project can hold several timelines, called comps. You can place one comp inside another as a clip, then move, trim, retime, transform and fade it, like a precomp in After Effects. This page walks through all of it, from a second comp to nesting, Precompose and rendering.
+
+"Workspace:" "Animate" · "Time:" ~20 min
+
+What a comp is
+--------------
+- "A comp" is one timeline with its own layers, drawings, strokes, cameras, forces, keys, length ("Frames"), size ("Width" × "Height") and "Background". Every project starts with one comp, named Main.
+- "Shared by all comps:" Looks, the frame rate ("Frame rate"), the render and accumulation settings, and the project seed. A Look edited in one comp changes in every comp.
+- "A clip" is one placement of a comp inside another comp. It lives on a "comp layer", a Timeline row marked ▣ that holds clips instead of drawings. You cannot draw on a comp layer.
+- "The main comp" (★) is the one "Main comp" renders and the Forge link use. It does not have to be the comp you have open.
+
+If you know After Effects: a comp layer is like a track that can hold several precomp layers one after another. Each clip has its own Speed, Time remap, transform and opacity.
+
+Steps
+-----
+
+Make a second comp
+------------------
+1. In the "Animate" workspace, draw something short that moves: for example a ball over 24 frames (see Frame-by-frame drawing with onion skin).
+2. Open the "Comps" panel (a tab in the right dock). It lists every comp with its length, seconds and size. The comp you are in is marked "open".
+3. Click "Comps > New" (or "Comp > New comp"). Type a name, for example Walk, and press Enter.
+   You should see: a second row. The new comp is empty and gets the open comp's size, length and background. "Comps > Duplicate" copies a comp with everything inside it instead. "Comps > Rename" and "Comps > Delete" do what they say; Delete asks first when clips use the comp, and removes those clips too (undo brings them back).
+
+Open comps and go back
+----------------------
+4. Double-click the Walk row (or pick it and click "Comps > Open").
+   You should see: an empty viewport and timeline. With two or more comps, the "Timeline"'s tab row shows one tab per comp, and the status strip shows the open comp. Click a tab to open that comp.
+5. Draw a few frames in Walk. Under "Open comp:" in the "Comps" panel, set "Frames", "Width", "Height" and "Background" for this comp only. The frame rate is shared, so it is not there.
+6. Click the Main tab to go back. Opening a comp is an undo step, so Ctrl+Z can also take you back to the comp you were in.
+
+Place a comp in another comp
+----------------------------
+7. In Main, drag the Walk row from the "Comps" panel onto the "Frames" tab of the "Timeline". Let go on empty space or on the top or bottom edge of a row.
+   You should see: a preview of where it lands while you drag, then a new comp layer named after the comp, holding one clip bar with the comp's name. The clip starts where you dropped it and is as long as the comp. Its strokes show in the viewport.
+   Without dragging: pick the comp in the panel and click "Comps > Add to timeline" ("Comp > Add picked comp to timeline"). It goes on the active layer at the playhead if that is a comp layer with room, else on a new comp layer above the active layer.
+8. Double-click the clip bar (or right-click it and choose "Open comp", or "Comp > Open selected clip's comp").
+   You should see: Walk opens at the frame the clip shows at the playhead. The tab row now starts with "‹ Back" and a trail such as Main › "Walk". Click "‹ Back" or a name in the trail (or "Comp > Back to parent comp") to return to Main at the frame where the clip shows what you were looking at, with the clip selected.
+
+Several clips on one comp layer
+-------------------------------
+9. Drag Walk from the panel again, this time onto the middle of the comp layer's row.
+   You should see: a second clip on the same row, at the nearest place where it fits. Clips on one comp layer never overlap: a comp layer shows at most one clip at a time. To show two copies at once, drop the second one on a row edge to get a second comp layer.
+
+Move, trim, split and duplicate
+-------------------------------
+10. Drag a clip's body to move it. It snaps to frames, the playhead, markers, the ends of other clips and drawings, and it never lands on another clip. Drag it up or down onto another comp layer to move it there. Escape during a drag cancels it.
+11. Drag the left or right edge of a clip to trim it. The content stays where it is in time: trimming the start hides the first frames, it does not slide the animation.
+12. Click a clip, put the playhead inside it and press S, or right-click and choose "Split at playhead" ("Comp > Split clips at playhead"). The clip becomes two clips that play on as before.
+13. Ctrl+D, or "Duplicate" in the right-click menu ("Comp > Duplicate clips"), puts a copy straight after the clip (on a new comp layer if there is no room). Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste clips with their keys after you have clicked a comp layer; paste puts the first clip at the playhead. Delete removes the selected clips.
+    Shift+click or Ctrl+click adds and removes clips from the selection, and dragging on an empty part of a comp layer selects the clips the box touches. Moving one of several selected clips moves them all.
+
+Retime a clip
+-------------
+14. Select a clip. The "Inspector" shows it: "Clip of" and the comp's name, the "Comp" it shows, "Mode", "Visible", "Opacity", the transform, and the Time group.
+15. Set "Speed" to 50 (%). The clip gets twice as long and plays the same part of the comp at half speed. 200 plays it twice as fast in half the length. In the timeline, Alt+drag the clip's right edge to do the same by hand (stretch). "Speed…" in the right-click menu asks for a percentage; a negative value plays it backwards.
+16. Tick "Reverse" (or "Reverse" in the right-click menu) to play the clip backwards over the same frames.
+17. "Source in" is the first comp frame the clip plays. Change it to slip the animation inside the clip without moving the clip.
+18. Drag the clip's right edge past the end of the comp. Then choose what plays there in the right-click menu under "Past the end of the comp": "Nothing", "Hold the last frame", "Loop" or "Ping-pong". The same setting is "Past the end of the comp" in the "Inspector".
+    You should see: with "Nothing", the part past the end is hatched and shows nothing. With Loop or Ping-pong, small ticks mark each lap. The bar shows short marks for the clip's timing: the speed when not 100%, rev, loop, ping-pong, hold, freeze, remap, rendered, hidden.
+19. Put the playhead on a pose you like and choose "Freeze frame here". The clip holds that comp frame for its whole length. "Freeze" and "Freeze frame" are in the Time group and can be keyed. "Unfreeze" in the same menu turns it off.
+20. For full control, choose "Time remap" in the right-click menu (or tick "key the comp frame" next to "Time remap" in the "Inspector").
+    You should see: a "Comp time" row with two keys that keep the current timing to start with. "Comp time" is the comp frame shown at each frame here. Go to a frame, type a value and click its key button (◇) to add a key: hold a pose, run backwards, speed up. Edit the curve in the "Curves" tab of the "Timeline". Turning Time remap off goes back to Speed.
+
+Transform and fade a clip, with keys
+------------------------------------
+21. With the clip selected, use "Move", "Rotate" or "Scale" in the viewport, or type values in the "Inspector": "Position", "Rotation", "Scale" and "Anchor". The anchor is the point of the comp (0 = the centre of its frame) placed at Position; rotation and scale turn around it.
+22. Click a stroke of the clip in the viewport with "Select stroke": it selects the whole clip, not the stroke. To edit the strokes, open the comp.
+23. Key a fade: go to the clip's first frame, set "Opacity" to 0 and click its key button. Go 12 frames later, set it to 1 and key it again. Position, Rotation, Scale, Anchor, Opacity, Visible, Freeze, Freeze frame and Comp time can all be keyed. Keys are on this comp's frames, and they move with the clip when you move it.
+
+In this scene or rendered separately
+------------------------------------
+24. Right-click the clip and look under "Draw it": "In this scene" (the default) or "Rendered separately". The same choice is "Mode" in the "Inspector".
+    - "In this scene": the comp's strokes join this comp's 3D scene and are drawn through this comp's camera. They are sharp at any zoom, sit in depth with your other strokes, get this comp's depth effects (fog, focus blur), and forces in this comp that reach the comp layer push them. The inner comp's own camera is not used, and its layers are flattened: their opacity is kept, but blend modes, isolation, feedback trails and imported meshes are not. Grain boil and similar shader motion follow this comp's clock, not the clip's.
+    - "Rendered separately": the comp is rendered through its own camera at its own size, with its own layer blend modes and meshes, and placed here as a flat picture you can move, turn and scale. Everything in it follows the clip's time, so a frozen clip stops boiling. Being a flat picture, it is one card for depth of field and depth sorting, and this comp's forces do not move its strokes. Its sharpness follows how large it is on screen.
+    Pick "In this scene" for characters and props that should live in your scene's space and camera. Pick "Rendered separately" when the comp must look exactly as it does on its own (blend modes, its own framing), when it uses imported meshes, or when it should freeze or retime completely.
+
+Nesting
+-------
+25. Open Walk and place a third comp in it, then go back to Main. Main now shows Walk, which shows the third comp. Each level keeps its own timing and transform. Double-click through the levels; the trail shows the way back.
+26. A comp cannot hold itself or a comp that already holds it. Such comps are greyed out in the "Comp" list of the "Inspector", and "Comps > Add to timeline" explains why. Nesting stops after 16 levels.
+
+Precompose selected layers
+--------------------------
+27. In Main, select two or more drawing layers next to each other (select their cells in the "Frames" tab, or the layers in the "Outliner"). With nothing selected, the active layer is used.
+28. Choose "Comp > Precompose selected layers…" (Ctrl+Shift+C), or "Comps > Precompose…".
+    You should see: a dialog with "Name", "Draw it" ("In this scene" or "Rendered separately") and a short list of what will not come along, if anything applies to these layers. Click "Precompose".
+29. The layers move into a new comp with their strokes, keys, drivers and the nodes only they use; render cameras are copied, so the new comp shoots the same shot. A comp layer takes their place with one clip from frame 0 for the whole length, at normal speed and with no transform. The picture stays the same when the layers were next to each other in the stack. Double-click the clip to open the new comp. It is one undo step.
+    Precompose does not carry: forces attached to the moved layers or strokes (they stay in this comp), fills whose outline strokes stay behind, Animate On setups (run "Animate > Animate On…" again inside the comp), selection sets, audio and markers.
+
+Render a chosen comp, or the main comp
+--------------------------------------
+30. Make the comp you deliver the main comp: click the ☆ in front of its name in the "Comps" panel, click "Comps > Set as main", or open it and choose "Comp > Set open comp as main". The ★ moves to it.
+31. In the "Render" panel, with two or more comps, a "Render > Comp" row appears: "Open comp" (what the viewport shows), Main comp, or any comp by name.
+    You should see: when it is not the open comp, a note that it renders that comp with its own size, frames and camera. Frame range and size come from that comp. The choice lasts for this session; it is not saved in the project.
+
+Why it works / what to know
+---------------------------
+- "The open comp is the document." Tools, panels and the timeline always work on the comp that is open. To edit what is inside a clip, open its comp.
+- "Time maps frames to frames." Clip timing is in this comp's frames; the frame rate is shared by every comp.
+- "Keys inside a comp follow the clip's time", fractions included: a clip at 50% plays keys, tweens, draw-on, forces and fluid caches in slow motion.
+- "Undo" follows you: an edit made in another comp is undone after the step that opened that comp is undone.
+- The limits of clips are listed in Known limitations.
+
+If it doesn't work
+------------------
+  - ""... is a comp layer: draw on a drawing layer"" — the active layer is a comp layer. Click a drawing layer, or double-click a clip to open its comp and draw there.
+  - "The comp will not go into the timeline" — it already contains the comp you are in (it would loop), or it is the comp you are in. The "Comps" panel says which.
+  - "A dropped clip landed on a new row" — there was no room on that comp layer, or you let go on a row edge. Clips on one comp layer cannot overlap.
+  - "The clip shows nothing for a while" — the clip runs past the end of its comp with "Nothing" (hatched). Pick "Hold the last frame", "Loop" or "Ping-pong", or trim it.
+  - "A frozen clip still shimmers" — in "In this scene" mode, grain boil follows this comp's clock. Use "Rendered separately".
+  - "The clip looks different from its comp" — in "In this scene" mode it uses this comp's camera and drops inner blend modes and meshes. Use "Rendered separately".
+  - "S, Delete or Ctrl+C act on strokes or cells, not clips" — click the comp layer in the timeline first; the keys follow the last thing clicked there.
+
+Related
+-------
+- Frame-by-frame drawing with onion skin
+- Select, move and transform
+- Render a sequence and video
+- Known limitations
+- Menus reference
 
 ACCUMULATION PASSES AND MATCHING THE VIEWPORT TO THE RENDER
 ===========================================================
@@ -2356,7 +2489,6 @@ Moving, selecting, editing
 - "Dragging on empty canvas selects nothing." — Only "Select stroke" and "Edit strokes and points" draw a selection box. Move, Rotate and Scale do not. Press V or T.
 - "R rotates the canvas instead of scaling." — In "Draw", R is "Rotate view". Pick "Scale" in the tool strip, or work in "Edit", where R is Scale. While the Edit tool is active, W / E / R / Y change its manipulator instead of switching tools.
 - "The Edit panel says "Use the Edit tool (A)" but A frames everything." — The label is out of date: the Edit tool is on T in both keymaps; A is "View > Frame all". (App label bug.)
-- "The Timeline tooltip says Alt+Left flips drawings, but it does not in Draw." — In "Draw" the flip is ArrowUp / ArrowDown; Alt+Left / Alt+Right are the Maya keys used in the other workspaces. (Tooltip bug.)
 - "Clicking a Look changed my strokes." — Strokes were selected, so the click assigned the Look to them. Press Escape to deselect first; then the click sets the Look for new strokes.
 
 Motion and effects
@@ -2424,6 +2556,7 @@ Not built yet
 - Help > Quick start / a first-run tour.
 - Forge node: planned, not started beyond the live link panel.
 - Forces: simulated mode, lattice, collide (these force kinds do nothing).
+- Forces: Follow path and Attract to shape only bend the line; with Target set to Particles (move dots) they do nothing. A Vector field moves dots from a copy of the field of at most 128 x 128 cells (the line uses the full field).
 - Fluid: only one fluid per stroke at the particle stage (the strokes stage applies all); at most 16 backward maps per frame at the particle stage; walls are not pushed by the flow; no 3D solver.
 - Audio: no spectrogram view.
 - Line interpolation (in-betweens between drawings, Morph to, Blend strokes) is now built as tweening; see Tweening between drawings. It is new and not verified by hand.
@@ -2450,8 +2583,32 @@ Partial or surprising behaviour
 - "Scene > Bake rig to keys (render camera)" bakes every frame of the project and replaces existing transform keys.
 - The Space panel measures Depth from the work camera when the pointer was last over the work view; focus always uses the render camera, so the numbers can disagree.
 - Mesh surfaces: the glTF node hierarchy is flattened into one mesh; deformation is computed on the CPU per frame; GPU memory for a deleted model is freed only on reload; one texture per model. While an invisible "blocker" mesh exists, the image cache and bakes are off.
-- Label and tooltip slips: the Edit panel says "Use the Edit tool (A)" (the key is T); the Timeline's flip tooltips give the Maya keys (Alt+Left / Alt+Right) also in Draw, where the keys are ArrowUp / ArrowDown; the eraser's "Size" is a radius in pixels; the status strip always says "Surface Home Plane", whatever the active surface is.
+- Label and tooltip slips: the Edit panel says "Use the Edit tool (A)" (the key is T); the eraser's "Size" is a radius in pixels; the status strip always says "Surface Home Plane", whatever the active surface is.
 - The right dock in Draw shows many panel tabs; a first-run layout pass is still owed.
+
+Comps and clips
+---------------
+See Comps and clips.
+
+"Clips drawn "In this scene""
+- Shader motion follows this comp's clock, not the clip's: grain boil, grain flow and loop, flipbooks, scrolling ribbon textures, focus-blur grain and the timing of forces that move dots. A frozen clip still boils, and a half-speed clip boils at full speed. Keys, drawings, tweens, draw-on, line forces and fluid caches do follow the clip's time. Use "Rendered separately" when everything must follow the clip.
+- The inner comp's layers are flattened: their opacity is kept, but their blend modes, isolation and feedback trails are not, and its imported meshes are not drawn. Its own camera is not used.
+- Strokes inside clips make no sound (stroke sound plays the open comp only).
+- Onion skin shows no clips.
+- Bakes and auto bakes do not cover strokes inside clips.
+- Echo or symmetry set on the comp layer itself does not apply to the clip's strokes. Set them inside the comp.
+- When forces that move dots reach a stroke both from inside its comp and from this comp, only the inner comp's apply. Forces that bend the line apply from both.
+
+"Clips "Rendered separately""
+- Feedback trails on layers inside the clip are not drawn.
+- Invisible "blocker" meshes are not applied inside the clip.
+- The clip is one flat card for depth of field and depth sorting.
+
+"All comps"
+- Clips on one comp layer cannot overlap. To show two clips at the same time, use a second comp layer.
+- The frame rate is shared by every comp.
+- "Comp > Precompose selected layers…" does not carry forces attached to the moved layers or strokes (they stay behind, pointing at nothing), fills whose outline strokes stay behind, Animate On setups, selection sets, audio or markers. The picture stays the same only when the moved layers were next to each other in the layer stack.
+- The comp chosen in the "Render" panel's Comp row is kept for the session only, not saved in the project.
 
 ---
 
@@ -2465,7 +2622,7 @@ Source: docs/help/reference/menus.md
 
 Every menu and item in the menu bar, in menu-bar order. Keys: "Draw" uses the painter keymap, "Edit / Animate / Render" use the Maya keymap (see Keyboard shortcuts). An item marked "only in" is hidden in the other workspaces. Items ending in ">" open a submenu whose entries depend on the document.
 
-Menus: File · Edit · View · Stroke · Animate · Render · Help · Forces · Select · Scene
+Menus: File · Edit · Select · View · Stroke · Animate · Forces · Scene · Comp · Render · Help
 
 File menu
 ---------
@@ -2483,9 +2640,9 @@ New, open and save projects, project folders, model import and file exports. Sav
 | Save to project folder… |  |  |  |
 | Export SVG (frame 0, outlined strokes)… |  |  |  |
 | Export Baked polylines JSON (all frames)… |  |  |  |
-| Import model (glTF, GLB, OBJ)… |  |  |  |
 | Export Baked polylines CSV (all frames)… |  |  |  |
 | Export USD BasisCurves (.usda)… |  |  |  |
+| Import model (glTF, GLB, OBJ)… |  |  |  |
 
 Edit menu
 ---------
@@ -2505,6 +2662,23 @@ Undo and redo, stroke clipboard, selection, and the preferences windows (keymap,
 | Deselect | Escape | Escape |  |
 | Preferences: Keymap… |  |  |  |
 | Preferences: pen and tablet |  |  | Draw, Edit |
+
+Select menu
+-----------
+
+Point-level selection (grow, shrink, invert, every 2nd, soft selection), grouping and isolate.
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| Toggle stroke / point level | F8 | F8 |  |
+| Select all points | Ctrl+Shift+A | Ctrl+Shift+A |  |
+| Grow point selection | Ctrl+= | Ctrl+= |  |
+| Shrink point selection | Ctrl+- | Ctrl+- |  |
+| Invert point selection | Ctrl+I | Ctrl+I |  |
+| Select every 2nd point |  |  |  |
+| Soft selection on / off | Shift+B | Shift+B |  |
+| Group selection | Ctrl+Shift+G | Ctrl+Shift+G |  |
+| Isolate selection / show all | Shift+I | Shift+I |  |
 
 View menu
 ---------
@@ -2540,25 +2714,25 @@ Zoom, rotate, flip and reset the view (the view never moves the render camera), 
 | Cut to the viewed camera here |  |  |  |
 | Use the viewed camera for the whole shot |  |  |  |
 | Show working objects | Alt+G | Alt+G |  |
-| Work camera: front |  |  |  |
 | Show forces, fields and fluid |  |  |  |
-| Work camera: back |  |  |  |
 | Show symmetry axes |  |  |  |
-| Work camera: left |  |  |  |
 | Show surface grids |  |  |  |
-| Work camera: right |  |  |  |
 | Show cameras and locators |  |  |  |
+| Toggle motion paths |  |  |  |
+| Work camera: front |  |  |  |
+| Work camera: back |  |  |  |
+| Work camera: left |  |  |  |
+| Work camera: right |  |  |  |
 | Work camera: top |  |  |  |
 | Work camera: bottom |  |  |  |
 | Work camera: match render camera |  |  |  |
 | Work camera: save bookmark |  |  |  |
-| Toggle motion paths |  |  |  |
 | Lock / unlock render camera | Ctrl+Shift+L | Ctrl+Shift+L |  |
 | Manipulator: next axis space | Alt+W | Alt+W |  |
-| Guides: grid | Ctrl+' | Ctrl+' |  |
 | Manipulator: bigger | Ctrl+Shift+= | Ctrl+Shift+= |  |
-| Guides: action / title safe |  |  |  |
 | Manipulator: smaller | Ctrl+Shift+- | Ctrl+Shift+- |  |
+| Guides: grid | Ctrl+' | Ctrl+' |  |
+| Guides: action / title safe |  |  |  |
 | Guides: thirds |  |  |  |
 | Reference image / video… |  |  |  |
 
@@ -2570,11 +2744,11 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
 | Re-run dynamics on selection |  |  |  |
+| Apply active Look to selection |  |  |  |
+| Apply ink colour to selection |  |  |  |
 | Smear tool |  |  |  |
 | Bake smear to shape keys |  |  |  |
-| Apply active Look to selection |  |  |  |
 | Animate smear head (24 frames) |  |  |  |
-| Apply ink colour to selection |  |  |  |
 | Select smear targets |  |  |  |
 | Smear on / off |  |  |  |
 | Assign Look > |  |  |  |
@@ -2596,27 +2770,27 @@ Operations on the selected strokes and points: Looks and ink colour, point and h
 | Live symmetry on / off | Shift+S | Shift+S |  |
 | Apply ink colour to selected strokes | Ctrl+Alt+C | Ctrl+Alt+C |  |
 | Pick ink colour from selected stroke |  |  |  |
-| Key shape |  |  |  |
-| Remove shape keys |  |  |  |
-| Fill selection | Ctrl+Shift+F | Ctrl+Shift+F |  |
-| Morph to… | Ctrl+Alt+M | Ctrl+Alt+M |  |
-| Add selection to fill as hole | Alt+H | Alt+H |  |
-| Add morph target |  |  |  |
-| Remove from fill |  |  |  |
-| Clear morph |  |  |  |
-| Remove fill |  |  |  |
-| Blend strokes… | Ctrl+Alt+B | Ctrl+Alt+B |  |
-| Fill tool |  |  |  |
 | Swap colours A/B | X | X | Draw, Edit |
 | Add ink colour to swatches |  |  | Draw, Edit |
 | Eraser mode: next | Shift+K | Shift+K | Draw, Edit |
+| Key shape |  |  |  |
+| Remove shape keys |  |  |  |
+| Morph to… | Ctrl+Alt+M | Ctrl+Alt+M |  |
+| Add morph target |  |  |  |
+| Clear morph |  |  |  |
+| Blend strokes… | Ctrl+Alt+B | Ctrl+Alt+B |  |
+| Fill selection | Ctrl+Shift+F | Ctrl+Shift+F |  |
+| Add selection to fill as hole | Alt+H | Alt+H |  |
+| Remove from fill |  |  |  |
+| Remove fill |  |  |  |
+| Fill tool |  |  |  |
 | Smaller brush | [ | [ |  |
 | Larger brush | ] | ] |  |
 | Next library brush | Alt+] | Alt+] | Draw, Edit |
-| Rebind selected strokes to mesh at this frame |  |  |  |
 | Previous library brush | Alt+[ | Alt+[ | Draw, Edit |
 | Save current brush to library… |  |  | Draw, Edit |
 | Save brush from selected stroke… |  |  | Draw, Edit |
+| Rebind selected strokes to mesh at this frame |  |  |  |
 
 Animate menu
 ------------
@@ -2625,40 +2799,19 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
-| Stroke sound (lines make sound) |  |  |  |
-| Animate On… | Ctrl+Shift+D | Ctrl+Shift+D |  |
-| Tap marker (in time with playback) | Shift+M | Shift+M |  |
 | Previous frame | ArrowLeft | ArrowLeft |  |
-| Tween between drawings | Alt+T | Alt+T | Draw, Animate |
-| Clear Animate On |  |  |  |
-| Split audio clips at playhead |  |  |  |
 | Next frame | ArrowRight | ArrowRight |  |
-| Tween key type > |  |  |  |
-| New audio track |  |  |  |
 | Previous drawing | ArrowUp | Alt+ArrowLeft |  |
-| Cycle tween / shape key type | Alt+K | Alt+K | Draw, Animate, Edit |
-| Audio timeline |  |  |  |
 | Next drawing | ArrowDown | Alt+ArrowRight |  |
-| Make key from in-between |  |  |  |
 | First frame / in mark | Home | Home |  |
-| Bake in-betweens to drawings |  |  |  |
 | Last frame / out mark | End | End |  |
-| Bake in-betweens on twos |  |  |  |
-| Remove tween |  |  |  |
 | Play forward |  |  |  |
-| Key transform | S | S | Animate, Edit |
 | Play backwards | Alt+Shift+P | Alt+Shift+P |  |
-| Key position | Shift+W | Shift+W | Animate, Edit |
 | Cycle loop / ping-pong / once |  |  |  |
-| Key rotation | Shift+E | Shift+E | Animate, Edit |
 | Play in–out range only |  |  |  |
-| Key scale | Shift+R | Shift+R | Animate, Edit |
 | Real-time playback (drop frames) |  |  |  |
-| Toggle auto key |  |  |  |
 | Set in mark | Alt+I | Alt+I |  |
-| Key shape | Alt+S | Alt+S | Animate, Edit |
 | Set out mark | Alt+O | Alt+O |  |
-| Remove shape keys |  |  |  |
 | Clear in/out marks |  |  |  |
 | Add marker… |  |  |  |
 | New drawing | Alt+N | Alt+N |  |
@@ -2687,52 +2840,27 @@ Frames, drawings, holds and cells (TVPaint-style), layers, onion skin, playback 
 | Onion skin: one fewer back | Alt+- | Alt+- |  |
 | Onion skin: one more ahead |  |  |  |
 | Onion skin: one fewer ahead |  |  |  |
-
-Render menu
------------
-
-Render settings, sequences, stills and playblasts, exports and presets, bakes, depth effect switches, audio mixdown.
-
-| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
-|---|---|---|---|
-| Render settings… |  |  |  |
-| Render sequence |  |  |  |
-| Render current frame |  |  |  |
-| Playblast (quick MP4) |  |  |  |
-| Export SVG of this frame |  |  |  |
-| Import SVG paths onto the surface… |  |  |  |
-| Export baked polylines (JSON, all frames) |  |  |  |
-| Export USD (.usda) |  |  |  |
-| Bake selection to image |  |  |  |
-| Export Look preset |  |  |  |
-| Bake drawing to image |  |  |  |
-| Export brush preset |  |  |  |
-| Bake layer to image |  |  |  |
-| Import preset… |  |  |  |
-| Bake drawing to surface card |  |  |  |
-| Re-render bakes |  |  |  |
-| Unbake all |  |  |  |
-| Depth effects on / off |  |  |  |
-| Particle focus on / off |  |  |  |
-| Save depth image (PNG) |  |  |  |
-| Mix audio to WAV |  |  |  |
-
-Help menu
----------
-
-This help, the one-file help export for an AI assistant, demo strokes, navigation help and the About box (shows the graphics adapter in use).
-
-| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
-|---|---|---|---|
-| Help | F1 | F1 |  |
-| Download all help (one file for an AI assistant) |  |  |  |
-| Copy all help to clipboard |  |  |  |
-| Copy AI helper prompt |  |  |  |
-| Open help folder location |  |  |  |
-| Add demo strokes |  |  |  |
-| Navigation help |  |  |  |
-| Bouncing ball tween |  |  |  |
-| About Particle Drawing |  |  |  |
+| Tween between drawings | Alt+T | Alt+T | Draw, Animate |
+| Tween key type > |  |  |  |
+| Cycle tween / shape key type | Alt+K | Alt+K | Draw, Animate, Edit |
+| Make key from in-between |  |  |  |
+| Bake in-betweens to drawings |  |  |  |
+| Bake in-betweens on twos |  |  |  |
+| Remove tween |  |  |  |
+| Key transform | S | S | Animate, Edit |
+| Key position | Shift+W | Shift+W | Animate, Edit |
+| Key rotation | Shift+E | Shift+E | Animate, Edit |
+| Key scale | Shift+R | Shift+R | Animate, Edit |
+| Toggle auto key |  |  |  |
+| Key shape | Alt+S | Alt+S | Animate, Edit |
+| Remove shape keys |  |  |  |
+| Animate On… | Ctrl+Shift+D | Ctrl+Shift+D |  |
+| Clear Animate On |  |  |  |
+| Stroke sound (lines make sound) |  |  |  |
+| Tap marker (in time with playback) | Shift+M | Shift+M |  |
+| Split audio clips at playhead |  |  |  |
+| New audio track |  |  |  |
+| Audio timeline |  |  |  |
 
 Forces menu
 -----------
@@ -2742,26 +2870,13 @@ Add forces of each kind, vector fields, echoes, fluids and the fluid simulation.
 | Item | Key in Draw | Key in Edit / Animate / Render | Only in |
 |---|---|---|---|
 | Add Gravity point |  |  |  |
-| Add echo to selected strokes |  |  |  |
-| Add fluid to plane |  |  |  |
 | Add Vector field |  |  |  |
-| New vector field |  |  |  |
-| Force tool |  |  |  |
-| Bake echoes to strokes |  |  |  |
-| Add fluid around selection |  |  |  |
 | Add Swirl |  |  |  |
-| Paint vector field |  |  |  |
-| Mark as fluid emitter |  |  |  |
 | Add Noise |  |  |  |
-| Mark as fluid wall |  |  |  |
 | Add Wave |  |  |  |
-| Clear fluid marking |  |  |  |
 | Add Cymatics plate |  |  |  |
-| Run fluid sim |  |  |  |
 | Add Tornado |  |  |  |
-| Cancel fluid sim |  |  |  |
 | Add Torus |  |  |  |
-| Clear fluid sim |  |  |  |
 | Add Shell |  |  |  |
 | Add Line attract |  |  |  |
 | Add Twist string |  |  |  |
@@ -2776,23 +2891,19 @@ Add forces of each kind, vector fields, echoes, fluids and the fluid simulation.
 | Add Bend |  |  |  |
 | Add Twist |  |  |  |
 | Add Taper |  |  |  |
-
-Select menu
------------
-
-Point-level selection (grow, shrink, invert, every 2nd, soft selection), grouping and isolate.
-
-| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
-|---|---|---|---|
-| Toggle stroke / point level | F8 | F8 |  |
-| Select all points | Ctrl+Shift+A | Ctrl+Shift+A |  |
-| Grow point selection | Ctrl+= | Ctrl+= |  |
-| Shrink point selection | Ctrl+- | Ctrl+- |  |
-| Invert point selection | Ctrl+I | Ctrl+I |  |
-| Select every 2nd point |  |  |  |
-| Soft selection on / off | Shift+B | Shift+B |  |
-| Group selection | Ctrl+Shift+G | Ctrl+Shift+G |  |
-| Isolate selection / show all | Shift+I | Shift+I |  |
+| Force tool |  |  |  |
+| Paint vector field |  |  |  |
+| New vector field |  |  |  |
+| Add echo to selected strokes |  |  |  |
+| Bake echoes to strokes |  |  |  |
+| Add fluid to plane |  |  |  |
+| Add fluid around selection |  |  |  |
+| Mark as fluid emitter |  |  |  |
+| Mark as fluid wall |  |  |  |
+| Clear fluid marking |  |  |  |
+| Run fluid sim |  |  |  |
+| Cancel fluid sim |  |  |  |
+| Clear fluid sim |  |  |  |
 
 Scene menu
 ----------
@@ -2818,6 +2929,73 @@ New surfaces (plane, sphere, cylinder), groups and render cameras, parenting, th
 | Rig: dolly with look-at |  |  |  |
 | Rig: handheld noise |  |  |  |
 | Bake rig to keys (render camera) |  |  |  |
+
+Comp menu
+---------
+
+Comps (several timelines in one project, like After Effects precomps): new and duplicate comps, the main comp, opening a clip's comp and going back, placing a comp in the open comp, Precompose, and clip edits (split, duplicate, copy, cut, paste). More clip commands are in the right-click menu of a comp layer in the Timeline's Frames tab. See Comps and clips.
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| New comp |  |  |  |
+| Duplicate comp |  |  |  |
+| Set open comp as main |  |  |  |
+| Open selected clip's comp |  |  |  |
+| Open comp picked in the Comps panel |  |  |  |
+| Back to parent comp |  |  |  |
+| Add picked comp to timeline |  |  |  |
+| Precompose selected layers… | Ctrl+Shift+C | Ctrl+Shift+C |  |
+| Split clips at playhead |  |  |  |
+| Duplicate clips |  |  |  |
+| Copy clips | Ctrl+C | Ctrl+C |  |
+| Cut clips | Ctrl+X | Ctrl+X |  |
+| Paste clips at playhead | Ctrl+V | Ctrl+V |  |
+
+Render menu
+-----------
+
+Render settings, sequences, stills and playblasts, exports and presets, bakes, depth effect switches, audio mixdown.
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| Render settings… |  |  |  |
+| Render sequence |  |  |  |
+| Render current frame |  |  |  |
+| Playblast (quick MP4) |  |  |  |
+| Export SVG of this frame |  |  |  |
+| Import SVG paths onto the surface… |  |  |  |
+| Export baked polylines (JSON, all frames) |  |  |  |
+| Export USD (.usda) |  |  |  |
+| Bake selection to image |  |  |  |
+| Bake drawing to image |  |  |  |
+| Bake layer to image |  |  |  |
+| Bake drawing to surface card |  |  |  |
+| Re-render bakes |  |  |  |
+| Unbake all |  |  |  |
+| Export Look preset |  |  |  |
+| Export brush preset |  |  |  |
+| Import preset… |  |  |  |
+| Depth effects on / off |  |  |  |
+| Particle focus on / off |  |  |  |
+| Save depth image (PNG) |  |  |  |
+| Mix audio to WAV |  |  |  |
+
+Help menu
+---------
+
+This help, the one-file help export for an AI assistant, demo strokes, navigation help and the About box (shows the graphics adapter in use).
+
+| Item | Key in Draw | Key in Edit / Animate / Render | Only in |
+|---|---|---|---|
+| Help | F1 | F1 |  |
+| Download all help (one file for an AI assistant) |  |  |  |
+| Copy all help to clipboard |  |  |  |
+| Copy AI helper prompt |  |  |  |
+| Open help folder location |  |  |  |
+| Add demo strokes |  |  |  |
+| Navigation help |  |  |  |
+| Bouncing ball tween |  |  |  |
+| About Particle Drawing |  |  |  |
 
 TOOLS
 =====
@@ -3048,6 +3226,7 @@ Painter (Draw)
 | Ctrl+Alt+N | New | File menu |
 | Ctrl+Alt+S | Save As New Version (_v002) | File menu |
 | Ctrl+C | Copy cells | Animate menu |
+| Ctrl+C | Copy clips | Comp menu |
 | Ctrl+C | Copy strokes | Edit menu |
 | Ctrl+D | Duplicate strokes | Edit menu |
 | Ctrl+G | Group selected | Scene menu |
@@ -3058,6 +3237,7 @@ Painter (Draw)
 | Ctrl+Shift+- | Manipulator: smaller | View menu |
 | Ctrl+Shift+= | Manipulator: bigger | View menu |
 | Ctrl+Shift+A | Select all points | Select menu |
+| Ctrl+Shift+C | Precompose selected layers… | Comp menu |
 | Ctrl+Shift+D | Animate On… | Animate menu |
 | Ctrl+Shift+F | Fill selection | Stroke menu |
 | Ctrl+Shift+G | Group selection | Select menu |
@@ -3065,8 +3245,10 @@ Painter (Draw)
 | Ctrl+Shift+S | Save As… (.pdraw package or .pdraw.json) | File menu |
 | Ctrl+Shift+Z | Redo | Edit menu |
 | Ctrl+V | Paste cells at playhead | Animate menu |
+| Ctrl+V | Paste clips at playhead | Comp menu |
 | Ctrl+V | Paste strokes (active layer, this frame) | Edit menu |
 | Ctrl+X | Cut cells | Animate menu |
+| Ctrl+X | Cut clips | Comp menu |
 | Ctrl+X | Cut strokes | Edit menu |
 | Ctrl+Y | Redo | key only |
 | Ctrl+Z | Undo | Edit menu |
@@ -3169,6 +3351,7 @@ Maya (Edit, Animate, Render)
 | Ctrl+Alt+N | New | File menu |
 | Ctrl+Alt+S | Save As New Version (_v002) | File menu |
 | Ctrl+C | Copy cells | Animate menu |
+| Ctrl+C | Copy clips | Comp menu |
 | Ctrl+C | Copy strokes | Edit menu |
 | Ctrl+D | Duplicate strokes | Edit menu |
 | Ctrl+G | Group selected | Scene menu |
@@ -3179,6 +3362,7 @@ Maya (Edit, Animate, Render)
 | Ctrl+Shift+- | Manipulator: smaller | View menu |
 | Ctrl+Shift+= | Manipulator: bigger | View menu |
 | Ctrl+Shift+A | Select all points | Select menu |
+| Ctrl+Shift+C | Precompose selected layers… | Comp menu |
 | Ctrl+Shift+D | Animate On… | Animate menu |
 | Ctrl+Shift+F | Fill selection | Stroke menu |
 | Ctrl+Shift+G | Group selection | Select menu |
@@ -3186,8 +3370,10 @@ Maya (Edit, Animate, Render)
 | Ctrl+Shift+S | Save As… (.pdraw package or .pdraw.json) | File menu |
 | Ctrl+Shift+Z | Redo | Edit menu |
 | Ctrl+V | Paste cells at playhead | Animate menu |
+| Ctrl+V | Paste clips at playhead | Comp menu |
 | Ctrl+V | Paste strokes (active layer, this frame) | Edit menu |
 | Ctrl+X | Cut cells | Animate menu |
+| Ctrl+X | Cut clips | Comp menu |
 | Ctrl+X | Cut strokes | Edit menu |
 | Ctrl+Y | Redo | key only |
 | Ctrl+Z | Undo | Edit menu |
@@ -3261,6 +3447,7 @@ Under each panel, "Labelled controls" lists the labels and hover tooltips found 
 | Smear | right dock (tabs) | Draw, Edit, Animate |
 | Space | right dock (tabs) | all |
 | Cameras | right dock (tabs) | all |
+| Comps | right dock (tabs) | all |
 | Symmetry | right dock (tabs) | Draw, Edit |
 | Mesh | right dock (tabs) | Draw, Edit, Animate |
 | Tween | right dock (tabs) | Draw, Animate |
@@ -3288,6 +3475,7 @@ Labelled controls (label: tooltip):
 - "Import SVG paths…"
 - "USD (.usda)"
 - "Import preset…"
+- "Comp": Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)
 - "Frames"
 - "From / to"
 - "Step"
@@ -3326,6 +3514,7 @@ Labelled controls (label: tooltip):
 - "Import SVG paths…"
 - "USD (.usda)"
 - "Import preset…"
+- "Comp": Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)
 - "Frames"
 - "From / to"
 - "Step"
@@ -3392,21 +3581,31 @@ Timeline
 
 bottom dock (tabs); workspaces: Draw, Edit, Animate.
 
-The bottom Timeline with tabs: "Frames" (layers and drawings as cells, holds, onion skin, effect range lanes), "Dope sheet" (keys), "Curves" (key curves) and "Audio" (tracks, clips, waveforms, signals). One ruler and playhead are shared by all tabs.
+The bottom Timeline with tabs: "Frames" (layers and drawings as cells, holds, onion skin, effect range lanes; comp layers show their clips as bars), "Dope sheet" (keys), "Curves" (key curves) and "Audio" (tracks, clips, waveforms, signals). One ruler and playhead are shared by all tabs.
 
 Labelled controls (label: tooltip):
 
 - "Split": Split at the playhead (S)
 - "Dup": Duplicate the selected clips (Ctrl+D)
 - "Del": Delete the selected clips (Delete)
-- "Tap ◆": Drop a marker at the playhead (Shift+M): tap in time with playback
+- "Tap ◆"
 - "Delete": Delete keys (Delete)
 - "All": Frame all (Home)
-- "New": New drawing (Alt+N)
-- "Dup": Duplicate drawing (Alt+D)
-- "Blank": Blank frame (Alt+B)
+- "New"
+- "Dup"
+- "Blank"
 - "Dup": Duplicate layer
 - "Merge": Merge layer down
+- "Paste clips here"
+- "Open comp"
+- "Copy"
+- "Cut"
+- "Paste at playhead"
+- "Reverse"
+- "Speed…"
+- "Time remap": Key the comp frame shown at each frame (Comp time in the Inspector)
+- "In this scene": The comp's strokes join this comp's 3D scene and camera
+- "Rendered separately": The comp is rendered through its own camera and placed here as a picture
 - "Fit": Show the whole project (double-click the bar does the same)
 
 Brush Library
@@ -3478,7 +3677,7 @@ Everything in the scene as a tree: layers, drawings, strokes, groups, surfaces, 
 
 Labelled controls (label: tooltip):
 
-- "Isolate": Isolate selection (hide everything else); click again to show all
+- "Isolate"
 
 Fill
 ----
@@ -3506,6 +3705,15 @@ Inspector
 right dock (tabs); workspaces: all.
 
 Registry-built settings of the selection (one object, or the shared settings of several). With nothing selected it shows the project settings and the camera.
+
+Labelled controls (label: tooltip):
+
+- "Comp": The comp this clip shows (comps that contain this one are not offered: that would loop)
+- "Start": First frame of the clip here (it never lands on another clip)
+- "Length": Frames it plays here (trims the end; the content does not move)
+- "Source in": First frame of the comp it plays (the lowest one when reversed)
+- "Speed": 100% = normal. Changing it keeps the same part of the comp: the clip gets shorter or longer. Alt-drag the clip's end in the timeline to stretch it.
+- "Time remap": Key which comp frame shows at each frame (two keys keep the current timing to start with)
 
 Line Curves
 -----------
@@ -3643,6 +3851,18 @@ Labelled controls (label: tooltip):
 - "Overscan"
 - "Projection"
 - "Field of view"
+
+Comps
+-----
+
+right dock (tabs); workspaces: all.
+
+Every comp of the project with its length, seconds and size; the open comp is marked open, the main comp ★ (click the star to make a comp main). Click picks a comp, double-click opens it, drag it onto the Timeline's Frames tab to place it as a clip. New / Duplicate / Rename / Delete, Open, Set as main, Add to timeline and Precompose…; below: the open comp's own length, size and background (the frame rate is shared). See Comps and clips.
+
+Labelled controls (label: tooltip):
+
+- "Cancel"
+- "Precompose"
 
 Symmetry
 --------
@@ -3855,7 +4075,7 @@ Source: docs/help/reference/properties.md
 
 Every setting registered in the app, by what it belongs to. The Inspector, Look, Forces, Depth, Quality and other panels build their rows from this list, so the labels here are the labels you see. "Keyable" settings can be animated with keys (the key button next to the field) and driven by drivers or expressions (see Expressions). Ranges marked "(slider)" are the slider range only; you can type values outside it. Units: "units" are scene units (the home plane is 1575 units from the default render camera).
 
-Sections: Project settings (Inspector with nothing selected, Depth, Quality, Render panels) · Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking) · Curve · Layer (Timeline layer settings, Quality, Feedback trail) · Look (Look panel) · Look style: particles (Look panel) · Look style: ribbon (Look panel) · Look style: line (Look panel) · Every scene node: transform (Transform panel, Inspector) · Force (Forces panel) · Fluid (Fluid panel) · Group (Inspector, Echo, Symmetry) · Camera (Cameras panel, Inspector) · Surface (Space panel, Inspector) · Mesh surface (Mesh panel) · fill · soundFx · style:fill · style:sound
+Sections: Project settings (Inspector with nothing selected, Depth, Quality, Render panels) · Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking) · Curve · Layer (Timeline layer settings, Quality, Feedback trail) · Look (Look panel) · Look style: particles (Look panel) · Look style: ribbon (Look panel) · Look style: line (Look panel) · Every scene node: transform (Transform panel, Inspector) · Clip (Inspector with a clip selected) · Force (Forces panel) · Fluid (Fluid panel) · Group (Inspector, Echo, Symmetry) · Camera (Cameras panel, Inspector) · Surface (Space panel, Inspector) · Mesh surface (Mesh panel) · fill · soundFx · style:fill · style:sound
 
 Project settings (Inspector with nothing selected, Depth, Quality, Render panels)
 ------------------------------------------------------------------------------
@@ -4465,6 +4685,46 @@ Every scene node: transform: Constraints
 | Shake speed | 0.7 | 0 … 10 | Hz | yes |  |
 | Shake weight | 1 | 0 … 1 |  | yes |  |
 | Shake seed | 1 | 0 …  |  |  |  |
+
+Clip (Inspector with a clip selected)
+-------------------------------------
+
+Clip: Clip
+----------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Name | (empty) |  |  |  |  |
+| Visible | on |  |  | yes |  |
+| Mode | scene |  |  |  | In this scene: the comp's strokes are drawn in this comp's 3D scene, through this camera. Rendered separately: the comp is rendered through its own camera and placed here as a picture. Options: In this scene, Rendered separately. |
+| Opacity | 1 | 0 … 1 |  | yes |  |
+
+Clip: Transform
+---------------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Position | [0,0,0] |  |  | yes |  |
+| Rotation | [0,0,0] |  | deg | yes |  |
+| Scale | [1,1,1] |  |  | yes |  |
+| Rotate order | XYZ |  |  |  |  Options: XYZ, XZY, YXZ, YZX, ZXY, ZYX. |
+| Anchor | [0,0,0] |  |  | yes | Point of the comp (its units, 0 = centre of its frame) placed at Position; rotation and scale turn around it. |
+
+Clip: Time
+----------
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Start | 0 |  | frames |  |  |
+| Length | 1 | 1 …  | frames |  |  |
+| Source in | 0 |  | frames |  | First frame of the comp the clip plays (the lowest one when reversed). |
+| Speed | 1 | 0.1 … 4 (slider) |  |  | Comp frames per frame here. Negative plays backwards. |
+| Reverse | off |  |  |  |  |
+| Past the end of the comp | none |  |  |  | What plays when the clip reaches past the comp's frames. Options: Nothing, Hold the last frame, Loop, Ping-pong. |
+| Freeze | off |  |  | yes |  |
+| Freeze frame | 0 |  | frames | yes |  |
+| Time remap | off |  |  |  |  |
+| Comp time | 0 |  | frames | yes | With Time remap on: the comp frame shown now. Key it to retime freely. |
 
 Force (Forces panel)
 --------------------
@@ -5518,6 +5778,12 @@ The words the app uses, and what they mean in it. The help uses them the same wa
 
 "Channel" — A value that varies along a stroke from start to end: width, opacity, scatter, hue and others. Filled by the brush's dynamics, edited in the "Line Curves" panel.
 
+"Clip" — One placement of a comp inside another comp, on a comp layer. It has its own start, length, speed, time remap, transform and opacity. See Comps and clips.
+
+"Comp" — One timeline of the project, with its own layers, strokes, cameras, length and size, like a precomp in After Effects. Listed in the "Comps" panel. Looks and the frame rate are shared by all comps.
+
+"Comp layer" — A Timeline row (marked ▣) that holds clips instead of drawings. Clips on one comp layer never overlap.
+
 "Cut (camera cut)" — The frame where the shot switches to another render camera. Made with "Cameras > Cut here".
 
 "Draw-on / reveal" — How much of a stroke is shown, from its start to its "head". Keyed by Animate On.
@@ -5544,6 +5810,8 @@ The words the app uses, and what they mean in it. The help uses them the same wa
 
 "Look" — How a stroke is drawn: a stack of styles (particles, ribbon, line). Shared by strokes; edited in the "Look" panel.
 
+"Main comp" — The comp (★) that the Render panel's "Main comp" choice and the Forge link use. Set it in the "Comps" panel.
+
 "Onion skin" — Faint copies of the drawings before and after the current frame. "Animate > Toggle onion skin" (O).
 
 "Page" — A drawing surface that follows the view (Follow View mode in the "Space" panel), like a sheet of paper in front of you.
@@ -5551,6 +5819,8 @@ The words the app uses, and what they mean in it. The help uses them the same wa
 "Pass" — One accumulation render of a frame. Passes also means extra output images (depth, stroke id) written with a render.
 
 "Persistent layer" — See Layer.
+
+"Precompose" — "Comp > Precompose selected layers…": move layers into a new comp and put one clip of it in their place.
 
 "Reach" — Where an effect applies: global (the whole scene), a layer, a surface, a group or one stroke.
 

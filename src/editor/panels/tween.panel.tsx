@@ -23,6 +23,7 @@ import { NumberField } from '../widgets/NumberField';
 import { ShapeKeysSection } from '../shapekeys/ShapeKeysSection';
 import { registerPanel } from './registry';
 import '../tween/framesDecor';
+import { tip } from '../shell/tip';
 
 const big = { minHeight: 30, minWidth: 34 };
 
@@ -158,7 +159,7 @@ function PairsSection({ layer, k1 }: { layer: Layer; k1: { id: string } }) {
   return (
     <Section title={`Pairs (${pairs.filter((p) => p.a && p.b).length} paired)`}>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 4 }}>
-        <B on={tool === 'tween-pairs'} title="Show both keys overlaid with numbered strokes; click a stroke, then its partner (Alt+Y)" onClick={() => {
+        <B on={tool === 'tween-pairs'} title={tip('Show both keys overlaid with numbered strokes; click a stroke, then its partner', 'tool:tween-pairs')} onClick={() => {
           usePairsTool.getState().set({ mode: 'pairs' });
           useEditor.getState().setTool(tool === 'tween-pairs' ? 'brush' : 'tween-pairs');
         }}>
@@ -202,8 +203,8 @@ function TweenPanel() {
   const strokeTools = (
     <Section title="Selected strokes">
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-        <B disabled={!strokes.length} title="Select A then B (or only A, then click B): A morphs into B with a keyable Morph value (Ctrl+Alt+M)" onClick={() => void morphToAction()}>Morph to…</B>
-        <B disabled={!strokes.length} title="N new strokes stepping from A to B (Ctrl+Alt+B)" onClick={() => void blendStrokesAction()}>Blend strokes…</B>
+        <B disabled={!strokes.length} title={tip('Select A then B (or only A, then click B): A morphs into B with a keyable Morph value', 'action:tween.morphTo')} onClick={() => void morphToAction()}>Morph to…</B>
+        <B disabled={!strokes.length} title={tip('N new strokes stepping from A to B', 'action:tween.blend')} onClick={() => void blendStrokesAction()}>Blend strokes…</B>
         <select className="pd-select pd-small" value={prefs.morphSource} title="What happens to the target stroke after Morph to" onChange={(e) => prefs.set({ morphSource: e.target.value as 'hide' | 'delete' | 'keep' })}>
           <option value="hide">then hide B</option>
           <option value="delete">then delete B</option>
@@ -224,7 +225,7 @@ function TweenPanel() {
           <span className="pd-muted">Turn Tween on and the frames between are filled in, stroke 1 to stroke 1, 2 to 2…</span>
         </p>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          <B disabled={!!layer.persistent} title="Animate > Tween between drawings (Alt+T); selected cells = only that range" onClick={toggleTweenOp}>Tween “{layer.name}”</B>
+          <B disabled={!!layer.persistent} title={tip('Animate > Tween between drawings; selected cells = only that range', 'action:tween.toggle')} onClick={toggleTweenOp}>Tween “{layer.name}”</B>
           <B title="Help > Bouncing ball tween: a 3-key example on a new layer" onClick={bouncingBallOp}>Try: bouncing ball</B>
         </div>
         {layer.persistent ? <p className="pd-muted">Persistent (keyed) layers are animated with keys; tweens work on frame-by-frame layers.</p> : null}
@@ -239,7 +240,7 @@ function TweenPanel() {
   return (
     <div style={{ padding: 6 }}>
       <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
-        <B on title="Turn the tween off (keys and settings stay) — Alt+T" onClick={toggleTweenOp}>Tween on</B>
+        <B on title={tip('Turn the tween off (keys and settings stay)', 'action:tween.toggle')} onClick={toggleTweenOp}>Tween on</B>
         <span className="pd-muted">{layer.name}: {keys.length} keys{between ? ` · frame ${frame} is an in-between` : keyHere ? ` · frame ${frame} is a key` : ''}</span>
       </div>
       {keys.length < 2 && <p className="pd-muted">Add a second drawing on this layer (some frames later) to see in-betweens.</p>}

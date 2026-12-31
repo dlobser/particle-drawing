@@ -3,9 +3,9 @@
  * (surfaces > child nodes > groups > strokes). Strokes join a group through `stroke.group`
  * (a group node id); groups nest through `node.parent`. Pure: builds rows from a document.
  */
-import { drawingAt, type Drawing, type Id, type Layer, type PDDocument, type SceneNode, type Stroke } from '../../core';
+import { drawingAt, findComp, layerClips, type Drawing, type Id, type Layer, type PDDocument, type SceneNode, type Stroke } from '../../core';
 
-export type ItemKind = 'folder' | 'layer' | 'drawing' | 'group' | 'stroke' | 'node' | 'look';
+export type ItemKind = 'folder' | 'layer' | 'drawing' | 'group' | 'stroke' | 'node' | 'look' | 'clip';
 
 export interface TreeItem {
   key: string;
@@ -87,6 +87,9 @@ export function buildTree(doc: PDDocument, o: TreeOptions): TreeItem[] {
     out.push(folder('f:surfaces', 'Surfaces', ofType('surface').map((n) => nodeItem(n))));
     const layers = doc.layers.map((l: Layer) => {
       const li: TreeItem = { key: `l:${l.id}`, kind: 'layer', id: l.id, label: l.name, children: [] };
+      // a comp layer lists its clips (core/comps)
+      for (const c of layerClips(l))
+        li.children.push({ key: `c:${c.id}`, kind: 'clip', id: c.id, label: `${c.name || findComp(doc, c.comp)?.name || 'comp'} @ ${c.start} (${c.length} f)`, children: [], layerId: l.id });
       const drawings: Drawing[] = o.allDrawings ? l.drawings : ([drawingAt(l, o.frame)].filter(Boolean) as Drawing[]);
       for (const d of drawings) {
         const di: TreeItem = {

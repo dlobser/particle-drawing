@@ -8,7 +8,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { actions } from '../actions';
+import { actions, menuOrder, menuRank } from '../actions';
 import { allProperties } from '../../core/properties';
 import { panels } from '../panels';
 import { tools } from '../tools';
@@ -16,7 +16,6 @@ import { KEYMAP_SETS, PRESETS, shortcutIn, type KeymapSet, type Overrides } from
 import { WORKSPACES, type WorkspaceId } from '../state/workspaces';
 
 const NO_OVERRIDES: Overrides = { painter: {}, maya: {} };
-export const MENU_ORDER = ['File', 'Edit', 'View', 'Stroke', 'Animate', 'Render', 'Help'];
 
 export interface InvAction {
   id: string;
@@ -206,13 +205,9 @@ export function buildInventory(root: string): Inventory {
     ...(a.workspaces ? { workspaces: a.workspaces } : {}),
     submenu: !!a.submenu,
   });
-  // same order as the menu bar (MenuBar.tsx: known menus first, others after Help in order of appearance)
-  const rank = (m: string) => {
-    const i = MENU_ORDER.indexOf(m);
-    return i < 0 ? 50 : i;
-  };
-  const menuNames = [...new Set(all.filter((a) => a.menu).map((a) => a.menu!))].sort((a, b) => rank(a) - rank(b));
-  const menus = menuNames.map((name) => ({ name, items: all.filter((a) => a.menu === name).map(toInv) }));
+  // same order as the menu bar (MenuBar.tsx): menus by menuRank, a menu's items by menuOrder (groups together)
+  const menuNames = [...new Set(all.filter((a) => a.menu).map((a) => a.menu!))].sort((a, b) => menuRank(a) - menuRank(b));
+  const menus = menuNames.map((name) => ({ name, items: menuOrder(name, all.filter((a) => a.menu === name)).map(toInv) }));
   const shortcutOnly = all.filter((a) => !a.menu).map(toInv);
 
   const toolList: InvTool[] = tools.all().map((t) => ({

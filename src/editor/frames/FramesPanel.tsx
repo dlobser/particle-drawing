@@ -21,6 +21,16 @@ import { end } from './timeline';
 import './frames.css';
 import { EffectsLanes } from './EffectsLanes';
 import { cellDownHandlers, layerHeaderExtras, onFramesDecorChange, rowPainters } from './extensions';
+import { compFrames, isCompLayer, layerClips, type Id } from '../../core';
+import { ClipMenu } from '../comps/ClipMenu';
+import { paintClipRow, paintDropPreview } from '../comps/clipLanes';
+import { COMP_DRAG_TYPE } from '../comps/CompsList';
+import { useCompsUi } from '../comps/state';
+import * as clipLanes from '../comps/lanes';
+import * as compOps from '../comps/ops';
+import { beginClipDrag, cancelClipDrag, clipCursor, endClipDrag, moveClipDrag, type ClipDrag } from '../comps/clipDrag';
+import { pasteMeansClips } from './clipContext';
+import { tip } from '../shell/tip';
 
 const ROW_H = 24;
 const RULER_H = 22;
@@ -67,14 +77,14 @@ function Toolbar({ onToggleOnionPop }: { onToggleOnionPop(): void }) {
           Each row wraps between its groups (never inside one) when the panel is narrow. */}
       <div className="pdf-row">
       <div className="pdf-group">
-        <Btn title="First frame / in mark (Home)" onClick={() => ops.goToEdge('start')}>⏮</Btn>
-        <Btn title="Previous drawing (Alt+Left)" onClick={() => ops.stepDrawingOp(-1)}>⟨</Btn>
-        <Btn title="Previous frame (Left)" onClick={() => ops.stepFrameOp(-1)}>‹</Btn>
-        <Btn title="Play backwards (Alt+Shift+P)" on={playing && f.direction < 0} onClick={() => play(-1)}>◀</Btn>
-        <Btn title="Play / pause (Alt+P)" on={playing && f.direction > 0} onClick={() => play(1)}>{playing && f.direction > 0 ? '❚❚' : '▶'}</Btn>
-        <Btn title="Next frame (Right)" onClick={() => ops.stepFrameOp(1)}>›</Btn>
-        <Btn title="Next drawing (Alt+Right)" onClick={() => ops.stepDrawingOp(1)}>⟩</Btn>
-        <Btn title="Last frame / out mark (End)" onClick={() => ops.goToEdge('end')}>⏭</Btn>
+        <Btn title={tip('First frame / in mark', 'action:frames.first')} onClick={() => ops.goToEdge('start')}>⏮</Btn>
+        <Btn title={tip('Previous drawing', 'action:frames.prevDrawing')} onClick={() => ops.stepDrawingOp(-1)}>⟨</Btn>
+        <Btn title={tip('Previous frame', 'action:frames.prevFrame')} onClick={() => ops.stepFrameOp(-1)}>‹</Btn>
+        <Btn title={tip('Play backwards', 'action:frames.playBack')} on={playing && f.direction < 0} onClick={() => play(-1)}>◀</Btn>
+        <Btn title={tip('Play / pause', 'action:view.play')} on={playing && f.direction > 0} onClick={() => play(1)}>{playing && f.direction > 0 ? '❚❚' : '▶'}</Btn>
+        <Btn title={tip('Next frame', 'action:frames.nextFrame')} onClick={() => ops.stepFrameOp(1)}>›</Btn>
+        <Btn title={tip('Next drawing', 'action:frames.nextDrawing')} onClick={() => ops.stepDrawingOp(1)}>⟩</Btn>
+        <Btn title={tip('Last frame / out mark', 'action:frames.last')} onClick={() => ops.goToEdge('end')}>⏭</Btn>
         <span
           className="pdf-time"
           title="Current frame. Click: frames / seconds+frames / timecode"
@@ -91,8 +101,8 @@ function Toolbar({ onToggleOnionPop }: { onToggleOnionPop(): void }) {
         </select>
         <Btn title="Play only between the in and out marks" on={f.useRange} onClick={() => f.setPrefs({ useRange: !f.useRange })}>In–Out</Btn>
         <Btn title="Real time (drops frames, plays sound). Off: every frame" on={f.realtime} onClick={() => f.setPrefs({ realtime: !f.realtime })}>RT</Btn>
-        <Btn title="Set in mark here (Alt+I)" onClick={() => ops.setInMark()}>[</Btn>
-        <Btn title="Set out mark here (Alt+O)" onClick={() => ops.setOutMark()}>]</Btn>
+        <Btn title={tip('Set in mark here', 'action:frames.setIn')} onClick={() => ops.setInMark()}>[</Btn>
+        <Btn title={tip('Set out mark here', 'action:frames.setOut')} onClick={() => ops.setOutMark()}>]</Btn>
         <Btn title="Clear in/out marks" onClick={() => ops.clearRange()}>×</Btn>
         <Btn
           title="Add a marker here (double-click the ruler too). Shift-click: remove marker here"
@@ -117,21 +127,21 @@ function Toolbar({ onToggleOnionPop }: { onToggleOnionPop(): void }) {
       </div>
       <div className="pdf-row">
       <div className="pdf-group">
-        <Btn title="Onion skin on/off (O)" on={o.enabled} onClick={() => f.setOnion({ enabled: !o.enabled })}>Onion</Btn>
-        <Btn title="Fewer back (Alt+-)" onClick={() => f.setOnion({ prev: o.prev - 1 })}>−</Btn>
+        <Btn title={tip('Onion skin on/off', 'action:frames.onion')} on={o.enabled} onClick={() => f.setOnion({ enabled: !o.enabled })}>Onion</Btn>
+        <Btn title={tip('Fewer back', 'action:frames.onionLess')} onClick={() => f.setOnion({ prev: o.prev - 1 })}>−</Btn>
         <span className="pdf-count" title="Steps back" style={{ color: '#e87a7a' }}>{o.prev}</span>
-        <Btn title="More back (Alt+=)" onClick={() => f.setOnion({ prev: o.prev + 1 })}>+</Btn>
+        <Btn title={tip('More back', 'action:frames.onionMore')} onClick={() => f.setOnion({ prev: o.prev + 1 })}>+</Btn>
         <Btn title="Fewer ahead" onClick={() => f.setOnion({ next: o.next - 1 })}>−</Btn>
         <span className="pdf-count" title="Steps ahead" style={{ color: '#7ad08a' }}>{o.next}</span>
         <Btn title="More ahead" onClick={() => f.setOnion({ next: o.next + 1 })}>+</Btn>
         <Btn title="Onion skin settings" onClick={onToggleOnionPop}>⚙</Btn>
       </div>
       <div className="pdf-group">
-        <Btn title="New drawing (Alt+N)" onClick={ops.newDrawingOp}>New</Btn>
-        <Btn title="Duplicate drawing (Alt+D)" onClick={ops.duplicateDrawingOp}>Dup</Btn>
-        <Btn title="Blank frame (Alt+B)" onClick={ops.blankFrameOp}>Blank</Btn>
-        <Btn title="Hold shorter (Alt+Shift+Left)" onClick={() => ops.holdOp(-1)}>−1</Btn>
-        <Btn title="Hold longer (Alt+Shift+Right)" onClick={() => ops.holdOp(1)}>+1</Btn>
+        <Btn title={tip('New drawing', 'action:frames.newDrawing')} onClick={ops.newDrawingOp}>New</Btn>
+        <Btn title={tip('Duplicate drawing', 'action:frames.duplicateDrawing')} onClick={ops.duplicateDrawingOp}>Dup</Btn>
+        <Btn title={tip('Blank frame', 'action:frames.blankFrame')} onClick={ops.blankFrameOp}>Blank</Btn>
+        <Btn title={tip('Hold shorter', 'action:frames.holdShorter')} onClick={() => ops.holdOp(-1)}>−1</Btn>
+        <Btn title={tip('Hold longer', 'action:frames.holdLonger')} onClick={() => ops.holdOp(1)}>+1</Btn>
         <Btn title="On ones" onClick={() => ops.onNOp(1)}>1s</Btn>
         <Btn title="On twos" onClick={() => ops.onNOp(2)}>2s</Btn>
         <Btn title="On threes" onClick={() => ops.onNOp(3)}>3s</Btn>
@@ -329,7 +339,11 @@ function LayerHeader({ layer, active }: { layer: Layer; active: boolean }) {
         const layers = docStore.doc.layers.filter((l) => l.id !== id);
         ops.moveLayerOp(id, layers.indexOf(layers.find((l) => l.id === layer.id)!) + 1);
       }}
-      title={layer.persistent ? 'Persistent layer: one drawing for the whole project' : undefined}
+      title={
+        isCompLayer(layer)
+          ? `Comp layer: ${layerClips(layer).length} clip${layerClips(layer).length === 1 ? '' : 's'} (drag a comp from the Comps panel onto it; double-click a clip to open its comp)`
+          : layer.persistent ? 'Persistent layer: one drawing for the whole project' : undefined
+      }
     >
       <span
         className="pdf-tag"
@@ -366,7 +380,7 @@ function LayerHeader({ layer, active }: { layer: Layer; active: boolean }) {
             }}
           />
         ) : (
-          <>{layer.persistent ? '⟷ ' : ''}{layer.name}</>
+          <>{isCompLayer(layer) ? '▣ ' : layer.persistent ? '⟷ ' : ''}{layer.name}</>
         )}
       </span>
       {layerHeaderExtras.map((X, i) => <X key={i} layer={layer} />)}
@@ -443,7 +457,7 @@ function AudioHeader({ track }: { track: AudioTrack }) {
 // ------------------------------------------------------------------ canvases
 
 interface Drag {
-  mode: 'select' | 'hold' | 'move' | 'scrub';
+  mode: 'select' | 'hold' | 'move' | 'scrub' | 'clip';
   pointerId: number;
   rowA: number;
   frameA: number;
@@ -451,6 +465,16 @@ interface Drag {
   drawingId?: string;
   startLen?: number;
   dt?: number;
+  /** Moving / trimming / stretching clips on a comp layer (comps/clipDrag.ts). */
+  clip?: ClipDrag;
+  /** A box selection that began on a comp layer: it selects the clips inside it. */
+  clipBox?: boolean;
+}
+
+/** Clips on the comp layers among `layerIds` that a box over frames [from, to] touches. */
+function clipsInBox(layerIds: string[], from: number, to: number): Id[] {
+  const layers = docStore.doc.layers.filter((l) => layerIds.includes(l.id) && isCompLayer(l));
+  return clipLanes.clipsInRange(layers, from, to).map((c) => c.id);
 }
 
 export function FramesPanel() {
@@ -462,6 +486,10 @@ export function FramesPanel() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const rulerWrapRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
+  /** A comp dragged from the Comps panel over the cells: where it would land (lanes.ts dropPlan). */
+  const dropRef = useRef<{ plan: clipLanes.DropPlan; y: number; length: number; ok: boolean } | null>(null);
+  /** What the last click in the cells hit: keys (Delete, Ctrl+C ...) act on clips or on cells. */
+  const lastHitRef = useRef<'clip' | 'cell'>('cell');
   const drawRef = useRef<() => void>(() => {});
   const rowList = rows();
   const activeId = ops.activeLayer()?.id ?? activeLayerId;
@@ -476,7 +504,7 @@ export function FramesPanel() {
     drawRef.current = () => draw();
     const unsubs = [
       useEditor.subscribe((s, p) => {
-        if (s.frame !== p.frame || s.revision !== p.revision || s.activeLayerId !== p.activeLayerId) schedule();
+        if (s.frame !== p.frame || s.revision !== p.revision || s.activeLayerId !== p.activeLayerId || s.selection !== p.selection) schedule();
       }),
       useFrames.subscribe(schedule),
       onAudioReady(schedule),
@@ -567,7 +595,7 @@ export function FramesPanel() {
       const sorted = [...layer.drawings].sort((p, q) => p.start - q.start);
       const baseAlpha = layer.visible === false ? 0.35 : 1;
       // empty frames: a faint dot per frame (nothing is shown on this layer there)
-      if (a.pxPerFrame >= 8 && !layer.persistent) {
+      if (a.pxPerFrame >= 8 && !layer.persistent && !isCompLayer(layer)) {
         const f0 = Math.max(0, Math.floor(a.scrollX)), f1 = Math.min(s.frames - 1, Math.ceil(a.scrollX + w / a.pxPerFrame));
         g.fillStyle = 'rgba(255,255,255,0.16)';
         for (let f = f0; f <= f1; f++) {
@@ -638,6 +666,8 @@ export function FramesPanel() {
         }
       });
       g.globalAlpha = 1;
+      // comp layer: its clips as bars (editor/comps/clipLanes.ts)
+      if (isCompLayer(layer)) paintClipRow({ g, doc: d, layer, y, h: ROW_H, w, axis: a, color, selected: new Set(st.selection), dim: layer.visible === false });
       for (const paint of rowPainters) paint({ g, layer, y, h: ROW_H, w, axis: a, activeLayer: layer.id === activeId });
       if (layer.locked) {
         g.fillStyle = 'rgba(0,0,0,0.25)';
@@ -663,6 +693,8 @@ export function FramesPanel() {
         }
       });
     }
+    const drop = dropRef.current;
+    if (drop) paintDropPreview(g, a, drop.y, ROW_H, drop.plan.start, drop.length, drop.ok, drop.plan.kind === 'newLayer');
     drawPlayhead(g, a, st.frame, H, 'rgba(255,90,79,0.9)');
   }
 
@@ -749,6 +781,25 @@ export function FramesPanel() {
     const layer = row.layer;
     useEditor.setState({ activeLayerId: layer.id });
     const a = axis();
+    // comp layer: clips (select, move, trim, stretch, box select) instead of cells
+    if (isCompLayer(layer)) {
+      lastHitRef.current = 'clip';
+      useFrames.getState().setSelection(null);
+      const h = clipLanes.hitClip(layer, x, a);
+      if (h) {
+        if (layer.locked) compOps.selectClips([h.clip.id], e.shiftKey || e.ctrlKey || e.metaKey ? 'toggle' : 'replace');
+        else dragRef.current = { mode: 'clip', pointerId: e.pointerId, rowA: ri, frameA: f, clip: beginClipDrag(e, x, h) };
+        return;
+      }
+      if (!e.shiftKey && !e.ctrlKey && !e.metaKey) compOps.selectClips([]);
+      useEditor.getState().setFrame(f);
+      dragRef.current = { mode: 'select', pointerId: e.pointerId, rowA: ri, frameA: f, clipBox: true };
+      return;
+    }
+    lastHitRef.current = 'cell';
+    // cells and clips are not selected together: a click on a drawing layer drops selected clips
+    const clipSel = compOps.selectedClipIds();
+    if (clipSel.length) useEditor.getState().setSelection(useEditor.getState().selection.filter((id) => !clipSel.includes(id)));
     if (cellDownHandlers.some((hd) => hd({ layer, frame: f, x, yInRow: e.clientY - c.getBoundingClientRect().top - ri * ROW_H, h: ROW_H, axis: a, event: e }))) {
       dragRef.current = null;
       return;
@@ -795,6 +846,10 @@ export function FramesPanel() {
       // cursor feedback for hold edges
       const { x, row } = hit(e);
       const a = axis();
+      if (row?.kind === 'layer' && isCompLayer(row.layer)) {
+        c.style.cursor = clipCursor(clipLanes.hitClip(row.layer, x, a), e.altKey);
+        return;
+      }
       const onEdge = row?.kind === 'layer' && !row.layer.persistent && row.layer.drawings.some((d) => Math.abs(frameToX(a, end(d)) - x) <= EDGE_PX);
       c.style.cursor = onEdge ? 'ew-resize' : 'default';
       return;
@@ -803,10 +858,18 @@ export function FramesPanel() {
     const { ri, f, x } = hit(e);
     const a = axis();
     if (dg.mode === 'scrub') useEditor.getState().setFrame(f);
-    else if (dg.mode === 'select') {
+    else if (dg.mode === 'clip' && dg.clip) {
+      const r = rows()[ri];
+      moveClipDrag(dg.clip, x, a, r?.kind === 'layer' ? r.layer : undefined);
+    } else if (dg.mode === 'select') {
       const list = rows();
       const lo = Math.max(0, Math.min(dg.rowA, ri)), hi = Math.min(list.length - 1, Math.max(dg.rowA, ri));
       const ids = list.slice(lo, hi + 1).filter((r): r is Extract<Row, { kind: 'layer' }> => r.kind === 'layer').map((r) => r.layer.id);
+      if (dg.clipBox) {
+        // a box begun on a comp layer selects the clips it touches
+        if (ids.length > 1 || f !== dg.frameA) compOps.selectClips(clipsInBox(ids, Math.min(dg.frameA, f), Math.max(dg.frameA, f)), e.shiftKey || e.ctrlKey || e.metaKey ? 'add' : 'replace');
+        return;
+      }
       useFrames.getState().setSelection({ layerIds: ids, from: Math.min(dg.frameA, f), to: Math.max(dg.frameA, f) });
       useEditor.getState().setFrame(f);
     } else if (dg.mode === 'hold') {
@@ -825,7 +888,8 @@ export function FramesPanel() {
     const dg = dragRef.current;
     if (!dg || dg.pointerId !== e.pointerId) return;
     dragRef.current = null;
-    if (dg.mode === 'hold') docStore.endGesture();
+    if (dg.mode === 'clip' && dg.clip) endClipDrag(dg.clip);
+    else if (dg.mode === 'hold') docStore.endGesture();
     else if (dg.mode === 'scrub') setScrubbing(false);
     else if (dg.mode === 'move') {
       const sel = useFrames.getState().selection;
@@ -846,11 +910,95 @@ export function FramesPanel() {
   };
 
   const onCellsDouble = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const { row, f } = hit(e);
+    const { row, f, x } = hit(e);
     if (row?.kind !== 'layer') return;
+    if (isCompLayer(row.layer)) {
+      // double-click a clip: open its comp at the frame it shows here
+      const h = clipLanes.hitClip(row.layer, x, axis());
+      if (h) compOps.openClip(h.clip.id, Math.max(h.clip.start, Math.min(h.clip.start + h.clip.length - 1, f)));
+      return;
+    }
     useEditor.setState({ activeLayerId: row.layer.id });
     useEditor.getState().setFrame(f);
     ops.newDrawingOp();
+  };
+
+  /** Timeline keys for clips (after a click on a comp layer). True when handled. */
+  function clipKey(e: React.KeyboardEvent): boolean {
+    const k = e.key.toLowerCase();
+    const ctrl = e.ctrlKey || e.metaKey;
+    const ids = compOps.selectedClipIds();
+    if (k === 'delete' || k === 'backspace') compOps.deleteClipsUi(ids.length ? ids : undefined);
+    else if (ctrl && k === 'c') compOps.copyClips(false, ids.length ? ids : undefined);
+    else if (ctrl && k === 'x') compOps.copyClips(true, ids.length ? ids : undefined);
+    else if (ctrl && k === 'v') compOps.pasteClips();
+    else if (ctrl && k === 'd') compOps.duplicateClips(ids.length ? ids : undefined);
+    else if (!ctrl && !e.altKey && k === 's') compOps.splitClipsAtPlayhead(ids.length ? ids : undefined);
+    else if (k === 'escape') compOps.selectClips([]);
+    else return false;
+    return true;
+  }
+
+  /** The right-click menu of a comp layer (comps/ClipMenu.tsx). */
+  const onCellsContext = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const { row, f, x } = hit(e);
+    if (row?.kind !== 'layer' || !isCompLayer(row.layer)) return;
+    lastHitRef.current = 'clip';
+    useEditor.setState({ activeLayerId: row.layer.id });
+    const h = clipLanes.hitClip(row.layer, x, axis());
+    if (h && !compOps.selectedClipIds().includes(h.clip.id)) compOps.selectClips([h.clip.id]);
+    const clipIds = h ? compOps.selectedClipIds() : [];
+    useCompsUi.setState({ menu: { x: e.clientX, y: e.clientY, clipIds, layerId: row.layer.id, frame: f } });
+  };
+
+  /** A comp dragged from the Comps panel: where it lands (preview), and the drop. */
+  const dropAt = (e: React.DragEvent<HTMLCanvasElement>) => {
+    const compId = useCompsUi.getState().selectedComp;
+    if (!compId) return null;
+    const c = e.currentTarget;
+    const [x, y] = local(e, c);
+    const list = rows();
+    const ri = Math.min(Math.max(0, Math.floor(y / ROW_H)), list.length);
+    const length = compFrames(docStore.doc, compId);
+    const plan = clipLanes.dropPlan(
+      list.map((r) => (r.kind === 'layer' ? { layer: r.layer } : {})),
+      ri,
+      y - ri * ROW_H,
+      ROW_H,
+      clampFrame(xToFrame(axis(), x)),
+      length,
+    );
+    const refusal = compOps.placeRefusal(compId);
+    const rowY = plan.kind === 'clip' ? ri * ROW_H : y - ri * ROW_H > ROW_H / 2 ? (ri + 1) * ROW_H - ROW_H / 2 : ri * ROW_H - ROW_H / 2;
+    return { compId, plan, refusal, preview: { plan, y: Math.max(0, rowY), length, ok: !refusal } };
+  };
+  const onCellsDragOver = (e: React.DragEvent<HTMLCanvasElement>) => {
+    if (!e.dataTransfer.types.includes(COMP_DRAG_TYPE)) return;
+    e.preventDefault();
+    const at = dropAt(e);
+    e.dataTransfer.dropEffect = at && !at.refusal ? 'copy' : 'none';
+    dropRef.current = at?.preview ?? null;
+    drawRef.current();
+  };
+  const onCellsDragLeave = () => {
+    if (!dropRef.current) return;
+    dropRef.current = null;
+    drawRef.current();
+  };
+  const onCellsDrop = (e: React.DragEvent<HTMLCanvasElement>) => {
+    if (!e.dataTransfer.types.includes(COMP_DRAG_TYPE)) return;
+    e.preventDefault();
+    const id = e.dataTransfer.getData(COMP_DRAG_TYPE);
+    if (id) useCompsUi.setState({ selectedComp: id });
+    const at = dropAt(e);
+    dropRef.current = null;
+    drawRef.current();
+    if (!at) return;
+    if (at.refusal) return compOps.note(at.refusal);
+    lastHitRef.current = 'clip';
+    compOps.addCompToTimeline(at.compId, at.plan);
+    e.currentTarget.focus();
   };
 
   // keep the playhead visible while playing / stepping
@@ -872,7 +1020,15 @@ export function FramesPanel() {
     const k = e.key;
     const ctrl = e.ctrlKey || e.metaKey;
     let done = true;
-    if (k === 'Delete' || k === 'Backspace') ops.deleteCellsOp(e.shiftKey);
+    const dg = dragRef.current;
+    if (k === 'Escape' && dg?.mode === 'clip' && dg.clip) {
+      // Escape during a clip drag puts everything back
+      cancelClipDrag(dg.clip);
+      dragRef.current = null;
+    } else if (lastHitRef.current === 'clip' && clipKey(e)) {
+      // keys act on the selected clips (or the clip at the playhead on the active comp layer)
+    } else if (ctrl && k.toLowerCase() === 'v' && pasteMeansClips()) compOps.pasteClips();
+    else if (k === 'Delete' || k === 'Backspace') ops.deleteCellsOp(e.shiftKey);
     else if (ctrl && k.toLowerCase() === 'c') ops.copyCellsOp();
     else if (ctrl && k.toLowerCase() === 'x') ops.copyCellsOp(true);
     else if (ctrl && k.toLowerCase() === 'v') ops.pasteCellsOp();
@@ -924,8 +1080,12 @@ export function FramesPanel() {
               onPointerCancel={onCellsUp}
               onDoubleClick={onCellsDouble}
               onKeyDown={onKeyDown}
-              onContextMenu={(e) => e.preventDefault()}
+              onContextMenu={onCellsContext}
+              onDragOver={onCellsDragOver}
+              onDragLeave={onCellsDragLeave}
+              onDrop={onCellsDrop}
             />
+            <ClipMenu />
           </div>
           <EffectsLanes />
         </div>

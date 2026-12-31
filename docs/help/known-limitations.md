@@ -20,6 +20,7 @@ What is not built, only partly built, or never checked. Taken from the developer
 - Help > Quick start / a first-run tour.
 - Forge node: planned, not started beyond the live link panel.
 - Forces: simulated mode, lattice, collide (these force kinds do nothing).
+- Forces: Follow path and Attract to shape only bend the line; with Target set to Particles (move dots) they do nothing. A Vector field moves dots from a copy of the field of at most 128 x 128 cells (the line uses the full field).
 - Fluid: only one fluid per stroke at the particle stage (the strokes stage applies all); at most 16 backward maps per frame at the particle stage; walls are not pushed by the flow; no 3D solver.
 - Audio: no spectrogram view.
 - Line interpolation (in-betweens between drawings, Morph to, Blend strokes) is now built as tweening; see [Tweening between drawings](tutorials/tweening.md). It is new and not verified by hand.
@@ -45,5 +46,28 @@ What is not built, only partly built, or never checked. Taken from the developer
 - [[menu:Scene > Bake rig to keys (render camera)]] bakes every frame of the project and replaces existing transform keys.
 - The Space panel measures Depth from the work camera when the pointer was last over the work view; focus always uses the render camera, so the numbers can disagree.
 - Mesh surfaces: the glTF node hierarchy is flattened into one mesh; deformation is computed on the CPU per frame; GPU memory for a deleted model is freed only on reload; one texture per model. While an invisible "blocker" mesh exists, the image cache and bakes are off.
-- Label and tooltip slips: the Edit panel says "Use the Edit tool (A)" (the key is T); the Timeline's flip tooltips give the Maya keys (Alt+Left / Alt+Right) also in Draw, where the keys are ArrowUp / ArrowDown; the eraser's "Size" is a radius in pixels; the status strip always says "Surface Home Plane", whatever the active surface is.
+- Label and tooltip slips: the Edit panel says "Use the Edit tool (A)" (the key is T); the eraser's "Size" is a radius in pixels; the status strip always says "Surface Home Plane", whatever the active surface is.
 - The right dock in Draw shows many panel tabs; a first-run layout pass is still owed.
+
+## Comps and clips
+See [Comps and clips](tutorials/comps.md).
+
+**Clips drawn "In this scene"**
+- Shader motion follows this comp's clock, not the clip's: grain boil, grain flow and loop, flipbooks, scrolling ribbon textures, focus-blur grain and the timing of forces that move dots. A frozen clip still boils, and a half-speed clip boils at full speed. Keys, drawings, tweens, draw-on, line forces and fluid caches do follow the clip's time. Use "Rendered separately" when everything must follow the clip.
+- The inner comp's layers are flattened: their opacity is kept, but their blend modes, isolation and feedback trails are not, and its imported meshes are not drawn. Its own camera is not used.
+- Strokes inside clips make no sound (stroke sound plays the open comp only).
+- Onion skin shows no clips.
+- Bakes and auto bakes do not cover strokes inside clips.
+- Echo or symmetry set on the comp layer itself does not apply to the clip's strokes. Set them inside the comp.
+- When forces that move dots reach a stroke both from inside its comp and from this comp, only the inner comp's apply. Forces that bend the line apply from both.
+
+**Clips "Rendered separately"**
+- Feedback trails on layers inside the clip are not drawn.
+- Invisible "blocker" meshes are not applied inside the clip.
+- The clip is one flat card for depth of field and depth sorting.
+
+**All comps**
+- Clips on one comp layer cannot overlap. To show two clips at the same time, use a second comp layer.
+- The frame rate is shared by every comp.
+- [[menu:Comp > Precompose selected layers…]] does not carry forces attached to the moved layers or strokes (they stay behind, pointing at nothing), fills whose outline strokes stay behind, Animate On setups, selection sets, audio or markers. The picture stays the same only when the moved layers were next to each other in the layer stack.
+- The comp chosen in the [[panel:Render]] panel's Comp row is kept for the session only, not saved in the project.

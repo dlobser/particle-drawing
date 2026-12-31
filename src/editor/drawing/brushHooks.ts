@@ -10,7 +10,7 @@ import type { Brush, Id, PenSample, RGBA, Stroke, Vec3 } from '../../core';
 
 export interface BrushHook {
   id: string;
-  begin?(info: { brush: Brush; surfaceId: Id; seed: number }): void;
+  begin?(info: { brush: Brush; surfaceId: Id; seed: number; /** Surface units per brush unit at the pen. */ unitScale?: number }): void;
   sample?(s: PenSample, local: Vec3): void;
   liveColor?(): RGBA | null;
   finish?(stroke: Stroke, samples: PenSample[]): void;

@@ -26,6 +26,7 @@ Under each panel, "Labelled controls" lists the labels and hover tooltips found 
 | [Smear](#panel-smear) | right dock (tabs) | Draw, Edit, Animate |
 | [Space](#panel-space) | right dock (tabs) | all |
 | [Cameras](#panel-cameras) | right dock (tabs) | all |
+| [Comps](#panel-comps) | right dock (tabs) | all |
 | [Symmetry](#panel-symmetry) | right dock (tabs) | Draw, Edit |
 | [Mesh](#panel-mesh) | right dock (tabs) | Draw, Edit, Animate |
 | [Tween](#panel-tween) | right dock (tabs) | Draw, Animate |
@@ -54,6 +55,7 @@ Labelled controls (label: tooltip):
 - **Import SVG paths…**
 - **USD (.usda)**
 - **Import preset…**
+- **Comp**: Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)
 - **Frames**
 - **From / to**
 - **Step**
@@ -93,6 +95,7 @@ Labelled controls (label: tooltip):
 - **Import SVG paths…**
 - **USD (.usda)**
 - **Import preset…**
+- **Comp**: Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)
 - **Frames**
 - **From / to**
 - **Step**
@@ -161,21 +164,31 @@ Labelled controls (label: tooltip):
 
 *bottom dock (tabs); workspaces: Draw, Edit, Animate.*
 
-The bottom Timeline with tabs: **Frames** (layers and drawings as cells, holds, onion skin, effect range lanes), **Dope sheet** (keys), **Curves** (key curves) and **Audio** (tracks, clips, waveforms, signals). One ruler and playhead are shared by all tabs.
+The bottom Timeline with tabs: **Frames** (layers and drawings as cells, holds, onion skin, effect range lanes; comp layers show their clips as bars), **Dope sheet** (keys), **Curves** (key curves) and **Audio** (tracks, clips, waveforms, signals). One ruler and playhead are shared by all tabs.
 
 Labelled controls (label: tooltip):
 
 - **Split**: Split at the playhead (S)
 - **Dup**: Duplicate the selected clips (Ctrl+D)
 - **Del**: Delete the selected clips (Delete)
-- **Tap ◆**: Drop a marker at the playhead (Shift+M): tap in time with playback
+- **Tap ◆**
 - **Delete**: Delete keys (Delete)
 - **All**: Frame all (Home)
-- **New**: New drawing (Alt+N)
-- **Dup**: Duplicate drawing (Alt+D)
-- **Blank**: Blank frame (Alt+B)
+- **New**
+- **Dup**
+- **Blank**
 - **Dup**: Duplicate layer
 - **Merge**: Merge layer down
+- **Paste clips here**
+- **Open comp**
+- **Copy**
+- **Cut**
+- **Paste at playhead**
+- **Reverse**
+- **Speed…**
+- **Time remap**: Key the comp frame shown at each frame (Comp time in the Inspector)
+- **In this scene**: The comp's strokes join this comp's 3D scene and camera
+- **Rendered separately**: The comp is rendered through its own camera and placed here as a picture
 - **Fit**: Show the whole project (double-click the bar does the same)
 
 <a id="panel-brushLibrary"></a>
@@ -252,7 +265,7 @@ Everything in the scene as a tree: layers, drawings, strokes, groups, surfaces, 
 
 Labelled controls (label: tooltip):
 
-- **Isolate**: Isolate selection (hide everything else); click again to show all
+- **Isolate**
 
 <a id="panel-fill"></a>
 
@@ -283,6 +296,15 @@ Accumulation passes and viewport quality, the active layer's render switches, ba
 *right dock (tabs); workspaces: all.*
 
 Registry-built settings of the selection (one object, or the shared settings of several). With nothing selected it shows the project settings and the camera.
+
+Labelled controls (label: tooltip):
+
+- **Comp**: The comp this clip shows (comps that contain this one are not offered: that would loop)
+- **Start**: First frame of the clip here (it never lands on another clip)
+- **Length**: Frames it plays here (trims the end; the content does not move)
+- **Source in**: First frame of the comp it plays (the lowest one when reversed)
+- **Speed**: 100% = normal. Changing it keeps the same part of the comp: the clip gets shorter or longer. Alt-drag the clip's end in the timeline to stretch it.
+- **Time remap**: Key which comp frame shows at each frame (two keys keep the current timing to start with)
 
 <a id="panel-lineCurves"></a>
 
@@ -426,6 +448,19 @@ Labelled controls (label: tooltip):
 - **Overscan**
 - **Projection**
 - **Field of view**
+
+<a id="panel-comps"></a>
+
+## Comps
+
+*right dock (tabs); workspaces: all.*
+
+Every comp of the project with its length, seconds and size; the open comp is marked open, the main comp ★ (click the star to make a comp main). Click picks a comp, double-click opens it, drag it onto the Timeline's Frames tab to place it as a clip. New / Duplicate / Rename / Delete, Open, Set as main, Add to timeline and Precompose…; below: the open comp's own length, size and background (the frame rate is shared). See [Comps and clips](../tutorials/comps.md).
+
+Labelled controls (label: tooltip):
+
+- **Cancel**
+- **Precompose**
 
 <a id="panel-symmetry"></a>
 

@@ -45,6 +45,8 @@ export function bakeStroke(stroke: Stroke): BakedStroke {
   const data = new Float32Array(count * SAMPLE_FLOATS);
   const ch = new ChannelReader(stroke.channels ?? {});
   const color = stroke.color ?? [0, 0, 0, 1];
+  // the scatter channel is in brush units; unitScale converts to this surface's units (width is stored converted)
+  const unit = Number(stroke.unitScale) > 0 ? Number(stroke.unitScale) : 1;
   let sumW = 0, sumD = 0;
   for (let i = 0; i < count; i++) {
     const u = count > 1 ? i / (count - 1) : 0;
@@ -62,6 +64,7 @@ export function bakeStroke(stroke: Stroke): BakedStroke {
     data[o + S_NORMAL + 1] = normals[i * 3 + 1];
     data[o + S_NORMAL + 2] = normals[i * 3 + 2];
     writeChannels(data, o, ch, u, color, u * r.length);
+    data[o + S_SCATTER] *= unit;
     sumW += data[o + S_WIDTH];
     sumD += data[o + S_DENSITY];
   }

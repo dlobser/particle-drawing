@@ -1,5 +1,6 @@
 /** Inspector: registry-driven properties of the selection (one object, or the shared properties of several), otherwise project settings and the camera. */
-import { SETTINGS_ID, type Id, type PDDocument } from '../../core';
+import { findClip, layerClips, SETTINGS_ID, type Id, type PDDocument } from '../../core';
+import { ClipInspector } from '../comps/ClipInspector';
 import { MultiPropertyList } from '../widgets/MultiPropertyList';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
@@ -19,6 +20,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export function multiGroups(doc: PDDocument, selection: readonly Id[]): MultiGroup[] {
   const strokes = new Set(doc.strokes.map((s) => s.id));
   const nodeType = new Map(doc.nodes.map((n) => [n.id, n.type]));
+  const clips = new Set(doc.layers.flatMap((l) => layerClips(l).map((c) => c.id)));
   const out = new Map<string, MultiGroup>();
   for (const id of selection) {
     let key: string;
@@ -33,6 +35,11 @@ export function multiGroups(doc: PDDocument, selection: readonly Id[]): MultiGro
       key = `node:${t}`;
       title = (n) => plural(n, `${t} node`);
       owners = ['node', `node:${t}`];
+    } else if (clips.has(id)) {
+      // comp clips (core/comps): their shared placement, opacity and time properties
+      key = 'clip';
+      title = (n) => plural(n, 'clip');
+      owners = ['clip'];
     } else continue;
     const g = out.get(key) ?? { key, title: '', ids: [], owners };
     g.ids.push(id);
@@ -60,6 +67,7 @@ function InspectorPanel() {
       );
     }
   }
+  if (selection.length === 1 && findClip(doc, selection[0])) return <ClipInspector id={selection[0]} />;
   if (selection.length === 1) {
     const n = doc.nodes.find((x) => x.id === selection[0]);
     if (n) {

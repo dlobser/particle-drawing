@@ -14,6 +14,7 @@ import {
   R_INV, R_KIND, R_MAXOFF, R_P, R_RADIUS, R_SPACE, R_RISE, R_SHAPE, R_STRENGTH, R_TABLE, R_TIMING, R_DELAY, type ForceKind,
 } from './record';
 import { curl3, simplex3, vecNoise3 } from './noise';
+import type { FieldSource } from './fieldGpu';
 
 export type V3 = [number, number, number];
 
@@ -31,6 +32,8 @@ export interface PointInfo {
 export interface ForceExtra {
   /** World direction at a world point and time (frames), for 'field'. */
   field?: (p: V3, t: number) => V3;
+  /** The assets behind `field`, for packing them to the particle stage (fieldGpu.ts). */
+  fieldSrc?: FieldSource;
   /** World polyline (xyz...) with cumulative lengths, for lineAttract-to-stroke / followPath / attractShape. */
   path?: { pts: Float64Array; cum: Float64Array; total: number };
   /** Channel link multiplier at this point (1 = none). */

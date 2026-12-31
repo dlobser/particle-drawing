@@ -278,6 +278,27 @@ describe('picking', () => {
     expect(pickStrokeAt(cands, vp, size, onA[0], onA[1])).toBe('a');
     expect(pickStrokeAt(cands, vp, size, 5, 5)).toBeNull();
   });
+  it('picks a render clip card only where no stroke is (strokes under the card stay pickable)', () => {
+    const cam = defaultCamera(1080);
+    const vp = computeViewProjection(cam, identityView(), size);
+    const a = bakeStroke(strokeFrom([[-100, 0, 0], [100, 0, 0]]));
+    // two triangles covering the frame (like engine CARD_SAMPLES x the card matrix), drawn above the stroke
+    const card = new Float32Array(6 * SAMPLE_FLOATS);
+    const corners = [[-960, -540], [960, -540], [960, 540], [-960, -540], [960, 540], [-960, 540]];
+    corners.forEach(([x, y], i) => card.set([x, y, 0], i * SAMPLE_FLOATS + S_POS));
+    const clip = { clipId: 'clip1', layerId: 'L', compId: 'C' };
+    const cands = [
+      { id: 'a', data: a.data, count: a.count, model: mat4.create() },
+      { id: 'clip1', data: card, count: 6, model: mat4.create(), area: true, clip },
+    ];
+    const onA = worldToCanvas([80, 0, 0], vp, size)!;
+    expect(pickStrokeAt(cands, vp, size, onA[0], onA[1])).toBe('a');
+    const empty = worldToCanvas([0, 300, 0], vp, size)!;
+    expect(pickStrokeAt(cands, vp, size, empty[0], empty[1])).toBe('clip1');
+    // a scene clip's stroke (strokeId set) is an ordinary candidate
+    const fillLike = { ...cands[1], clip: { ...clip, strokeId: 'x~cclip1' } };
+    expect(pickStrokeAt([cands[0], fillLike], vp, size, onA[0], onA[1])).toBe('clip1');
+  });
 });
 
 describe('registries', () => {

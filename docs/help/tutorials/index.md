@@ -34,6 +34,9 @@ If you are new, do the first three in order.
 - [Ripples and sand patterns: Wave and Cymatics plate](wave-and-cymatics.md).
 - [Fluid: push lines with a simulated flow](fluid.md): emitter, wall, Run sim.
 
+## Comps
+- [Comps and clips (precomps)](comps.md): several timelines, clips on comp layers, retiming, Time remap, in-scene or rendered clips, nesting, Precompose, rendering a chosen comp.
+
 ## Output
 - [Accumulation passes and matching the viewport to the render](accumulation-rendering.md).
 - [Baking and the image cache](baking-and-cache.md): what the Cache readout means.

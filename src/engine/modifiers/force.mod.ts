@@ -4,7 +4,8 @@
  *    and particles follow. Frames (tangent/normal/side) are re-derived from the displaced positions.
  *  - target "particles": per dot in the particle vertex stage (WGSL `pdForces`, forces.wgsl.ts), fed by
  *    the stroke's parameter block (vec4 24-27: mask, table base, age table) and the force table, which
- *    are written by the "forces" parameter extension below.
+ *    are written by the "forces" parameter extension below. Vector field forces also get their grids
+ *    packed there (forces/fieldGpu.ts), once per frame table.
  * Echo copies (modifiers/echo.mod.ts) carry `__echo` with their own time and extra force iterations:
  * copy k gets D(D(...p)) k x forceSteps times on top of its normal displacement.
  */
@@ -15,8 +16,10 @@ import { SAMPLE_FLOATS, S_DENSITY, S_DOTSIZE, S_NORMAL, S_OPACITY, S_POS, S_SCAT
 import type { EvaluatedScene, EvaluatedStroke } from '../evaluate';
 import { AGE_TABLE, ageAt, headTimeTable } from '../forces/age';
 import { iterateForces, sumForces, type ForceSlot, type PointInfo, type V3 } from '../forces/math';
-import { forcesForStroke, prepareForces, type PreparedFrame, type StrokeForces } from '../forces/prepare';
-import { FORCE_FLOATS, MAX_FORCES } from '../forces/record';
+import { fieldGridAt, type VectorField } from '../forces/field';
+import { dotGrid, packFieldBlock, type PackedGrid } from '../forces/fieldGpu';
+import { forcesForStroke, prepareForces, type PreparedForce, type PreparedFrame, type StrokeForces } from '../forces/prepare';
+import { FORCE_FLOATS, MAX_FORCES, R_FIELD } from '../forces/record';
 import { FORCES_WGSL } from '../forces/forces.wgsl';
 import { STROKE_PARAM_FLOATS, P_EXT_FORCES } from '../reveal/params';
 import { registerParamExtension, type StrokeParamTable } from '../reveal/table';
@@ -184,7 +187,40 @@ registerModifier({
 
 // ---- particle stage: stroke block vec4 24-27 + the shared force table
 const TABLE_SLOTS = Math.ceil((MAX_FORCES * FORCE_FLOATS) / STROKE_PARAM_FLOATS);
-let reserved: { table: StrokeParamTable; generation: number; base: number; frame: PreparedFrame } | null = null;
+interface Reserved {
+  table: StrokeParamTable;
+  generation: number;
+  base: number;
+  frame: PreparedFrame;
+  /** Vector fields packed for the dots this generation: force index -> done, field -> its grid block. */
+  fields: Set<number>;
+  grids: Map<VectorField, PackedGrid>;
+}
+let reserved: Reserved | null = null;
+
+/** Pack a field force's grids (once per frame table) and point its record at them (fieldGpu.ts). */
+function linkField(table: StrokeParamTable, res: Reserved, f: PreparedForce, info: Info): void {
+  const src = f.extra.fieldSrc;
+  if (!src || res.fields.has(f.index)) return;
+  res.fields.add(f.index);
+  const grid = (field: VectorField): PackedGrid => {
+    let hit = res.grids.get(field);
+    if (!hit) {
+      const g = dotGrid(fieldGridAt(info.doc, field, info.time));
+      const base = table.reserve(Math.ceil(g.data.length / STROKE_PARAM_FLOATS));
+      table.data.set(g.data, base * STROKE_PARAM_FLOATS);
+      hit = { base, w: g.w, h: g.h, size: field.size };
+      res.grids.set(field, hit);
+    }
+    return hit;
+  };
+  const a = grid(src.a);
+  const b = src.b ? grid(src.b) : null;
+  const slot = table.reserve(1);
+  const M = src.surfaceWorld;
+  packFieldBlock(table.data, slot, a, b, M as ArrayLike<number>, mat4.invert(mat4.create(), M) ?? mat4.create());
+  table.data[res.base * STROKE_PARAM_FLOATS + f.index * FORCE_FLOATS + R_FIELD] = slot;
+}
 
 registerParamExtension({
   id: 'forces',
@@ -201,10 +237,13 @@ registerParamExtension({
     if (!reserved || reserved.table !== table || reserved.generation !== table.generation || reserved.frame !== info.frame) {
       const base = table.reserve(TABLE_SLOTS);
       table.data.set(info.frame.table, base * STROKE_PARAM_FLOATS);
-      reserved = { table, generation: table.generation, base, frame: info.frame };
+      reserved = { table, generation: table.generation, base, frame: info.frame, fields: new Set(), grids: new Map() };
     }
     let mask = 0;
-    for (const f of info.sf.particles) mask |= 1 << f.index;
+    for (const f of info.sf.particles) {
+      mask |= 1 << f.index;
+      if (f.kind === 'field') linkField(table, reserved, f, info);
+    }
     mask >>>= 0;
     const o = slot * STROKE_PARAM_FLOATS + P_EXT_FORCES;
     table.data[o] = mask & 0xffff;

@@ -9,7 +9,7 @@ import { resampleByArcLength } from '../../curves/arcLength';
 import { worldToCanvas } from '../../engine/camera';
 import { drawingPrefs } from '../drawing/drawingState';
 import { shapePath, shapeStroke, type ShapeInput } from '../drawing/shapes';
-import { ensureDrawingForStroke } from '../frames/ops';
+import { ensureDrawingForStroke, refuseDrawingHere } from '../frames/ops';
 import { useEditor } from '../state/editorStore';
 import { activeDrawing, activeLook, activeSurfaceId, docStore } from '../state/session';
 import { brushScalesAt, scaleBrush, surfaceNormals } from '../viewport3d/paneControl';
@@ -75,6 +75,7 @@ registerTool({
   workspaces: ['draw', 'edit'],
   onPointerDown(e, ctx) {
     if (e.button !== 0) return;
+    if (!drag && refuseDrawingHere()) return; // a comp layer takes no strokes
     if (drag?.phase === 'bend') {
       const p = hit(e, ctx);
       if (p) drag.through = p;

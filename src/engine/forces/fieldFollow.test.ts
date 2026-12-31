@@ -10,6 +10,11 @@ import {
 import { followPlacement, setLiveBrush } from './follow';
 import { forcesForStroke, prepareForces } from './prepare';
 import '../modifiers';
+import { strokeForceInfo } from '../modifiers/force.mod';
+import { P_EXT_FORCES, STROKE_PARAM_FLOATS } from '../reveal/params';
+import { StrokeParamTable } from '../reveal/table';
+import { dotGrid, fieldBlockPoint, FIELD_DOT_RES } from './fieldGpu';
+import { FORCE_FLOATS, R_FIELD } from './record';
 
 describe('vector field assets', () => {
   it('decodes image pixels: 0.5 = zero, range, flips, unsigned, alpha strength', () => {
@@ -86,6 +91,78 @@ function makeDoc(): { doc: PDDocument; carrier: Stroke; other: Stroke } {
   const other = mk([[0, 50, 0], [100, 50, 0]]);
   return { doc, carrier, other };
 }
+
+describe('vector fields at the particle stage', () => {
+  it('a field force with target particles reaches the dots, and its packed block matches the CPU sampler', () => {
+    const { doc, carrier } = makeDoc();
+    const surface = doc.nodes.find((n) => n.type === 'surface')!;
+    surface.transform.t = [20, -10, 0];
+    const a = createVectorField('fa', 'A', surface.id, [200, 200], 16, 16);
+    const b = createVectorField('fb', 'B', surface.id, [300, 150], 8, 8);
+    paintField(fieldGrid(a), { type: 'swirl', cx: 8, cy: 8, radius: 9, strength: 1 });
+    paintField(fieldGrid(b), { type: 'set', cx: 4, cy: 4, radius: 9, strength: 1, value: [0.2, -0.4, 0.7] });
+    doc.fields = [a, b];
+    const force = createNode('force', {
+      kind: 'field', field: a.id, fieldB: b.id, fieldBlend: 0.3, scrollX: 5, scrollY: -3, fieldRotate: 20, shape: 'infinite', target: 'particles',
+    });
+    doc.nodes.push(force);
+    const t = 12;
+    const scene = evaluateScene(doc, t);
+    const es = scene.strokes.find((x) => x.stroke.id === carrier.id)!;
+    const info = strokeForceInfo(es.stroke, { doc, scene, time: t, frame: scene.frame } as never)!;
+    expect(info.sf.strokes.length).toBe(0);
+    expect(info.sf.particles.map((f) => f.id)).toEqual([force.id]);
+
+    const table = new StrokeParamTable();
+    table.begin();
+    const slot = table.add(es.stroke, 100, t / 24);
+    expect(slot).toBeGreaterThan(0);
+    const base = table.data[slot * STROKE_PARAM_FLOATS + P_EXT_FORCES + 2];
+    const pf = info.sf.particles[0];
+    const block = table.data[base * STROKE_PARAM_FLOATS + pf.index * FORCE_FLOATS + R_FIELD];
+    expect(block).toBeGreaterThan(0);
+    let moved = 0;
+    for (const p of [[0, 0, 0], [35, -20, 0], [-60, 42, 3], [90, 80, 0], [500, 0, 0]] as [number, number, number][]) {
+      const cpu = pf.extra.field!(p, t);
+      const gpu = fieldBlockPoint(table.data, block, p, t / 24, 0.3, [5, -3], 20);
+      for (let c = 0; c < 3; c++) expect(gpu[c]).toBeCloseTo(cpu[c], 4);
+      moved += Math.hypot(...cpu);
+    }
+    expect(moved).toBeGreaterThan(1);
+    // a second stroke under the same force reuses the packed grids
+    const used = table.byteLength;
+    table.add({ ...es.stroke }, 100, t / 24, es.stroke);
+    expect(table.byteLength).toBe(used + STROKE_PARAM_FLOATS * 4);
+  });
+
+  it('a force with no field picked does nothing to dots (no block)', () => {
+    const { doc, carrier } = makeDoc();
+    doc.nodes.push(createNode('force', { kind: 'field', shape: 'infinite', target: 'particles' }));
+    const scene = evaluateScene(doc, 0);
+    const es = scene.strokes.find((x) => x.stroke.id === carrier.id)!;
+    const info = strokeForceInfo(es.stroke, { doc, scene, time: 0, frame: scene.frame } as never)!;
+    const table = new StrokeParamTable();
+    table.begin();
+    const slot = table.add(es.stroke, 100, 0);
+    const base = table.data[slot * STROKE_PARAM_FLOATS + P_EXT_FORCES + 2];
+    expect(table.data[base * STROKE_PARAM_FLOATS + info.sf.particles[0].index * FORCE_FLOATS + R_FIELD]).toBe(0);
+  });
+
+  it('large grids are resampled for the dots and stay close to the full grid', () => {
+    const f = createVectorField('big', 'Big', 's', [100, 100], 256, 256);
+    const g = fieldGrid(f);
+    paintField(g, { type: 'swirl', cx: 128, cy: 128, radius: 120, strength: 1 });
+    const d = dotGrid(g);
+    expect([d.w, d.h]).toEqual([FIELD_DOT_RES, FIELD_DOT_RES]);
+    for (const [x, y] of [[0.3, 0.4], [0.7, 0.55], [0.5, 0.9]]) {
+      const full = sampleGrid(g, x * (g.w - 1), y * (g.h - 1));
+      const low = sampleGrid(d, x * (d.w - 1), y * (d.h - 1));
+      for (let c = 0; c < 3; c++) expect(low[c]).toBeCloseTo(full[c], 1);
+    }
+    const small = fieldGrid(createVectorField('s', 'S', 's', [100, 100], 16, 16));
+    expect(dotGrid(small)).toBe(small);
+  });
+});
 
 describe('forces that ride a line', () => {
   it('position follows the keyed draw-on head over time', () => {

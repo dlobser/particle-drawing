@@ -15,6 +15,8 @@ export interface PickCandidate {
   area?: boolean;
   /** Fills: contour rings (xyz, candidate model space) for the outline. */
   rings?: number[][];
+  /** Drawn by a clip (engine/comps): `id` is then the clip id; `strokeId` the instance stroke (none for a render clip's card). */
+  clip?: { clipId: string; layerId: string; compId: string; strokeId?: string };
 }
 
 /** Project a baked stroke to canvas px: [x0, y0, halfWidthPx0, x1, ...]. */
@@ -36,21 +38,36 @@ export function projectBaked(c: PickCandidate, vp: ViewProjection, s: FrameSize)
 }
 
 export function pickStrokeAt(cands: PickCandidate[], vp: ViewProjection, s: FrameSize, px: number, py: number, tolPx = 6): string | null {
+  const k = pickCandidateAt(cands, vp, s, px, py, tolPx);
+  return k < 0 ? null : cands[k].id;
+}
+
+/**
+ * Index of the topmost candidate under a canvas pixel (-1 when none). A render clip's card (an area that is
+ * a clip with no stroke: its picture, mostly transparent) is a last resort, so strokes and fills under or
+ * over it stay pickable.
+ */
+export function pickCandidateAt(cands: PickCandidate[], vp: ViewProjection, s: FrameSize, px: number, py: number, tolPx = 6): number {
+  let card = -1;
   for (let k = cands.length - 1; k >= 0; k--) {
     const pts = projectBaked(cands[k], vp, s);
     const n = cands[k].count;
     if (cands[k].area) {
-      if (insideTriangles(pts, n, px, py)) return cands[k].id;
+      const isCard = !!cands[k].clip && !cands[k].clip!.strokeId;
+      if ((!isCard || card < 0) && insideTriangles(pts, n, px, py)) {
+        if (!isCard) return k;
+        card = k;
+      }
       continue;
     }
     for (let i = 0; i < n; i++) {
       const ax = pts[i * 3], ay = pts[i * 3 + 1];
       const bx = i + 1 < n ? pts[i * 3 + 3] : ax, by = i + 1 < n ? pts[i * 3 + 4] : ay;
       const r = Math.max(tolPx, pts[i * 3 + 2] + 2);
-      if (distToSegment(px, py, ax, ay, bx, by) <= r) return cands[k].id;
+      if (distToSegment(px, py, ax, ay, bx, by) <= r) return k;
     }
   }
-  return null;
+  return card;
 }
 
 export function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {

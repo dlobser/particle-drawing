@@ -7,7 +7,7 @@
  * overlapping. A drawing is shown for start <= f < start + length. Gaps are blank frames.
  * "Ripple" edits push or pull every later drawing on the same layer, like TVPaint exposure edits.
  */
-import { newId, newSeed, type Drawing, type Id, type Layer, type PDDocument, type Stroke, type Track } from '../../core';
+import { isCompLayer, layerClips, newId, newSeed, type Drawing, type Id, type Layer, type PDDocument, type Stroke, type Track } from '../../core';
 
 export const end = (d: Drawing) => d.start + d.length;
 
@@ -350,7 +350,7 @@ export function pasteCells(doc: PDDocument, layers: Layer[], frame: number, clip
   const made: Drawing[] = [];
   clip.layers.forEach((cl, i) => {
     const layer = layers[i];
-    if (!layer) return;
+    if (!layer || isCompLayer(layer)) return;
     for (const cd of cl.drawings) {
       const ids: Id[] = [];
       const map = new Map<Id, Id>();
@@ -378,6 +378,16 @@ export function duplicateLayer(doc: PDDocument, layer: Layer): Layer {
   copy.id = newId('L');
   copy.name = `${layer.name} copy`;
   copy.drawings = layer.drawings.map((d) => ({ ...JSON.parse(JSON.stringify(d)), id: newId('d'), strokes: cloneStrokes(doc, d.strokes) }));
+  if (isCompLayer(copy)) {
+    // clips are objects with ids (keys target them): new ids, their keys copied
+    const map = new Map<Id, Id>();
+    copy.clips = copy.clips.map((c) => {
+      const id = newId('clp');
+      map.set(c.id, id);
+      return { ...c, id };
+    });
+    cloneTracks(doc, [...doc.tracks], map);
+  }
   doc.layers.splice(doc.layers.indexOf(layer) + 1, 0, copy);
   return copy;
 }
@@ -388,6 +398,9 @@ export function deleteLayer(doc: PDDocument, layer: Layer): void {
   if (i < 0) return;
   doc.layers.splice(i, 1);
   dropStrokes(doc, layer.drawings.flatMap((d) => d.strokes));
+  // a comp layer's clips take their keys along
+  const clips = new Set(layerClips(layer).map((c) => c.id));
+  if (clips.size) for (let k = doc.tracks.length - 1; k >= 0; k--) if (clips.has(doc.tracks[k].target)) doc.tracks.splice(k, 1);
 }
 
 /** Keep persistent layers' single drawing covering the whole project. */
@@ -438,6 +451,7 @@ export function moveLayer(doc: PDDocument, layerId: Id, toIndex: number): void {
  * drawing are cloned for the later ones.
  */
 export function mergeLayers(doc: PDDocument, upper: Layer, lower: Layer): void {
+  if (isCompLayer(upper) || isCompLayer(lower)) return; // clips are not drawings (frames/ops.ts says why)
   const cuts = new Set<number>();
   for (const l of [upper, lower]) for (const d of l.drawings) {
     cuts.add(d.start);

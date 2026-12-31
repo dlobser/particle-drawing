@@ -1,7 +1,7 @@
-/** CPU writers for the StrokeRec struct in common.wgsl.ts (112 bytes = 28 words). */
+/** CPU writers for the StrokeRec struct in common.wgsl.ts (128 bytes = 32 words). */
 import type { StyleItem } from '../styles/registry';
 
-export const STROKE_REC_WORDS = 28;
+export const STROKE_REC_WORDS = 32;
 
 export function writeStrokeRec(
   f32: Float32Array, u32: Uint32Array, index: number, item: StyleItem, param: number, spacing: number, first: number, count: number,
@@ -18,6 +18,7 @@ export function writeStrokeRec(
   u32[o + 23] = count;
   u32[o + 24] = item.paramSlot ?? 0;
   u32[o + 25] = item.flags ?? 0;
+  f32[o + 28] = item.unitScale && item.unitScale > 0 ? item.unitScale : 1;
 }
 
 /** StrokeRec.flags bits. */

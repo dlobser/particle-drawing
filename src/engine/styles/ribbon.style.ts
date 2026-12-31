@@ -110,7 +110,7 @@ class RibbonRenderer implements StyleRenderer {
   constructor(private gpu: GpuShared) {
     const { device } = gpu;
     const V = GPUShaderStage.VERTEX, Fr = GPUShaderStage.FRAGMENT, C = GPUShaderStage.COMPUTE;
-    this.records = new GrowableBuffer(device, 'ribbon records', 112 * 64);
+    this.records = new GrowableBuffer(device, 'ribbon records', 128 * 64);
     this.looks = new GrowableBuffer(device, 'ribbon looks', RLOOK_WORDS * 4 * 16);
     this.stationsIn = new GrowableBuffer(device, 'ribbon stations in', 16 * 1024);
     this.stationsOut = new GrowableBuffer(device, 'ribbon stations', STATION_OUT_BYTES * 1024);

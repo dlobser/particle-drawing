@@ -56,6 +56,45 @@ export function registerActions(defs: ActionDef[]): void {
   for (const d of defs) actions.register(d);
 }
 
+/** Menu bar order. A menu that is not listed goes just before Help, in order of appearance. */
+export const MENU_ORDER = ['File', 'Edit', 'Select', 'View', 'Stroke', 'Animate', 'Forces', 'Scene', 'Comp', 'Render', 'Help'];
+
+export function menuRank(menu: string): number {
+  const i = MENU_ORDER.indexOf(menu);
+  return i < 0 ? MENU_ORDER.length - 1.5 : i;
+}
+
+/**
+ * Where the groups of a menu go when several features share the menu. Groups that are not listed
+ * follow, in the order of their lowest `order`.
+ */
+export const MENU_GROUPS: Record<string, string[]> = {
+  Animate: ['a-flip', 'b-play', 'c-draw', 'd-range', 'e-layer', 'f-onion', 'tween', 'keys', 'drawon', 'z-audio'],
+  Forces: ['add', 'more', 'tools', 'fields', 'echo', 'fluid'],
+};
+
+/**
+ * The items of one menu in display order, given in registry order (`order`, then id). The items of a
+ * group always stay together: `order` numbers are chosen per actions file, so two features can use the
+ * same numbers in one menu, and sorting by `order` alone would shuffle their items into each other.
+ */
+export function menuOrder<T extends { group?: string }>(menu: string, items: T[]): T[] {
+  const listed = MENU_GROUPS[menu] ?? [];
+  const first = new Map<string, number>();
+  items.forEach((a, i) => {
+    const g = a.group ?? '';
+    if (!first.has(g)) first.set(g, i);
+  });
+  const rank = (g: string) => {
+    const i = listed.indexOf(g);
+    return i >= 0 ? i - listed.length : first.get(g)!;
+  };
+  return items
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => rank(x.a.group ?? '') - rank(y.a.group ?? '') || x.i - y.i)
+    .map((x) => x.a);
+}
+
 /** Normalised shortcut string for a keyboard event, e.g. "Ctrl+Shift+Z". */
 export function eventShortcut(e: KeyboardEvent): string {
   const parts: string[] = [];

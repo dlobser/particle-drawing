@@ -59,6 +59,8 @@ export interface RenderSettings {
   audio: boolean;
   /** Viewport-quality quick video. */
   playblast?: boolean;
+  /** Comp to render (core/comps; e.g. `doc.mainComp`). Unset = the open comp. */
+  comp?: string;
 }
 
 export const RESOLUTION_PRESETS: { id: string; label: string; w: number; h: number }[] = [

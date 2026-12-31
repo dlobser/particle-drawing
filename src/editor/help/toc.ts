@@ -37,6 +37,7 @@ export const HELP_TOC: TocSection[] = [
       'tutorials/forces-noise.md',
       'tutorials/wave-and-cymatics.md',
       'tutorials/fluid.md',
+      'tutorials/comps.md',
       'tutorials/accumulation-rendering.md',
       'tutorials/baking-and-cache.md',
       'tutorials/render-sequence-and-video.md',

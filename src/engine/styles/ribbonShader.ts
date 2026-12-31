@@ -92,7 +92,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   ${modifierApply}
   let pv = mv * vec4f(p, 1.0);
   let sideV = (mv * vec4f(S.side, 0.0)).xyz;
-  let scale = length(sideV);
+  // one width whatever the strip's direction on an unevenly scaled surface (the view is rigid)
+  let scale = pdMeanScale(mv);
   var n = normalize((mv * vec4f(S.normal, 0.0)).xyz + vec3f(0.0, 0.0, 1e-9));
   if (P.facing == 1u) {
     // face camera: the strip's plane faces the eye (orthographic: the view axis)

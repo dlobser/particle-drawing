@@ -585,3 +585,130 @@ Non-obvious choices, one short entry each. Append; do not rewrite.
 - **Budget**: grains per frame capped by `soundFx.maxGrains` (2000), quietest dropped first; voices capped in the engine
   (1024, quietest replaced). Effects: ping-pong echo with a darkening feedback filter and Freeverb, master soft clip (never
   above 1) on the stroke bus only (clips are mixed unchanged).
+
+## Vector fields move dots (2026-12-10)
+
+- **Field grids go to the dot shader through the parameter buffer** (`forces/fieldGpu.ts`), the way fluid maps do: no new
+  bindings, and the image cache already hashes shared parameter slots, so painting a field invalidates cached images
+  with no extra key. Before this a Vector field with Target "Particles (move dots)" did nothing (owner hit this).
+- **At most 128 cells a side for the dots** (area-averaged from the stored grid; the strokes stage keeps the full
+  grid). A 256 x 256 field would be about 790 kB uploaded and hashed per frame per field; 128 is about 200 kB. So with
+  Target "Both" the dots read a slightly smoother field than the line.
+- **Behaviour change**: a Vector field with Target "Both" (the default) now also displaces the dots on top of the bent
+  line, like every other force type. Earlier files with such a force look different; set Target to "Strokes" or
+  Particle amount to 0 for the old picture.
+- Follow path and Attract to shape stay line-only (they need another stroke's polyline per dot).
+
+## Forces shader compile time (2026-12-10)
+
+- **Measured** (Intel gen-12 integrated, `createComputePipelineAsync` on the dot pre-pass): no modifiers 0.6 s, smear 1.0 s,
+  fluid 0.8 s, depth of field 1.3 s, forces 19-24 s. Inside forces: curl noise was 12 separate `pdFbm` calls plus 3 for
+  simplex, the noise branch held two copies (plain and age-as-travel), and `pdForces` called the whole force sum twice
+  (frame time and Freeze). The compiler inlines every call, so these multiplied.
+- **Restructured to one call site each** (`pdNoiseVec` loop, one noise read per step, `pdForces` pass loop). Same
+  arithmetic in the same order: renders of curl, simplex, travel, drift, noise + Freeze, field and field + Freeze were
+  pixel-identical before and after (320 x 180 `renderToPixels`). The dot shader is ready about 5.5 s after page load
+  instead of about 33 s on that GPU.
+- Not done: the vector field branch still has two `pdFieldGrid` call sites (field A and B), about 1 s.
+
+## Comps (precomps), stage 1 (2026-12-11)
+
+- **The open comp is the document's top level; the other comps are stored in `doc.comps`.** 57 non-test files
+  read `doc.layers` / `settings.frames` directly. Keeping them meaning "the comp being edited" leaves all of that
+  code, the engine, autosave and old files untouched. Alternatives were all comps in `doc.comps` with an
+  accessor (139 call sites to change) or a document per comp (shared Looks / curves / assets would need syncing).
+  Cost: switching comps is a swap of references (`openCompIn`), and any code that wants another comp must go
+  through `compView`, a read-only document-shaped object.
+- **Switching comps is an undo step that reports `reset`.** Clearing history on a switch would lose undo;
+  keeping per-comp histories needs commands that know their comp. A linear history with the switch in it
+  guarantees every command is undone in the comp it was made in. Undo can therefore switch comps for you.
+- **What a comp owns**: nodes (its camera, Home Plane, forces), layers, strokes, tracks, drivers, fields, bake
+  records, Animate On records, selection sets, isolation / solo, and the timeline settings frames, size,
+  background, start number, in / out marks, markers, audio, camera cuts, reference image. Shared: Looks, curves,
+  assets, exposed pins and all other settings, **fps included** (clip time maps frames to frames; a per-comp
+  fps can be added later by adding `fps` to `COMP_SETTINGS_KEYS` and a rate factor in `clipInnerTime`). Tracks
+  stay with the comp they were keyed in, also tracks on a shared Look: a Look animated in one comp is not
+  animated in another.
+- **Clips on a comp layer never overlap**, like drawings. So a comp layer shows one clip per frame, a clip's
+  opacity is exactly the layer's opacity at that frame, and the timeline row stays readable. Two copies at the
+  same time = two comp layers (adding a clip where the range is taken makes the new layer automatically).
+- **Reverse is mirror-on-whole-frames**: a reversed clip of length L shows srcIn + (L-1) ... srcIn. `speed < 0`
+  and `reverse: true` both mean reversed and cancel each other, so a negative speed typed in a field works.
+  Changing speed keeps the source span (the clip gets longer or shorter), like After Effects time stretch.
+- **Loop modes wrap over the inner comp's frames** [0, frames), not over the clip's source window: looping a
+  10-frame comp in a 100-frame clip repeats the whole comp. Ping-pong is a triangle wave over 0 .. frames-1.
+- **Clip keys are in parent frames** (tracks evaluate in the comp that holds them); moving a clip moves its
+  keys, trimming does not (the content stays where it is).
+- **Comp commands snapshot array membership, not objects** (`compEdit`), so ops are copy-on-write for
+  objects. A precompose touches hundreds of objects; deep snapshots (as `TimelineCommand` does for layers) would
+  cost more and replace objects other commands hold.
+- **Main comp** (`doc.mainComp`): what a "render main comp" or Forge should use. File renders still render the
+  open comp in stage 1 (no behaviour change); the editor stage decides the Render panel default.
+- **Precompose copies render cameras and shared nodes** (with new ids) and moves only what nothing staying
+  refers to, so neither comp loses a node it needs and the inner comp shoots the same shot. Forces stay in the
+  parent: in 'scene' mode they are meant to keep acting on the clip's strokes (engine stage).
+
+## Comps (precomps), stage 2: drawing clips (2026-12-11)
+
+- **Clips expand after evaluation, in the engine** (`evalScene` -> `comps/expand.ts expandClips`), not as a
+  scene expander inside `evaluateScene`. Echo's `sceneAt` re-evaluates the parent and guards re-entry with a
+  module flag; expanding clips in there would evaluate inner comps for every echo time and skip their echoes.
+  Cost: code calling `evaluateScene` directly (editor, sound, exporters) does not see clip strokes; the engine's
+  `lastFrame.scene` does.
+- **Instance strokes, not a second renderer.** A 'scene' clip's strokes are shallow copies with a derived id
+  (`<id>~c<clip>`, nested in-to-out) carrying the inner stroke and its comp context. Every stroke cache keyed
+  by id then just works, and everything else (depth sort, image cache, accumulation, layer compositing, aux
+  passes) sees ordinary strokes. The bake, Look, keyed fingerprint and parameter block always read the
+  **source** in its own comp, so lookups by stroke id in `ctx.doc` keep finding the stroke.
+- **Modifier scopes** (`instanceScope`): depth effects run only in the drawing context (the parent's camera;
+  inner cameras are ignored in 'scene' mode); forces run in the inner comp and again in every comp around it
+  (parent forces reach clip strokes: the user asked for live strokes in the scene); every other modifier runs
+  in the inner comp only. Particle-stage forces have one block per stroke: when both reach, the inner comp's
+  are used.
+- **Inner layers flatten into the comp layer.** The comp layer composites exactly with clip x layer opacity
+  (one clip per comp layer per frame); inner layer opacity and a nested clip's opacity multiply the samples
+  (overlaps within a layer show through); inner blend modes, isolation and feedback are lost in 'scene' mode.
+  'render' mode keeps them.
+- **One frame time in shaders.** Grain boil / flow, flipbooks, texture scroll and particle-stage force ramps of
+  'scene' clip strokes follow the parent's time (frozen clips still boil). Passing a time per record would touch
+  every style shader; not worth it for v1. 'render' clips write the inner time into the frame uniform.
+- **Render clip images are content-keyed**, by the same inputs the image cache hashes (sample content hashes,
+  not bake versions), so a static comp renders once and scrubbing a retimed one back finds earlier images in
+  the LRU. Resolution follows the card's projected size in power-of-two steps (zooming re-renders at steps),
+  transparent background (the inner comp's background colour is not drawn), the project's accumulation for final
+  renders but one pass inside motion-blur sub-frames (the parent's passes average those).
+- **Picking answers with the clip id** (`pickStroke`), never an inner stroke id; `pickAt` tells clips from
+  strokes. A render clip's card picks by area (also where the image is transparent).
+- **Rendering another comp** is `RenderOptions.document` (a comp view) rather than switching the open comp, so a
+  render job never touches the editor state; `RenderSettings.comp` passes it through the runner.
+
+## Comps editor (stage 2, editor UI) (2026-12-11)
+
+- **Clip selection is the normal selection** (`useEditor.selection` holds clip ids), not a timeline-only
+  selection: Inspector, dope sheet / Curves keys, the gizmo and Delete work on clips with no second model.
+  Timeline cell selection and clip selection are exclusive (a click on a comp row clears the cell selection).
+- **Comps stay visible in Simple mode.** Simple mode hides dynamic features (core/simpleMode.ts); comps are
+  structure, not dynamics, and hiding them would leave existing clips uneditable.
+- **New "Comp" menu** (between Animate and Render); Precompose is **Ctrl+Shift+C** (was free in both keymaps).
+  Ctrl+D / S on clips are handled only by the Frames tab after a click on a comp row (a global Ctrl+D would
+  collide with Duplicate strokes); Ctrl+C/X/V are shared with strokes and cells through clipContext.
+- **Paste where there is no room goes to a new comp layer** (core `addClipOp`), it does not slide the clip to the
+  next free frame: paste means "at the playhead". Drops from the Comps panel do slide (`nearestFreeStart`),
+  because the pointer position is approximate.
+- **A group move of clips is all-or-nothing**: one offset for all, refused (the clips stay) when any would land
+  on a clip that does not move. Single-clip moves can change comp layer by dragging vertically.
+- **Back returns to where the clip shows the frame you are on** (`parentFrameFor`), falling back to the frame
+  you left when that inner frame is outside the clip (or the clip is frozen / remapped). A comp opened from a
+  tab starts a fresh trail.
+- **Timing fields of a clip are not PropertyList rows**: start / length / source in / speed go through the
+  clip commands (neighbours, keys shift, the sign of speed keeps direction); the rest of the Time group
+  (reverse, loop, freeze, remap time) are standard keyable rows.
+- **Render comp choice is per session** (not in the saved render settings: comp ids belong to one project).
+  A re-render of failed frames keeps its job's comp.
+- **(Menus, 2026-12-31) A menu group is one block; the bar ends with Help.** Menus were sorted by `order`
+  alone, and each actions file numbers from 1, so Animate, View, Stroke and Forces showed the items of
+  different features shuffled into each other. `menuOrder` keeps groups together; `MENU_GROUPS` places the
+  groups of Animate (frames groups, then tween, keys, draw-on, audio) and Forces (add, more, tools, fields,
+  echo, fluid). Menu bar: File, Edit, Select, View, Stroke, Animate, Forces, Scene, Comp, Render, Help
+  (supersedes "Comp between Animate and Render": Forces and Scene now sit before it). No `order` number
+  in any actions file was changed.

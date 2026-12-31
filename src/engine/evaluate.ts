@@ -15,6 +15,9 @@ import { applyShapeKeys, isShapeTrack, shapeTrackLive, SHAPE_PATH, type ShapeDat
 import { isSimpleMode } from '../core/simpleMode';
 import { activeRenderCameraId } from './scene/cameras';
 import { evaluateHierarchy } from './scene/hierarchy';
+import { compView } from '../core/comps/model';
+import { evaluateClips, type EvaluatedClip } from './comps/clips';
+import type { ClipRender } from './comps/expand';
 
 export interface EvaluatedStroke {
   /** The stroke (a keyed copy if any track targets it, else the document object itself). */
@@ -57,6 +60,17 @@ export interface EvaluatedScene {
    * modifiers and parameter extensions flagged `dynamic` check it.
    */
   simple?: boolean;
+  /**
+   * Clips shown at this time by the comp layers (core/comps; engine/comps/clips.ts), bottom layer first.
+   * Empty when the comp has no comp layers. evaluateScene only lists them; engine/comps/expand.ts
+   * expandClips (run by the engine) turns 'scene' clips into instance strokes in `strokes` and 'render'
+   * clips into `clipRenders` (docs/ARCHITECTURE.md "Comps and clips").
+   */
+  clips?: EvaluatedClip[];
+  /** Render clips to draw as images (expandClips; also those inside 'scene' clips). */
+  clipRenders?: ClipRender[];
+  /** expandClips has run on this scene. */
+  clipsExpanded?: boolean;
 }
 
 /** A value shown in place of the evaluated one (an edited-but-not-keyed property). */
@@ -282,8 +296,21 @@ export function evaluateScene(doc: PDDocument, time: number): EvaluatedScene {
   scene.layers = doc.layers.map((l) => pick(l));
   scene.strokeById = strokeById;
   scene.strokeModel = (s: Stroke) => hierarchy.strokeModel(s);
+  scene.clips = doc.layers.some((l) => l.kind === 'comp')
+    ? evaluateClips(doc, scene.layers, time, (c) => pick(c), (id) => (nodes.has(id) ? hierarchy.worldOf(id) : undefined))
+    : [];
   for (const expand of sceneExpanders) expand(scene, doc);
   return scene;
+}
+
+/**
+ * evaluateScene for any comp of the project (core/comps compView: its content with the shared Looks,
+ * curves, assets and settings). For the open comp this is exactly evaluateScene(doc, time).
+ * Undefined for an unknown comp id.
+ */
+export function evaluateComp(doc: PDDocument, compId: Id, time: number): EvaluatedScene | undefined {
+  const view = compView(doc, compId);
+  return view ? evaluateScene(view, time) : undefined;
 }
 
 // ---- simple mode (core/simpleMode.ts): what evaluation itself switches off

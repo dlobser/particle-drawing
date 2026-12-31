@@ -18,6 +18,7 @@ import { docStore, requestRender } from '../state/session';
 import { CurveEditor } from '../widgets/CurveEditor';
 import { ShapeKeysSection } from '../shapekeys/ShapeKeysSection';
 import { registerPanel } from './registry';
+import { tip } from '../shell/tip';
 
 const MODES: [ResampleMode, string][] = [
   ['reduce', 'Reduce'], ['smooth', 'Smooth'], ['even', 'Even'], ['adaptive', 'Adaptive'], ['time', 'By time'], ['restore', 'Restore raw'],
@@ -190,18 +191,18 @@ function EditPanel() {
 
       <div className="pd-group">Points</div>
       <div className="pd-buttons" style={{ flexWrap: 'wrap' }}>
-        <Btn onClick={selectAllPoints}>All</Btn>
-        <Btn onClick={growPoints}>Grow</Btn>
-        <Btn onClick={shrinkPoints}>Shrink</Btn>
-        <Btn onClick={invertPoints}>Invert</Btn>
+        <Btn title={tip('Select all points', 'action:points.selectAll')} onClick={selectAllPoints}>All</Btn>
+        <Btn title={tip('Grow point selection', 'action:points.grow')} onClick={growPoints}>Grow</Btn>
+        <Btn title={tip('Shrink point selection', 'action:points.shrink')} onClick={shrinkPoints}>Shrink</Btn>
+        <Btn title={tip('Invert point selection', 'action:points.invert')} onClick={invertPoints}>Invert</Btn>
         <Btn onClick={() => everyNth(2)}>Every 2nd</Btn>
         <Btn onClick={() => everyNth(3)}>Every 3rd</Btn>
       </div>
       <div className="pd-buttons" style={{ flexWrap: 'wrap', marginTop: 4 }}>
-        <Btn onClick={insertPoints}>Insert</Btn>
-        <Btn onClick={() => void deleteSelectedPoints()}>Delete</Btn>
+        <Btn title={tip('Insert point', 'action:stroke.insertPoint')} onClick={insertPoints}>Insert</Btn>
+        <Btn title={tip('Delete points', 'action:points.delete')} onClick={() => void deleteSelectedPoints()}>Delete</Btn>
         <Btn onClick={cutAtSelection}>Cut</Btn>
-        <Btn onClick={joinSelected}>Join</Btn>
+        <Btn title={tip('Join strokes', 'action:stroke.join')} onClick={joinSelected}>Join</Btn>
         <Btn onClick={() => setClosedSelected(true)}>Close</Btn>
         <Btn onClick={() => setClosedSelected(false)}>Open</Btn>
         <Btn onClick={reverseSelected}>Reverse</Btn>

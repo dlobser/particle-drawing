@@ -14,6 +14,7 @@ import { addForce, bindForceTo } from '../forces/commands';
 import { useForcesUi } from '../forces/state';
 import { useEditor } from '../state/editorStore';
 import { docStore, requestRender } from '../state/session';
+import { strokeOnly } from '../comps/pick';
 import { currentScene } from '../viewport3d/sceneCache';
 import { registerTool, type ToolContext } from './registry';
 
@@ -64,7 +65,7 @@ registerTool({
     const [px, py] = ctx.toCanvasPx(e);
     const ui = useForcesUi.getState();
     if (ui.bindPick) {
-      const sid = ctx.engine?.pickStroke(px, py);
+      const sid = strokeOnly(ctx.engine?.pickStroke(px, py)); // a clip's drawing cannot carry a force
       if (sid) {
         bindForceTo(ui.bindPick, sid);
         useEditor.getState().setStatus?.({});

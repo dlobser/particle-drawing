@@ -317,3 +317,29 @@ All three options, sharing one blend / timing core (`core/tween`, `curves/tweenT
 - Limits: background tabs throttle the animation frame that feeds the lookahead (gaps); the first play / stroke after
   load may miss its first ~0.1 s while the worklet module loads; drawing sound in a pane looking through another camera
   maps x / y by the 2D view only; a loop wrap cuts sounding grains (tails ring).
+
+## Comps and clips: checked in the app - 2026-12-11
+- How: dev server in the Browser pane (WebGPU, Intel Gen12) at 1440x900, real and synthetic pointer events on the
+  timeline and viewport, `engine.renderToPixels` readbacks compared pixel by pixel, the pre-comps engine
+  (`git archive HEAD src`) loaded beside the current one for byte comparisons.
+- Pictures: a 'scene' clip draws byte-identical to the same strokes drawn directly; speed 0.5 / 2, reverse, loop,
+  ping-pong, hold, freeze, keyed remap and fractional times equal the inner comp rendered at the mapped time;
+  transform / anchor / opacity, layer order, two clips of one comp, nesting two deep, cycle refusal, inner
+  draw-on / dashes / group keys / symmetry / echo / forces, parent wind and depth of field all as expected.
+  Projects without clips render byte-identical to the pre-comps engine. 'render' clips: transparent, same
+  placement as 'scene', sharp when zoomed, static comps rendered once, retimes follow; inner blend kept ('scene'
+  clips drop it, as documented). File render of a closed comp and of the open comp with clips, `.pdraw` / JSON
+  round trip and autosave restore give the same frames.
+- UI: Comps panel (new, duplicate, rename, delete with used-by question, set main, open), tabs, Back, drag a comp
+  onto a row / an edge, clip move / trim / Alt-stretch / snapping / box select / group move with one undo step,
+  Escape, S / Delete / Ctrl+D / Ctrl+C / X / V, double-click into a comp at the matching frame, context menu,
+  Inspector with key buttons, dope sheet keys, gizmo move / rotate, viewport click and marquee, brush / shape
+  refused on comp layers, Precompose (scene: same picture), Render panel comp choice.
+- Fixed: 'render' clip images were 8% small (they kept the editor's fit margin); a render clip's card hid the
+  strokes under it from picking; the eyedropper threw on a clip (now samples the source stroke); clip ids reached
+  force bind, tween pick and the edit tool; the Inspector showed no property rows for a clip (and, once it did, the "Time" heading twice); the clip menu ran off
+  the bottom of the window; double-clicking the rename box opened the comp.
+- Open: exporters (SVG, polylines, USD), Select all and framing read `evaluateScene`, which has no clips, so clip
+  content is left out; a clip dropped on a busy row jumps to the nearest free start, which can be far away; undoing
+  Back clears the breadcrumb; at 1440x900 the default timeline shows about two layer rows; precompose in 'render'
+  mode changes the picture slightly (image composite, soft edges).

@@ -14,6 +14,7 @@ import { CurveEditor } from '../widgets/CurveEditor';
 import {
   deleteShapeKey, keyShapeSelected, pendingShape, removeAllShapeKeys, setShapeKeyField, setShapeKeyTypes, updateKeyFromCurrent, useShapeKeyPrefs,
 } from './shapeKeys';
+import { tip } from '../shell/tip';
 
 const TYPE_OPTIONS = TWEEN_KEY_TYPES.map((t) => [t, t[0].toUpperCase() + t.slice(1)] as [TweenKeyType, string]);
 const LINEAR: Curve1D = { keys: [[0, 0, 1, 1], [1, 1, 1, 1]] };
@@ -37,7 +38,7 @@ export function ShapeKeysSection({ compact = false }: { compact?: boolean }) {
     <div>
       <div className="pd-group">Shape keys</div>
       <div className="pd-buttons" style={{ flexWrap: 'wrap' }}>
-        <Btn onClick={() => void keyShapeSelected()} disabled={!strokeId} title="Store the selected strokes' shape at this frame (Alt+S)">
+        <Btn onClick={() => void keyShapeSelected()} disabled={!strokeId} title={tip("Store the selected strokes' shape at this frame", 'action:shapeKeys.key')}>
           {pending ? '◆ Key shape (changed)' : 'Key shape'}
         </Btn>
         {keys.length ? <Btn onClick={() => removeAllShapeKeys()} title="Delete every shape key of the selected strokes; each keeps the shape it shows now">Remove all</Btn> : null}

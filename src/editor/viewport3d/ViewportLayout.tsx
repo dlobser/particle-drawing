@@ -14,6 +14,7 @@ import { setCameraLockCheck } from '../gizmo/selectionGizmo';
 import { useView3d, visiblePanes, type ViewLayout } from './view3dStore';
 import { WorkPane } from './WorkPane';
 import { PaneHeader } from './PaneHeader';
+import { tip } from '../shell/tip';
 
 let installed = false;
 /** Session wiring: relock the render camera and reset the active surface when a file loads. */
@@ -106,7 +107,7 @@ export function ViewportLayout() {
       ) : null}
       <div className="pd-vlayout-bar">
         {(['render', 'split', 'work'] as ViewLayout[]).map((l) => (
-          <button key={l} className={`pd-vbtn ${layout === l && !maximised ? 'pd-vbtn-on' : ''}`} onClick={() => setLayout(l)} title={`${l === 'render' ? 'One view (the render pane)' : l === 'split' ? 'Split: two views, each with its own camera' : 'One view (the work pane)'}`}>
+          <button key={l} className={`pd-vbtn ${layout === l && !maximised ? 'pd-vbtn-on' : ''}`} onClick={() => setLayout(l)} title={tip(l === 'render' ? 'One view (the render pane)' : l === 'split' ? 'Split: two views, each with its own camera' : 'One view (the work pane)', `action:view.layout.${l}`)}>
             {l === 'render' ? 'Render' : l === 'split' ? 'Split' : 'Work'}
           </button>
         ))}

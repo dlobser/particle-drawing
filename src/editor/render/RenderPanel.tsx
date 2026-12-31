@@ -4,7 +4,7 @@
  * pause, cancel and re-render of failed frames, and Playblast.
  */
 import { useEffect, type ReactNode } from 'react';
-import type { CameraNode } from '../../core';
+import { compView, listComps, type CameraNode } from '../../core';
 import { VIDEO_CODECS, type VideoCodec, type VideoQuality } from '../../io/ffmpeg';
 import { DEFAULT_NAME_TEMPLATE } from '../../io/naming';
 import { projectBaseName } from '../../io/projectFiles';
@@ -15,7 +15,7 @@ import { canEncodeVideo } from '../../io/render/webcodecs';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
 import { NumberField } from '../widgets/NumberField';
-import { cancelJob, effectiveSink, enqueue, estimateMsPerFrame, pauseJob, playblast, remainingMs, removeFinished, retryFailed, useRenderQueue, type RenderJob } from './renderQueue';
+import { cancelJob, effectiveSink, enqueue, estimateMsPerFrame, pauseJob, playblast, remainingMs, removeFinished, renderCompId, retryFailed, useRenderComp, useRenderQueue, type RenderCompChoice, type RenderJob } from './renderQueue';
 
 function Row({ label, children, title }: { label: string; children: ReactNode; title?: string }) {
   return (
@@ -131,8 +131,14 @@ export function RenderPanel() {
     if (!q.sinks) void q.refreshSinks();
   }, [q]);
   const doc = docStore.doc;
-  const frames = frameList(s, doc, frame);
-  const size = outputSize(s, doc);
+  const compChoice = useRenderComp((x) => x.choice);
+  const comps = listComps(doc);
+  const renderComp = renderCompId(doc, compChoice);
+  const otherComp = !!renderComp && renderComp !== doc.openComp;
+  // size, frames and summary of the comp that renders
+  const rdoc = (renderComp && compView(doc, renderComp)) || doc;
+  const frames = frameList(s, rdoc, otherComp ? 0 : frame);
+  const size = outputSize(s, rdoc);
   const maxTex = getEngine()?.device.limits.maxTextureDimension2D ?? 8192;
   const cams = doc.nodes.filter((n) => n.type === 'camera') as CameraNode[];
   const passes = new Set(s.renderPasses);
@@ -142,7 +148,7 @@ export function RenderPanel() {
     else next.add(p);
     set({ renderPasses: [...next] as PassId[] });
   };
-  const use = renderSummary(s, doc);
+  const use = renderSummary(s, rdoc);
   const est = estimateMsPerFrame(s);
   // the shot = the camera cuts (never what a viewport happens to look through)
   const camLabel = s.camera ? `${cams.find((c) => c.id === s.camera)?.name ?? 'camera'} (whole render, ignores cuts)` : `${cameraName(doc, '', frame).replace(/_/g, ' ')} (shot: follows cuts; at this frame)`;
@@ -177,6 +183,20 @@ export function RenderPanel() {
       <OutputIndicator />
 
       <div className="pd-group">Range</div>
+      {comps.length > 1 ? (
+        <Row label="Comp" title="Which comp to render: its timeline gives the frames (the open comp is what the viewport shows)">
+          <Select<RenderCompChoice>
+            value={compChoice}
+            options={[
+              ['open', `Open comp (${comps.find((c) => c.open)?.name ?? '?'})`],
+              ['main', `Main comp (${comps.find((c) => c.main)?.name ?? '?'})`],
+              ...comps.map((c) => [c.id, c.name] as [RenderCompChoice, string]),
+            ]}
+            onChange={(choice) => useRenderComp.setState({ choice })}
+          />
+        </Row>
+      ) : null}
+      {otherComp ? <p className="pd-muted">Renders "{comps.find((c) => c.id === renderComp)?.name}" (its own size, frames and camera), not the comp open in the viewport.</p> : null}
       <Row label="Frames">
         <Select<RangeMode> value={s.range} options={[['all', 'All'], ['inout', 'In / out marks'], ['custom', 'Custom'], ['current', 'Current frame']]} onChange={(range) => set({ range })} />
       </Row>

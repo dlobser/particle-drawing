@@ -3,12 +3,15 @@
  * structural change (add/remove) is reported with markStructureChanged(). Commands that add or
  * remove objects must call it (the built-in ones do).
  */
-import { COLLECTIONS, SETTINGS_ID, type CollectionName, type Id, type PDDocument } from './types';
+import { COLLECTIONS, SETTINGS_ID, type CollectionName, type Id, type Layer, type PDDocument } from './types';
 
 export interface Located {
-  collection: CollectionName | 'settings';
+  /** 'clips': a clip inside a comp layer (`layer` holds it; core/comps). */
+  collection: CollectionName | 'settings' | 'clips';
   object: Record<string, unknown>;
   index: number;
+  /** For clips: the comp layer whose `clips[index]` is the object. */
+  layer?: Layer;
 }
 
 const cache = new WeakMap<PDDocument, Map<Id, Located>>();
@@ -23,7 +26,18 @@ function build(doc: PDDocument): Map<Id, Located> {
     const arr = doc[c] as unknown as Record<string, unknown>[];
     arr.forEach((object, index) => m.set(object.id as Id, { collection: c, object, index }));
   }
+  // clips of comp layers are addressable like top-level objects (tracks, setProperty, drivers)
+  for (const layer of doc.layers) {
+    if (layer.kind !== 'comp' || !Array.isArray(layer.clips)) continue;
+    (layer.clips as Record<string, unknown>[]).forEach((object, index) => m.set(object.id as Id, { collection: 'clips', object, index, layer }));
+  }
   return m;
+}
+
+function stale(doc: PDDocument, hit: Located): boolean {
+  if (hit.collection === 'settings') return false;
+  if (hit.collection === 'clips') return !hit.layer || !doc.layers.includes(hit.layer) || (hit.layer.clips as unknown[] | undefined)?.[hit.index] !== hit.object;
+  return (doc[hit.collection] as unknown[])[hit.index] !== hit.object;
 }
 
 export function locate(doc: PDDocument, id: Id): Located | undefined {
@@ -32,7 +46,7 @@ export function locate(doc: PDDocument, id: Id): Located | undefined {
   if (!m) cache.set(doc, (m = build(doc)));
   const hit = m.get(id);
   // Guard against stale entries if someone forgot markStructureChanged.
-  if (hit && hit.collection !== 'settings' && (doc[hit.collection] as unknown[])[hit.index] !== hit.object) {
+  if (hit && stale(doc, hit)) {
     cache.delete(doc);
     return locate(doc, id);
   }

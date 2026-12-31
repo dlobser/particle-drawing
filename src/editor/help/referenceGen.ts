@@ -116,6 +116,7 @@ export const OWNER_TITLES: Record<string, string> = {
   'style:ribbon': 'Look style: ribbon (Look panel)',
   'style:line': 'Look style: line (Look panel)',
   node: 'Every scene node: transform (Transform panel, Inspector)',
+  clip: 'Clip (Inspector with a clip selected)',
   'node:force': 'Force (Forces panel)',
   'node:fluid': 'Fluid (Fluid panel)',
   'node:group': 'Group (Inspector, Echo, Symmetry)',

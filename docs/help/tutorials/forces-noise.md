@@ -51,6 +51,7 @@ Add a Noise force so your drawn lines drift and boil, control how fast and how f
 - **Why noise seems to stop.** With [[ui:After drawn]], the first [[prop:Rise]] second carries the line from where you drew it to its fully pushed shape. That move is large and fast. After it, only the noise pattern's own change is left, driven by [[prop:Speed]]; at the default 0.3 with large swirls it is slow, so the line seems to stop. Raise [[prop:Speed]] or use [[ui:From origin]]. The force also stops if its active range ends ([[prop:To frame]]), if [[prop:Enabled]] is keyed off, or when the stroke's drawing ends on its layer.
 - The bar at the very bottom of the Timeline tabs (with [[ui:Fit]]) is not a force range: it only zooms and scrolls the frames you see.
 - At most 32 enabled forces act at once.
+- **Which forces move dots.** Every force type moves dots with [[ui:Particles (move dots)]] or [[ui:Both]], a Vector field included (the dots follow the painted field while the line stays where it is). Two types only bend the line: Follow path and Attract to shape. With [[ui:Particles (move dots)]] they do nothing.
 - A stroke, group, surface or layer can override what forces do to it with [[prop:Forces act on]] (in the [[panel:Inspector]] for a selected stroke, and in the [[panel:Effects]] tab).
 - Every number in a force can be keyed, like any property.
 - Forces were tested with synthetic pen events, not a real tablet (not verified with a pen).
@@ -59,6 +60,7 @@ Add a Noise force so your drawn lines drift and boil, control how fast and how f
 
 > - **Noise stops after a second** — the [[ui:After drawn]] ramp has finished and [[prop:Speed]] is low. Raise [[prop:Speed]] (1 to 2) or set [[prop:Timing]] to [[ui:From origin]].
 > - **Nothing moves at all** — [[prop:Speed]] is 0, the force is disabled in the list, or the current frame is outside [[prop:From frame]] / [[prop:To frame]]. Check the badge under [[ui:Active]].
+> - **A Follow path or Attract to shape force does nothing** — its [[prop:Target]] is [[ui:Particles (move dots)]]. These two types only bend the line: set [[ui:Strokes (bend the line)]] or [[ui:Both]].
 > - **Only the dots move, not the line** — [[prop:Target]] is [[ui:Particles (move dots)]]. Set [[ui:Both]] or [[ui:Strokes (bend the line)]].
 > - **The brush-bound force moves the whole drawing** — [[prop:Falloff shape]] is still [[ui:Infinite]]. Use [[ui:Sphere]] with a small [[prop:Radius]].
 > - **The force gizmos are in the way** — [[menu:View > Show working objects]] ([[key:Alt+G]]) hides every working object at once (forces, fields, fluid, symmetry axes, surface grids, cameras, motion paths); [[menu:View > Show forces, fields and fluid]] hides only these. Nothing changes in the animation or in renders.

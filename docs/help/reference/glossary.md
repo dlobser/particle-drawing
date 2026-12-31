@@ -18,6 +18,12 @@ The words the app uses, and what they mean in it. The help uses them the same wa
 
 **Channel** — A value that varies along a stroke from start to end: width, opacity, scatter, hue and others. Filled by the brush's dynamics, edited in the [[panel:Line Curves]] panel.
 
+**Clip** — One placement of a comp inside another comp, on a comp layer. It has its own start, length, speed, time remap, transform and opacity. See [Comps and clips](../tutorials/comps.md).
+
+**Comp** — One timeline of the project, with its own layers, strokes, cameras, length and size, like a precomp in After Effects. Listed in the [[panel:Comps]] panel. Looks and the frame rate are shared by all comps.
+
+**Comp layer** — A Timeline row (marked ▣) that holds clips instead of drawings. Clips on one comp layer never overlap.
+
 **Cut (camera cut)** — The frame where the shot switches to another render camera. Made with [[panel:Cameras > Cut here]].
 
 **Draw-on / reveal** — How much of a stroke is shown, from its start to its "head". Keyed by Animate On.
@@ -44,6 +50,8 @@ The words the app uses, and what they mean in it. The help uses them the same wa
 
 **Look** — How a stroke is drawn: a stack of styles (particles, ribbon, line). Shared by strokes; edited in the [[panel:Look]] panel.
 
+**Main comp** — The comp (★) that the Render panel's "Main comp" choice and the Forge link use. Set it in the [[panel:Comps]] panel.
+
 **Onion skin** — Faint copies of the drawings before and after the current frame. [[menu:Animate > Toggle onion skin]] ([[key:O]]).
 
 **Page** — A drawing surface that follows the view (Follow View mode in the [[panel:Space]] panel), like a sheet of paper in front of you.
@@ -51,6 +59,8 @@ The words the app uses, and what they mean in it. The help uses them the same wa
 **Pass** — One accumulation render of a frame. *Passes* also means extra output images (depth, stroke id) written with a render.
 
 **Persistent layer** — See Layer.
+
+**Precompose** — [[menu:Comp > Precompose selected layers…]]: move layers into a new comp and put one clip of it in their place.
 
 **Reach** — Where an effect applies: global (the whole scene), a layer, a surface, a group or one stroke.
 

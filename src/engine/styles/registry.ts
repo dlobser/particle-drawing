@@ -31,6 +31,8 @@ export interface StyleItem {
   paramSlot?: number;
   /** Set for the stroke being drawn: fixed dot spacing so dots do not shift as it grows. */
   liveDotSpacing?: number;
+  /** Surface units per brush unit (stroke.unitScale, default 1): Look lengths (scatter, depth thickness) are multiplied by it. */
+  unitScale?: number;
   /** Draw group (assigned by the engine, see passes/drawList.ts). */
   group?: number;
   /** StrokeRec.flags (gpu/records.ts REC_FLAG_*). */

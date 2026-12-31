@@ -4,7 +4,7 @@
 
 Every setting registered in the app, by what it belongs to. The Inspector, Look, Forces, Depth, Quality and other panels build their rows from this list, so the labels here are the labels you see. "Keyable" settings can be animated with keys (the key button next to the field) and driven by drivers or expressions (see [Expressions](expressions.md)). Ranges marked "(slider)" are the slider range only; you can type values outside it. Units: "units" are scene units (the home plane is 1575 units from the default render camera).
 
-Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#props-stroke) · [Curve](#props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#props-layer) · [Look (Look panel)](#props-look) · [Look style: particles (Look panel)](#props-style-particles) · [Look style: ribbon (Look panel)](#props-style-ribbon) · [Look style: line (Look panel)](#props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#props-node) · [Force (Forces panel)](#props-node-force) · [Fluid (Fluid panel)](#props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#props-node-group) · [Camera (Cameras panel, Inspector)](#props-node-camera) · [Surface (Space panel, Inspector)](#props-node-surface) · [Mesh surface (Mesh panel)](#props-meshsurface) · [fill](#props-fill) · [soundFx](#props-soundfx) · [style:fill](#props-style-fill) · [style:sound](#props-style-sound)
+Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Render panels)](#props-settings) · [Stroke (Inspector, Line Curves, Echo, Smear, Fluid marking)](#props-stroke) · [Curve](#props-curve) · [Layer (Timeline layer settings, Quality, Feedback trail)](#props-layer) · [Look (Look panel)](#props-look) · [Look style: particles (Look panel)](#props-style-particles) · [Look style: ribbon (Look panel)](#props-style-ribbon) · [Look style: line (Look panel)](#props-style-line) · [Every scene node: transform (Transform panel, Inspector)](#props-node) · [Clip (Inspector with a clip selected)](#props-clip) · [Force (Forces panel)](#props-node-force) · [Fluid (Fluid panel)](#props-node-fluid) · [Group (Inspector, Echo, Symmetry)](#props-node-group) · [Camera (Cameras panel, Inspector)](#props-node-camera) · [Surface (Space panel, Inspector)](#props-node-surface) · [Mesh surface (Mesh panel)](#props-meshsurface) · [fill](#props-fill) · [soundFx](#props-soundfx) · [style:fill](#props-style-fill) · [style:sound](#props-style-sound)
 
 <a id="props-settings"></a>
 
@@ -578,6 +578,44 @@ Sections: [Project settings (Inspector with nothing selected, Depth, Quality, Re
 | Shake speed | 0.7 | 0 … 10 | Hz | yes |  |
 | Shake weight | 1 | 0 … 1 |  | yes |  |
 | Shake seed | 1 | 0 …  |  |  |  |
+
+<a id="props-clip"></a>
+
+## Clip (Inspector with a clip selected)
+
+### Clip: Clip
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Name | (empty) |  |  |  |  |
+| Visible | on |  |  | yes |  |
+| Mode | scene |  |  |  | In this scene: the comp's strokes are drawn in this comp's 3D scene, through this camera. Rendered separately: the comp is rendered through its own camera and placed here as a picture. Options: In this scene, Rendered separately. |
+| Opacity | 1 | 0 … 1 |  | yes |  |
+
+### Clip: Transform
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Position | [0,0,0] |  |  | yes |  |
+| Rotation | [0,0,0] |  | deg | yes |  |
+| Scale | [1,1,1] |  |  | yes |  |
+| Rotate order | XYZ |  |  |  |  Options: XYZ, XZY, YXZ, YZX, ZXY, ZYX. |
+| Anchor | [0,0,0] |  |  | yes | Point of the comp (its units, 0 = centre of its frame) placed at Position; rotation and scale turn around it. |
+
+### Clip: Time
+
+| Setting | Default | Range | Unit | Keyable | What it does |
+|---|---|---|---|---|---|
+| Start | 0 |  | frames |  |  |
+| Length | 1 | 1 …  | frames |  |  |
+| Source in | 0 |  | frames |  | First frame of the comp the clip plays (the lowest one when reversed). |
+| Speed | 1 | 0.1 … 4 (slider) |  |  | Comp frames per frame here. Negative plays backwards. |
+| Reverse | off |  |  |  |  |
+| Past the end of the comp | none |  |  |  | What plays when the clip reaches past the comp's frames. Options: Nothing, Hold the last frame, Loop, Ping-pong. |
+| Freeze | off |  |  | yes |  |
+| Freeze frame | 0 |  | frames | yes |  |
+| Time remap | off |  |  |  |  |
+| Comp time | 0 |  | frames | yes | With Time remap on: the comp frame shown now. Key it to retime freely. |
 
 <a id="props-node-force"></a>
 

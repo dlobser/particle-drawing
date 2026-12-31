@@ -1,10 +1,10 @@
 /**
- * The editor's shared manipulator bound to the selection (nodes and strokes). The first selected
+ * The editor's shared manipulator bound to the selection (nodes, strokes and comp clips). The first selected
  * object drives the gizmo; every other selected object receives the same world-space delta.
  * Gizmo settings (space, size, snapping) live in `useGizmoSettings` so panels can show them.
  */
 import { create } from 'zustand';
-import { completeTransform, getProperty, setProperty, type Command, type Id, type PropertyDef, type SceneNode, type Stroke, type Touched, type Transform } from '../../core';
+import { completeTransform, findClip, getProperty, setProperty, type Clip, type Command, type Id, type PropertyDef, type SceneNode, type Stroke, type Touched, type Transform } from '../../core';
 import type { Vec3 } from '../../core/types';
 import { worldToCanvas } from '../../engine/camera';
 import { editKeyable } from '../keys/keying';
@@ -12,7 +12,7 @@ import { useKeys } from '../keys/keyStore';
 import { m4, m4inv, m4mul, composeTransform, matrixToTransform, type M4 } from '../../engine/scene/xform';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine, requestRender } from '../state/session';
-import { boxCentre, grabPoint, selectionBox } from './selectionBounds';
+import { boxCentre, grabPoint, selectionBox, type BoundsItem } from './selectionBounds';
 import { SetTransformsCommand } from './setTransforms';
 import { currentScene } from '../viewport3d/sceneCache';
 import { Gizmo, type AxisSpace, type GizmoMode, type GizmoTarget, type GizmoView } from './Gizmo';
@@ -35,7 +35,10 @@ export const useGizmoSettings = create<GizmoSettings>()(() => ({
   pivotEdit: false,
 }));
 
-type Transformable = { kind: 'node'; obj: SceneNode } | { kind: 'stroke'; obj: Stroke };
+/** A clip (core/comps) is placed by its transform: matrix = W(parent) x T x R x S x translate(-anchor), so the gizmo sits at T. */
+type Transformable = { kind: 'node'; obj: SceneNode } | { kind: 'stroke'; obj: Stroke } | { kind: 'clip'; obj: Clip };
+
+const boundsItems = (sel: Transformable[]): BoundsItem[] => sel.filter((t): t is BoundsItem => t.kind !== 'clip');
 
 export function findTransformable(id: Id): Transformable | null {
   const d = docStore.doc;
@@ -43,6 +46,8 @@ export function findTransformable(id: Id): Transformable | null {
   if (n) return { kind: 'node', obj: n };
   const s = d.strokes.find((x) => x.id === id);
   if (s) return { kind: 'stroke', obj: s };
+  const c = findClip(d, id);
+  if (c) return { kind: 'clip', obj: c.clip };
   return null;
 }
 
@@ -61,7 +66,12 @@ export function parentWorldOf(t: Transformable): M4 {
  */
 export function transformOf(t: Transformable): Transform {
   const scene = currentScene();
-  const evaluated = t.kind === 'node' ? scene.nodes.get(t.obj.id)?.transform : (scene.strokeById?.get(t.obj.id) ?? scene.strokes.find((s) => s.stroke.id === t.obj.id)?.stroke)?.transform;
+  const evaluated =
+    t.kind === 'node'
+      ? scene.nodes.get(t.obj.id)?.transform
+      : t.kind === 'clip'
+        ? scene.clips?.find((c) => c.clip.id === t.obj.id)?.clip.transform
+        : (scene.strokeById?.get(t.obj.id) ?? scene.strokes.find((s) => s.stroke.id === t.obj.id)?.stroke)?.transform;
   return completeTransform(evaluated ?? t.obj.transform);
 }
 
@@ -95,15 +105,17 @@ export function writeTransforms(list: { id: Id; t: Transform }[]) {
  */
 export function selectionOrigin(sel: Transformable[], first: Transformable): Vec3 | undefined {
   const tf = first.obj.transform as (Transform & { pivot?: Vec3 }) | undefined;
-  if (tf?.pivot) return undefined;
+  if (tf?.pivot || first.kind === 'clip') return undefined; // a clip turns around its anchor, which sits at its position
   // nodes other than groups keep their own origin when they are alone (cameras, surfaces, forces)
   if (sel.length === 1 && first.kind === 'node' && first.obj.type !== 'group') return undefined;
-  const box = selectionBox(currentScene(), sel, docStore.doc.strokes);
+  const items = boundsItems(sel);
+  if (!items.length) return undefined;
+  const box = selectionBox(currentScene(), items, docStore.doc.strokes);
   return box ? boxCentre(box) : undefined;
 }
 /** Registered transform definition of a node or stroke (vec3: one track per component). */
 const transformDef = (id: Id, path: string): PropertyDef =>
-  getProperty(docStore.doc.nodes.some((n) => n.id === id) ? 'node' : 'stroke', path) ?? ({ type: 'vec3', path, label: path } as unknown as PropertyDef);
+  getProperty(docStore.doc.nodes.some((n) => n.id === id) ? 'node' : findClip(docStore.doc, id) ? 'clip' : 'stroke', path) ?? ({ type: 'vec3', path, label: path } as unknown as PropertyDef);
 
 /** Selected ids that can be transformed (locked nodes skipped). */
 export function transformableSelection(): Transformable[] {
@@ -158,7 +170,7 @@ export function selectionGrabPoint(px: number, py: number, view: GizmoView): Vec
   const sel = transformableSelection().filter((t) => !isLockedCamera(t));
   if (!sel.length) return null;
   const tol = 40 * (globalThis.devicePixelRatio || 1);
-  return grabPoint(currentScene(), sel, docStore.doc.strokes, (p) => worldToCanvas(p, view.vp, view.size), px, py, tol);
+  return grabPoint(currentScene(), boundsItems(sel), docStore.doc.strokes, (p) => worldToCanvas(p, view.vp, view.size), px, py, tol);
 }
 
 export const selectionGizmo = new Gizmo({

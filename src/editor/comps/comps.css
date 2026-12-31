@@ -1,0 +1,30 @@
+/* Comps: the Comps panel, comp tabs / breadcrumb on the Timeline, clip menu, precompose dialog. */
+.pdc-menu { position: fixed; z-index: 1000; min-width: 230px; max-height: calc(100vh - 20px); overflow-y: auto; padding: 3px; background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
+.pdc-menu-head { padding: 4px 10px 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--pd-muted); }
+.pdc-menu-sub { padding: 3px 10px 1px; font-size: 11px; color: var(--pd-muted); }
+
+.pdc-list { display: flex; flex-direction: column; border: 1px solid var(--pd-border); border-radius: 4px; overflow: auto; max-height: 300px; }
+.pdc-row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; cursor: default; white-space: nowrap; }
+.pdc-row + .pdc-row { border-top: 1px solid var(--pd-border); }
+.pdc-row:hover { background: rgba(255, 255, 255, 0.04); }
+.pdc-row.pdc-picked { background: rgba(58, 142, 230, 0.3); }
+.pdc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pdc-open .pdc-name { font-weight: 600; }
+.pdc-meta { font-size: 10px; color: var(--pd-muted); }
+.pdc-badge { font-size: 10px; padding: 0 4px; border-radius: 3px; background: var(--pd-accent-weak); color: var(--pd-text); }
+.pdc-star { width: 16px; text-align: center; cursor: pointer; color: var(--pd-muted); background: none; border: 0; padding: 0; }
+.pdc-star.pdc-main { color: #f2b33d; }
+
+.pdc-bar { display: flex; align-items: center; gap: 2px; margin-left: auto; padding: 0 4px; min-width: 0; overflow: hidden; }
+.pdc-crumb { display: flex; align-items: center; gap: 2px; font-size: 11px; color: var(--pd-muted); white-space: nowrap; }
+.pdc-crumb button { background: none; border: 0; padding: 2px 4px; border-radius: 3px; color: var(--pd-accent); cursor: pointer; }
+.pdc-crumb button:hover { background: var(--pd-panel-2); }
+.pdc-tab { min-height: 22px; padding: 1px 8px; font-size: 11px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--pd-muted); cursor: pointer; white-space: nowrap; max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.pdc-tab:hover { color: var(--pd-text); border-color: var(--pd-border); }
+.pdc-tab.pdc-tab-open { color: var(--pd-text); background: var(--pd-panel-2); border-color: var(--pd-border); }
+.pdc-sep { width: 1px; height: 14px; margin: 0 4px; background: var(--pd-border); }
+
+.pdc-dialog { width: 380px; }
+.pdc-dialog label { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.pdc-dialog label > span { width: 70px; flex: none; color: var(--pd-muted); }
+.pdc-notes { margin: 8px 0 0; padding-left: 16px; color: #ffb74d; font-size: 11px; line-height: 1.4; }

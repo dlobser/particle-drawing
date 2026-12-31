@@ -11,6 +11,7 @@ import { exec } from '../frames/ops';
 import { findTrack } from '../../core/commands/keys';
 import { useEditor } from '../state/editorStore';
 import { docStore, getEngine } from '../state/session';
+import { strokeOnly } from '../comps/pick';
 import { CurveEditor } from '../widgets/CurveEditor';
 import { generateBlends, morphTargetFrom, placeBlends, withMorphTargets, type BlendOptions } from './model';
 import { useTweenPrefs } from './ops';
@@ -43,7 +44,7 @@ export function pickStrokeOnCanvas(prompt: string): Promise<Id | null> {
       e.stopPropagation();
       const px = ((e.clientX - r.left) * canvas.width) / Math.max(1, r.width);
       const py = ((e.clientY - r.top) * canvas.height) / Math.max(1, r.height);
-      done(getEngine()?.pickStroke(px, py, 10) ?? null);
+      done(strokeOnly(getEngine()?.pickStroke(px, py, 10))); // strokes of the open comp only (not a clip)
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;

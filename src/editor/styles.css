@@ -183,3 +183,10 @@ button, input, select { font: inherit; color: inherit; }
   }
 }
 .pd-simple-badge { background: #3a5f3a; color: #e8f5e8; border-color: #5f8f5f; font-weight: 600; }
+
+/* tooltip (shell/tooltips.ts): text, then the command's hotkey as key caps */
+.pd-tip { position: fixed; left: 0; top: 0; z-index: 10000; display: flex; align-items: baseline; gap: 10px; max-width: 340px; padding: 5px 8px; font: var(--pd-font); color: var(--pd-text); background: var(--pd-panel-2); border: 1px solid var(--pd-border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); pointer-events: none; visibility: hidden; opacity: 0; transition: opacity 0.08s; }
+.pd-tip[data-show] { visibility: visible; opacity: 1; }
+.pd-tip-text { white-space: pre-line; overflow-wrap: anywhere; }
+.pd-tip-keys { flex: none; display: inline-flex; gap: 3px; white-space: nowrap; }
+.pd-tip kbd { min-width: 1.3em; padding: 0 5px; font: 600 11px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; text-align: center; color: var(--pd-text); background: var(--pd-bg); border: 1px solid var(--pd-border); border-bottom-width: 2px; border-radius: 4px; }

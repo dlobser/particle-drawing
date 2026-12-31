@@ -12,6 +12,7 @@ import { armDirectDrag, coalesce, directDragArmed, disarmDirectDrag, dropCoalesc
 import { selectionGizmo, setGizmoMode, useGizmoSettings } from '../gizmo/selectionGizmo';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
+import { selectableId } from '../comps/pick';
 import { currentScene } from '../viewport3d/sceneCache';
 import { registerTool, type ToolContext } from './registry';
 
@@ -52,7 +53,8 @@ export function pickAt(ctx: ToolContext, x: number, y: number): Id | null {
   const isSurface = !!nodeId && docStore.doc.nodes.find((n) => n.id === nodeId)?.type === 'surface';
   if (nodeId && !isSurface) return nodeId;
   // strokes win over a surface's origin locator (the Home Plane origin sits under most drawings)
-  return ctx.engine?.pickStroke(x, y, PICK_TOLERANCE_PX * (window.devicePixelRatio || 1)) ?? nodeId;
+  // a stroke drawn by a clip selects the clip (comps/pick.ts)
+  return selectableId(ctx.engine?.pickStroke(x, y, PICK_TOLERANCE_PX * (window.devicePixelRatio || 1))) ?? nodeId;
 }
 
 function select(e: PointerEvent, id: Id | null) {

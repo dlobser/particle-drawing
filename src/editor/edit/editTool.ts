@@ -14,6 +14,7 @@ import { type Vec3, cross, normalize, sub, distance } from '../../curves/vec3';
 import { worldToCanvas } from '../../engine/camera';
 import { useEditor } from '../state/editorStore';
 import { docStore } from '../state/session';
+import { strokeOnly } from '../comps/pick';
 import type { ToolContext } from '../tools/registry';
 import { commitStrokeEdits, viewStroke } from '../shapekeys/shapeKeys';
 import { useEditState } from './editState';
@@ -284,7 +285,7 @@ export function onPointerDown(e: PointerEvent, ctx: ToolContext) {
     }
   }
 
-  const id = ctx.engine?.pickStroke(x, y, 10 * dpr()) ?? null;
+  const id = strokeOnly(ctx.engine?.pickStroke(x, y, 10 * dpr())); // clips are not edited here (Select tool)
   if (id) {
     if (mode === 'remove') st.setSelection(st.selection.filter((s) => s !== id));
     else if (mode === 'add') st.setSelection(st.selection.includes(id) ? st.selection : [...st.selection, id]);

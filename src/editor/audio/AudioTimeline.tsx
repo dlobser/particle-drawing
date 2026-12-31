@@ -31,6 +31,7 @@ import {
   currentTracks, deleteSelectedClipsOp, duplicateSelectedOp, editAudio, findClip, newTrackOp, patchClipOp, patchTrackOp, replaceClip, splitAtPlayheadOp, tapMarkerOp, trackClips,
 } from './ops';
 import { audioDocTracks } from './setup';
+import { tip } from '../shell/tip';
 
 const RULER_H = 22;
 const TRACK_H = 44;
@@ -482,7 +483,7 @@ export function AudioTimeline() {
         <label className="pda-field" title="Snap clip edges to frames, markers, other clips and the playhead">
           <input type="checkbox" checked={snap} onChange={(e) => useAudioUi.getState().set({ snap: e.target.checked })} /> Snap
         </label>
-        <button className="pd-btn" title="Drop a marker at the playhead (Shift+M): tap in time with playback" onClick={tapMarkerOp}>Tap ◆</button>
+        <button className="pd-btn" title={tip('Drop a marker at the playhead: tap in time with playback', 'action:audio.tapMarker')} onClick={tapMarkerOp}>Tap ◆</button>
         </span>
         <span className="pda-sep" />
         <ClipBar />

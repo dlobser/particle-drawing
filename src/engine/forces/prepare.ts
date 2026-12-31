@@ -242,6 +242,7 @@ export function prepareForces(doc: PDDocument, scene: EvaluatedScene): PreparedF
           scroll: [Number(r(n, 'scrollX')) || 0, Number(r(n, 'scrollY')) || 0],
           rotate: Number(r(n, 'fieldRotate')) || 0,
         }, fps);
+        extra.fieldSrc = { a: fa, b: fb && isVectorField(fb) ? fb : undefined, surfaceWorld: sw };
       }
     }
     const pathId = String(r(n, 'pathStroke') ?? '');

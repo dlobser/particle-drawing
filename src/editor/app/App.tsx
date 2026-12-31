@@ -14,12 +14,14 @@ import { ToolStrip } from '../shell/ToolStrip';
 import { ViewportLayout } from '../viewport3d/ViewportLayout';
 import { useEditor } from '../state/editorStore';
 import { installKeyboard } from './keyboard';
+import { installTooltips } from '../shell/tooltips';
 import { KeymapEditor } from './KeymapEditor';
 import { startSession } from './startup';
 
 export function App() {
   const hidden = useEditor((s) => s.panelsHidden);
   useEffect(() => installKeyboard(), []);
+  useEffect(() => installTooltips(), []);
   useEffect(() => {
     void startSession();
   }, []);
